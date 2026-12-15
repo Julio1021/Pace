@@ -55,7 +55,8 @@ void main() {
       d.log('evento $i');
     }
     expect(d.events.length, lessThanOrEqualTo(201));
-    expect(d.events.first, endsWith('evento 0'));
+    expect(d.events.first, endsWith('Primeiro ponto válido'));
+    expect(d.events[1], endsWith('evento 0'));
     expect(d.events.last, endsWith('evento 299'));
     expect(d.events.where((e) => e.startsWith('…')).length, 1);
   });
