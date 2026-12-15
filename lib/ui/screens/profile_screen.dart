@@ -16,6 +16,7 @@ import '../widgets/common.dart';
 import 'achievements_screen.dart';
 import 'cloud_backup_screen.dart';
 import '../../services/pcloud.dart';
+import '../../services/rec_diag.dart';
 import 'import_screen.dart';
 import 'plans_screen.dart';
 import 'records_screen.dart';
@@ -53,6 +54,50 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
+  }
+
+  Future<void> _showDiag() async {
+    final app = context.read<AppState>();
+    final d = RecDiag.fromJsonString(await app.db.getKv('rec_diag'));
+    if (!mounted) return;
+    final text = d?.report() ?? 'Ainda não há gravação com diagnóstico. Ele aparece aqui depois do próximo treino gravado.';
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text('Diagnóstico da gravação', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
+                if (d != null) ...[
+                  const SizedBox(height: 8),
+                  Text(d.explain(), style: const TextStyle(fontWeight: FontWeight.w700, height: 1.35)),
+                ],
+                const SizedBox(height: 10),
+                Expanded(
+                  child: SingleChildScrollView(
+                    child: SelectableText(text, style: const TextStyle(fontSize: 12.5, height: 1.4, fontFamily: 'monospace')),
+                  ),
+                ),
+                if (d != null) ...[
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () => SharePlus.instance.share(ShareParams(text: text, subject: 'Diagnóstico da gravação (PACE)')),
+                    icon: const Icon(Icons.share_rounded),
+                    label: const Text('Compartilhar'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _restore() async {
@@ -219,6 +264,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   subtitle: const Text('Arquivos .tcx, .gpx ou .zip'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.gps_fixed_rounded),
+                  title: const Text('Diagnóstico da gravação'),
+                  subtitle: const Text('O que o GPS registrou no último treino'),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: _showDiag,
                 ),
                 const Divider(height: 1),
                 ListTile(

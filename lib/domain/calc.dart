@@ -226,10 +226,12 @@ class GpsFilter {
     required DateTime time,
     TrackPoint? lastAccepted,
     double maxSpeed = maxSpeedMps,
+    double maxAccuracy = maxAccuracyM,
+    double maxInputAccuracy = maxInputAccuracyM,
   }) {
-    if (accuracy > maxInputAccuracyM || !accuracy.isFinite) return GpsVerdict.badAccuracy;
+    if (accuracy > maxInputAccuracy || !accuracy.isFinite) return GpsVerdict.badAccuracy;
     final last = lastAccepted;
-    if (last == null) return accuracy > maxAccuracyM ? GpsVerdict.badAccuracy : GpsVerdict.accept;
+    if (last == null) return accuracy > maxAccuracy ? GpsVerdict.badAccuracy : GpsVerdict.accept;
     final d = Calc.haversine(last.lat, last.lon, lat, lon);
     final dt = time.difference(last.time).inMilliseconds / 1000.0;
     if (dt <= 0) return GpsVerdict.tooClose;

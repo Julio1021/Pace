@@ -79,6 +79,15 @@ class AppState extends ChangeNotifier {
     await db.setKv('sport', s.key);
   }
 
+  /// Modo prioridade: confere GPS preciso, bateria e notificações antes de iniciar.
+  bool priorityMode = true;
+
+  Future<void> setPriorityMode(bool v) async {
+    priorityMode = v;
+    notifyListeners();
+    await db.setKv('priority_mode', v ? '1' : '0');
+  }
+
   Future<void> setBikeVoiceEveryKm(int v) async {
     bikeVoiceEveryKm = v;
     notifyListeners();
@@ -316,6 +325,7 @@ class AppState extends ChangeNotifier {
       _setAll(await db.listActivities());
       sport = SportX.parse(await db.getKv('sport'));
       bikeVoiceEveryKm = int.tryParse(await db.getKv('bike_voice_every_km') ?? '') ?? 5;
+      priorityMode = (await db.getKv('priority_mode')) != '0';
       introMode = IntroModeX.parse(await db.getKv('intro_mode'), legacyEnabled: await db.getKv('intro_enabled'));
       try {
         _introRecent = ((jsonDecode(await db.getKv('intro_recent') ?? '[]') as List).cast<String>());

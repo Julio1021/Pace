@@ -278,6 +278,14 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             padding: EdgeInsets.zero,
             child: Column(
               children: [
+                SwitchListTile(
+                  secondary: const Icon(Icons.verified_user_outlined),
+                  title: const Text('Modo prioridade'),
+                  subtitle: const Text('Confere GPS preciso, bateria e notificações antes de iniciar'),
+                  value: app.priorityMode,
+                  onChanged: (v) => upd(() => app.setPriorityMode(v)),
+                ),
+                const Divider(height: 1),
                 ListTile(
                   leading: const Icon(Icons.flag_outlined),
                   title: const Text('Volta automática'),
@@ -472,6 +480,177 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     await _refreshStatus();
   }
 
+  /// Confere o que costuma fazer uma corrida "não gravar" e ajuda a corrigir:
+  /// localização precisa, bateria sem restrição e notificação permitida.
+  Future<bool> _priorityCheck() async {
+    Future<List<_Check>> run() async {
+      var precise = true;
+      try {
+        precise = await Geolocator.getLocationAccuracy() != LocationAccuracyStatus.reduced;
+      } catch (_) {}
+      var battery = true;
+      try {
+        battery = await ph.Permission.ignoreBatteryOptimizations.isGranted;
+      } catch (_) {}
+      var notif = true;
+      try {
+        notif = await ph.Permission.notification.isGranted;
+      } catch (_) {}
+      var always = false;
+      try {
+        always = await Geolocator.checkPermission() == LocationPermission.always;
+      } catch (_) {}
+      return [
+        _Check(
+          'Localização precisa',
+          precise ? 'Ativada' : 'Está como "aproximada": o GPS não consegue medir a distância',
+          precise,
+          critical: true,
+          fix: () async {
+            await Geolocator.openAppSettings();
+          },
+          fixLabel: 'Abrir ajustes',
+        ),
+        _Check(
+          'Bateria sem restrição',
+          battery ? 'O celular não vai fechar o PACE no meio do treino' : 'A economia de bateria pode fechar o PACE com a tela bloqueada',
+          battery,
+          critical: true,
+          fix: () async {
+            try {
+              await ph.Permission.ignoreBatteryOptimizations.request();
+            } catch (_) {
+              await ph.openAppSettings();
+            }
+          },
+          fixLabel: 'Permitir',
+        ),
+        _Check(
+          'Notificação do treino',
+          notif ? 'Mantém a gravação ativa com a tela bloqueada' : 'Sem ela o Android pode parar o GPS em segundo plano',
+          notif,
+          critical: true,
+          fix: () async {
+            final r = await ph.Permission.notification.request();
+            if (r.isPermanentlyDenied) await ph.openAppSettings();
+          },
+          fixLabel: 'Permitir',
+        ),
+        _Check(
+          'Localização "o tempo todo"',
+          always ? 'Ativada' : 'Recomendado: em alguns celulares evita a pausa do GPS (Ajustes › Permissões › Localização)',
+          always,
+          critical: false,
+          fix: () async {
+            await Geolocator.openAppSettings();
+          },
+          fixLabel: 'Abrir ajustes',
+        ),
+      ];
+    }
+
+    var checks = await run();
+    if (checks.every((c) => c.ok || !c.critical)) return true;
+    if (!mounted) return false;
+    final go = await showModalBottomSheet<bool>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: PaceColors.bgDark,
+      builder: (ctx) => Theme(
+        data: glassTheme,
+        child: StatefulBuilder(builder: (ctx, set) {
+          final pending = checks.where((c) => !c.ok && c.critical).length;
+          return SafeArea(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const Row(
+                    children: [
+                      Icon(Icons.verified_user_rounded, color: PaceColors.mintBright),
+                      SizedBox(width: 10),
+                      Text('Modo prioridade', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    pending == 0
+                        ? 'Tudo pronto! A gravação vai até o fim.'
+                        : 'Ajuste ${pending == 1 ? 'este item' : 'estes $pending itens'} para o treino não se perder no meio:',
+                    style: const TextStyle(color: Color(0xFFB8C1D1), height: 1.35),
+                  ),
+                  const SizedBox(height: 12),
+                  for (final c in checks)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: 8),
+                      child: Container(
+                        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.05),
+                          borderRadius: BorderRadius.circular(16),
+                          border: Border.all(
+                            color: c.ok
+                                ? PaceColors.mintBright.withValues(alpha: 0.35)
+                                : (c.critical ? PaceColors.orange : Colors.white24),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              c.ok ? Icons.check_circle_rounded : (c.critical ? Icons.error_outline_rounded : Icons.info_outline_rounded),
+                              color: c.ok ? PaceColors.mintBright : (c.critical ? PaceColors.orange : const Color(0xFFB8C1D1)),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
+                                  Text(c.detail, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB8C1D1))),
+                                ],
+                              ),
+                            ),
+                            if (!c.ok)
+                              TextButton(
+                                onPressed: () async {
+                                  await c.fix();
+                                  // Volta dos ajustes do sistema: confere de novo.
+                                  await Future<void>.delayed(const Duration(milliseconds: 400));
+                                  final again = await run();
+                                  set(() => checks = again);
+                                },
+                                child: Text(c.fixLabel),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: Text(pending == 0 ? 'Iniciar' : 'Iniciar mesmo assim'),
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      final again = await run();
+                      set(() => checks = again);
+                    },
+                    child: const Text('Conferir de novo'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }),
+      ),
+    );
+    await _refreshStatus();
+    return go == true;
+  }
+
   Future<void> _askBattery() async {
     try {
       await ph.Permission.ignoreBatteryOptimizations.request();
@@ -491,6 +670,11 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     if (!_serviceOn) {
       await Geolocator.openLocationSettings();
       return;
+    }
+    // Modo prioridade: só começa com tudo pronto para gravar até o fim.
+    if (!force && context.read<AppState>().priorityMode) {
+      final go = await _priorityCheck();
+      if (!go || !mounted) return;
     }
     final acc = _accuracy;
     if (!force && (acc == null || acc > GpsFilter.maxAccuracyM)) {
@@ -1405,4 +1589,15 @@ class _SummaryPill extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Um item da conferência do modo prioridade.
+class _Check {
+  final String title;
+  final String detail;
+  final bool ok;
+  final bool critical;
+  final Future<void> Function() fix;
+  final String fixLabel;
+  const _Check(this.title, this.detail, this.ok, {required this.critical, required this.fix, required this.fixLabel});
 }

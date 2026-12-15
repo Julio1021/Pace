@@ -1,9 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../core/format.dart';
+import 'rec_diag.dart';
 import 'run_notification.dart';
 import 'speech.dart';
 import 'voice.dart';
@@ -95,6 +97,38 @@ class Recorder extends ChangeNotifier {
 
   StreamSubscription<Position>? _sub;
   Timer? _ticker;
+
+  /// Diagnóstico da gravação atual (posições recebidas, aproveitadas e por quê).
+  final diag = RecDiag();
+
+  /// Vigia do GPS: se o celular parar de mandar posições, a escuta é refeita
+  /// (alternando entre o provedor do Google e o GPS puro do aparelho).
+  DateTime _listenAt = DateTime.now();
+  DateTime? _lastRestart;
+  bool _forceLocationManager = false;
+
+  /// Modo resgate: sem ponto bom há um tempo, aceita sinal menos preciso
+  /// para não perder o treino inteiro (volta ao normal quando o sinal melhora).
+  bool _rescue = false;
+  DateTime? _lastAcceptedAt;
+  DateTime? _lastBadAt;
+  DateTime _lastDiagSave = DateTime.now();
+
+  /// Segundos sem receber posição do GPS (nulo se não está gravando).
+  int? get gpsSilentSec {
+    if (state != RecState.running) return null;
+    final ref = diag.lastRaw ?? _listenAt;
+    return DateTime.now().difference(ref).inSeconds;
+  }
+
+  /// Segundos sem um ponto aproveitado (sinal fraco).
+  int? get gpsNoFixSec {
+    if (state != RecState.running || autoPaused) return null;
+    final ref = _lastAcceptedAt ?? _listenAt;
+    return DateTime.now().difference(ref).inSeconds;
+  }
+
+  bool get rescueMode => _rescue;
   DateTime? _clock;
   TrackPoint? _lastAccepted;
   bool _segmentBreak = false;
@@ -143,8 +177,9 @@ class Recorder extends ChangeNotifier {
 
   // ---------------- Ciclo de vida ----------------
 
-  static AndroidSettings locationSettings() => AndroidSettings(
+  static AndroidSettings locationSettings({bool forceLocationManager = false}) => AndroidSettings(
         accuracy: LocationAccuracy.best,
+        forceLocationManager: forceLocationManager,
         distanceFilter: 0,
         intervalDuration: const Duration(seconds: 1),
         foregroundNotificationConfig: const ForegroundNotificationConfig(
@@ -163,6 +198,7 @@ class Recorder extends ChangeNotifier {
     _applySport();
     final now = DateTime.now().toUtc();
     startTime = now;
+    await _beginDiag('Início (${cfg.sport.label})');
     activityId = await _db().insertActivity(Activity(
       start: now,
       type: cfg.type,
@@ -198,6 +234,7 @@ class Recorder extends ChangeNotifier {
       voiceEveryKm: a.isBike ? 5 : 1,
     );
     _applySport();
+    await _beginDiag('Retomada após o app ser fechado (${pts.length} pontos já salvos)');
     _coach = Coach(style: config.coachStyle);
     points.addAll(pts);
     _savedCount = pts.length;
@@ -270,6 +307,8 @@ class Recorder extends ChangeNotifier {
       if (state == RecState.running) _advanceClock(DateTime.now());
       await _stopStream();
       await _flush();
+      diag.log('Fim: ${(distance / 1000).toStringAsFixed(2)} km, ${points.length} pontos');
+      await _saveDiag();
       final id = activityId!;
       await finalizeActivity(_db(), id, weightKg: _weightKg(), extraLaps: laps, endTime: DateTime.now().toUtc());
       state = RecState.finished;
@@ -341,21 +380,108 @@ class Recorder extends ChangeNotifier {
   // ---------------- GPS ----------------
 
   void _listen() {
-    _sub?.cancel();
-    _sub = Geolocator.getPositionStream(locationSettings: locationSettings()).listen(
-      _onPosition,
-      onError: (Object e) {
-        gpsWarning = 'Sinal de GPS indisponível. Verifique se a localização está ligada.';
-        notifyListeners();
-      },
-    );
+    _subscribe();
     _ticker?.cancel();
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (state == RecState.running) _advanceClock(DateTime.now());
-      if (_pending.isNotEmpty && DateTime.now().difference(_lastFlush).inSeconds >= 5) _flush();
+      final now = DateTime.now();
+      if (state == RecState.running) _advanceClock(now);
+      // Grava no banco a cada 2 s: se o celular fechar o app, quase nada se perde.
+      if (_pending.isNotEmpty && now.difference(_lastFlush).inSeconds >= 2) _flush();
+      _watchdog(now);
+      if (now.difference(_lastDiagSave).inSeconds >= 15) _saveDiag();
       _notify();
       notifyListeners();
     });
+  }
+
+  void _subscribe() {
+    _sub?.cancel();
+    _listenAt = DateTime.now();
+    _sub = Geolocator.getPositionStream(locationSettings: locationSettings(forceLocationManager: _forceLocationManager)).listen(
+      _onPosition,
+      onError: (Object e) {
+        diag.errors++;
+        diag.log('Erro do GPS: $e');
+        gpsWarning = 'Sinal de GPS indisponível. Verifique se a localização está ligada.';
+        notifyListeners();
+      },
+      onDone: () {
+        diag.log('O GPS encerrou a escuta');
+        if (isActive) _restartStream('escuta encerrada');
+      },
+    );
+  }
+
+  /// Refaz a escuta do GPS, alternando o provedor.
+  void _restartStream(String why) {
+    final now = DateTime.now();
+    final last = _lastRestart;
+    if (last != null && now.difference(last).inSeconds < 10) return;
+    _lastRestart = now;
+    _forceLocationManager = !_forceLocationManager;
+    diag.restarts++;
+    diag.log('Reconectando o GPS ($why) · ${_forceLocationManager ? 'GPS do aparelho' : 'provedor do Google'}');
+    _subscribe();
+  }
+
+  void _watchdog(DateTime now) {
+    if (state != RecState.running) return;
+    final silent = now.difference(diag.lastRaw ?? _listenAt).inSeconds;
+    if (silent >= 12) {
+      gpsWarning = 'Sem sinal do GPS há $silent s · reconectando…';
+      _restartStream('$silent s sem posição');
+    }
+    // Sem ponto bom há 25 s, mas o GPS está mandando posições: entra no modo resgate.
+    final noFix = now.difference(_lastAcceptedAt ?? _listenAt).inSeconds;
+    final badRecently = _lastBadAt != null && now.difference(_lastBadAt!).inSeconds < 5;
+    if (!_rescue && !autoPaused && noFix >= 25 && silent < 5 && badRecently) {
+      _rescue = true;
+      diag.rescue = true;
+      diag.log('Modo resgate: aceitando sinal menos preciso (melhor ${diag.bestAccuracy?.round() ?? '?'} m)');
+    }
+  }
+
+  /// Limites de precisão (mais folgados no modo resgate).
+  double get _maxInputAcc => _rescue ? 65 : GpsFilter.maxInputAccuracyM;
+  double get _maxAcc => _rescue ? 50 : GpsFilter.maxAccuracyM;
+
+  Future<void> _beginDiag(String first) async {
+    diag.reset();
+    diag.sport = config.sport.label;
+    _rescue = false;
+    _lastAcceptedAt = null;
+    _lastBadAt = null;
+    _forceLocationManager = false;
+    _lastRestart = null;
+    try {
+      final acc = await Geolocator.getLocationAccuracy();
+      diag.precise = acc == LocationAccuracyStatus.reduced ? 'aproximada' : 'precisa';
+    } catch (_) {}
+    diag.log(first);
+  }
+
+  Future<void> _saveDiag() async {
+    _lastDiagSave = DateTime.now();
+    diag.distanceM = distance;
+    diag.movingSec = moving;
+    try {
+      await _db().setKv('rec_diag', jsonEncode(diag.toJson()));
+    } catch (_) {}
+  }
+
+  /// O app foi para o segundo plano (tela bloqueada ou outro app).
+  void onBackground() {
+    if (!isActive) return;
+    diag.backgrounds++;
+    diag.log('App em segundo plano (${points.length} pontos)');
+    _flush();
+    _saveDiag();
+  }
+
+  void onForeground() {
+    if (!isActive) return;
+    diag.log('App de volta (${points.length} pontos, ${diag.raw} posições recebidas)');
+    _watchdog(DateTime.now());
   }
 
   Future<void> _stopStream() async {
@@ -382,14 +508,24 @@ class Recorder extends ChangeNotifier {
     final now = DateTime.now();
     final t = p.timestamp.toUtc();
     accuracy = p.accuracy;
-    gpsWarning = p.accuracy > GpsFilter.maxAccuracyM ? 'Sinal de GPS fraco' : null;
+    diag.onRaw(p.accuracy);
+    gpsWarning = p.accuracy > _maxAcc ? 'Sinal de GPS fraco (${p.accuracy.round()} m)' : null;
     // Descarta localização simulada, pontos antigos do cache (de antes do início)
     // e repetidos/fora de ordem.
-    if (p.isMocked) return;
+    if (p.isMocked) {
+      diag.mocked++;
+      return;
+    }
     final st = startTime;
-    if (st != null && t.isBefore(st.subtract(const Duration(seconds: 2)))) return;
+    if (st != null && t.isBefore(st.subtract(const Duration(seconds: 2)))) {
+      diag.old++;
+      return;
+    }
     final prevRaw = _lastRawTime;
-    if (prevRaw != null && !t.isAfter(prevRaw)) return;
+    if (prevRaw != null && !t.isAfter(prevRaw)) {
+      diag.old++;
+      return;
+    }
     _lastRawTime = t;
 
     // Velocidade: a do GPS quando disponível; senão, calculada em relação ao último ponto.
@@ -423,11 +559,15 @@ class Recorder extends ChangeNotifier {
     _advanceClock(now);
 
     // Ponto impreciso com a pessoa parada só atrapalha.
-    if (p.accuracy > GpsFilter.maxAccuracyM && v < _autoPause.below) {
+    if (p.accuracy > _maxAcc && v < _autoPause.below) {
+      diag.badAccuracy++;
+      _lastBadAt = now;
       notifyListeners();
       return;
     }
-    if (p.accuracy > GpsFilter.maxInputAccuracyM) {
+    if (p.accuracy > _maxInputAcc) {
+      diag.badAccuracy++;
+      _lastBadAt = now;
       notifyListeners();
       return;
     }
@@ -441,11 +581,36 @@ class Recorder extends ChangeNotifier {
       time: t,
       lastAccepted: _segmentBreak ? null : last,
       maxSpeed: config.sport.maxSpeedMps,
+      maxAccuracy: _maxAcc,
+      maxInputAccuracy: _maxInputAcc,
     );
     if (verdict != GpsVerdict.accept) {
-      if (verdict == GpsVerdict.impossibleJump) _smoother.reset();
+      switch (verdict) {
+        case GpsVerdict.impossibleJump:
+          diag.jumps++;
+          _smoother.reset();
+          // Muitos saltos seguidos: o último ponto aceito provavelmente estava errado.
+          if (diag.jumps % 8 == 0) {
+            diag.log('Muitos saltos seguidos: recomeçando o trecho');
+            _segmentBreak = true;
+          }
+        case GpsVerdict.badAccuracy:
+          diag.badAccuracy++;
+          _lastBadAt = now;
+        case GpsVerdict.tooClose:
+          diag.tooClose++;
+          _lastAcceptedAt = now; // sinal bom, só está parado
+        case GpsVerdict.accept:
+          break;
+      }
       notifyListeners();
       return;
+    }
+    diag.onAccepted();
+    _lastAcceptedAt = now;
+    if (_rescue && p.accuracy <= 15) {
+      _rescue = false;
+      diag.log('Sinal bom de novo: saindo do modo resgate');
     }
 
     var d = 0.0;
@@ -488,7 +653,7 @@ class Recorder extends ChangeNotifier {
     _prevMov = moving;
     _prevDist = distance;
 
-    if (_pending.length >= 5 || now.difference(_lastFlush).inSeconds >= 5) _flush();
+    if (_pending.length >= 3 || now.difference(_lastFlush).inSeconds >= 2) _flush();
     notifyListeners();
   }
 

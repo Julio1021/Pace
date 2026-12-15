@@ -1,0 +1,167 @@
+import 'dart:convert';
+
+/// Diagnóstico de uma gravação: quantos pontos de GPS chegaram, quantos entraram
+/// e por que os outros ficaram de fora. Fica salvo para explicar uma corrida
+/// que "não gravou" e mostrar em Perfil › Diagnóstico da gravação.
+class RecDiag {
+  DateTime? startedAt;
+  String sport = '';
+  String precise = '?'; // localização precisa / aproximada
+  String battery = '?'; // otimização de bateria
+  int raw = 0;
+  int accepted = 0;
+  int badAccuracy = 0;
+  int jumps = 0;
+  int tooClose = 0;
+  int mocked = 0;
+  int old = 0;
+  int errors = 0;
+  int restarts = 0;
+  int backgrounds = 0;
+  double? bestAccuracy;
+  DateTime? firstRaw;
+  DateTime? firstFix;
+  DateTime? lastRaw;
+  DateTime? lastAccepted;
+  bool rescue = false;
+  double distanceM = 0;
+  double movingSec = 0;
+  final List<String> events = [];
+
+  void reset() {
+    startedAt = DateTime.now();
+    sport = '';
+    precise = '?';
+    battery = '?';
+    raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = 0;
+    bestAccuracy = null;
+    firstRaw = firstFix = lastRaw = lastAccepted = null;
+    rescue = false;
+    distanceM = 0;
+    movingSec = 0;
+    events.clear();
+  }
+
+  void log(String e) {
+    final t = DateTime.now();
+    String two(int v) => v.toString().padLeft(2, '0');
+    events.add('${two(t.hour)}:${two(t.minute)}:${two(t.second)}  $e');
+    if (events.length > 200) events.removeAt(0);
+  }
+
+  void onRaw(double accuracy) {
+    final now = DateTime.now();
+    raw++;
+    firstRaw ??= now;
+    lastRaw = now;
+    final b = bestAccuracy;
+    if (b == null || accuracy < b) bestAccuracy = accuracy;
+  }
+
+  void onAccepted() {
+    final now = DateTime.now();
+    accepted++;
+    if (firstFix == null) {
+      firstFix = now;
+      final s = startedAt;
+      log('Primeiro ponto válido${s == null ? '' : ' após ${now.difference(s).inSeconds} s'}');
+    }
+    lastAccepted = now;
+  }
+
+  /// Explicação curta, em português simples, do que aconteceu.
+  String explain() {
+    if (raw == 0) {
+      return 'O celular não entregou nenhuma posição de GPS ao app. '
+          'Normalmente é a economia de bateria fechando o app em segundo plano, ou a localização desligada.';
+    }
+    if (accepted == 0 && badAccuracy > 0) {
+      final b = bestAccuracy;
+      return 'Chegaram $raw posições, mas todas imprecisas'
+          '${b == null ? '' : ' (melhor: ${b.round()} m)'}. '
+          '${precise == 'aproximada' ? 'A localização do PACE está como "aproximada": troque para "precisa". ' : ''}'
+          'Ao ar livre, espere o sinal ficar "Bom" antes de iniciar.';
+    }
+    if (accepted < 3) {
+      return 'Chegaram $raw posições e só $accepted foram aproveitadas. '
+          'O GPS ficou sem sinal bom durante quase todo o treino.';
+    }
+    return 'Gravação normal: $raw posições recebidas, $accepted aproveitadas.';
+  }
+
+  String report() {
+    String t(DateTime? d) => d == null ? '—' : '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}:${d.second.toString().padLeft(2, '0')}';
+    return [
+      'Diagnóstico da gravação (PACE)',
+      'Início: ${startedAt?.toString().substring(0, 19) ?? '—'} · $sport',
+      'Localização: $precise · Bateria: $battery',
+      'Distância: ${(distanceM / 1000).toStringAsFixed(2)} km · Tempo: ${(movingSec / 60).toStringAsFixed(1)} min',
+      'Posições recebidas: $raw · aproveitadas: $accepted',
+      'Descartadas: imprecisas $badAccuracy · saltos $jumps · paradas $tooClose · antigas $old · simuladas $mocked',
+      'Melhor precisão: ${bestAccuracy?.round() ?? '—'} m · 1ª posição ${t(firstRaw)} · 1º ponto válido ${t(firstFix)}',
+      'Erros do GPS: $errors · reconexões: $restarts · modo resgate: ${rescue ? 'sim' : 'não'} · app em 2º plano: $backgrounds×',
+      '',
+      explain(),
+      '',
+      'Eventos:',
+      ...events,
+    ].join('\n');
+  }
+
+  Map<String, Object?> toJson() => {
+        'startedAt': startedAt?.toIso8601String(),
+        'sport': sport,
+        'precise': precise,
+        'battery': battery,
+        'raw': raw,
+        'accepted': accepted,
+        'badAccuracy': badAccuracy,
+        'jumps': jumps,
+        'tooClose': tooClose,
+        'mocked': mocked,
+        'old': old,
+        'errors': errors,
+        'restarts': restarts,
+        'backgrounds': backgrounds,
+        'bestAccuracy': bestAccuracy,
+        'firstRaw': firstRaw?.toIso8601String(),
+        'firstFix': firstFix?.toIso8601String(),
+        'rescue': rescue,
+        'distanceM': distanceM,
+        'movingSec': movingSec,
+        'events': events,
+      };
+
+  static RecDiag? fromJsonString(String? s) {
+    if (s == null || s.isEmpty) return null;
+    try {
+      final j = jsonDecode(s) as Map<String, dynamic>;
+      DateTime? d(Object? v) => v == null ? null : DateTime.tryParse('$v');
+      final r = RecDiag()
+        ..startedAt = d(j['startedAt'])
+        ..sport = '${j['sport'] ?? ''}'
+        ..precise = '${j['precise'] ?? '?'}'
+        ..battery = '${j['battery'] ?? '?'}'
+        ..raw = (j['raw'] as num?)?.toInt() ?? 0
+        ..accepted = (j['accepted'] as num?)?.toInt() ?? 0
+        ..badAccuracy = (j['badAccuracy'] as num?)?.toInt() ?? 0
+        ..jumps = (j['jumps'] as num?)?.toInt() ?? 0
+        ..tooClose = (j['tooClose'] as num?)?.toInt() ?? 0
+        ..mocked = (j['mocked'] as num?)?.toInt() ?? 0
+        ..old = (j['old'] as num?)?.toInt() ?? 0
+        ..errors = (j['errors'] as num?)?.toInt() ?? 0
+        ..restarts = (j['restarts'] as num?)?.toInt() ?? 0
+        ..backgrounds = (j['backgrounds'] as num?)?.toInt() ?? 0
+        ..bestAccuracy = (j['bestAccuracy'] as num?)?.toDouble()
+        ..firstRaw = d(j['firstRaw'])
+        ..firstFix = d(j['firstFix'])
+        ..rescue = j['rescue'] == true
+        ..distanceM = (j['distanceM'] as num?)?.toDouble() ?? 0
+        ..movingSec = (j['movingSec'] as num?)?.toDouble() ?? 0;
+      r.events.addAll(((j['events'] as List?) ?? const []).map((e) => '$e'));
+      return r;
+    } catch (_) {
+      return null;
+    }
+  }
+}

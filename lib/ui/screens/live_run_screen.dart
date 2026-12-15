@@ -47,10 +47,13 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
     final rec = context.read<Recorder>();
     final app = context.read<AppState>();
     if (rec.distance < 50) {
+      // Explica o que aconteceu com o GPS (o diagnóstico fica em Perfil).
+      final why = rec.diag.raw > 0 && rec.diag.accepted >= 3 ? '' : '\n\n${rec.diag.explain()}';
       final keep = await confirmDialog(
         context,
         title: rec.isBike ? 'Pedal muito curto' : 'Corrida muito curta',
-        message: 'Foram registrados só ${Fmt.integer(rec.distance)} m. Deseja salvar mesmo assim?',
+        message: 'Foram registrados só ${Fmt.integer(rec.distance)} m em ${Fmt.duration(rec.moving)}. '
+            'Deseja salvar mesmo assim?$why',
         confirm: 'Salvar',
       );
       if (!keep) return;
@@ -136,8 +139,8 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
                               color: paused ? PaceColors.orange : cs.primary,
                             ),
                           ),
-                          if (rec.gpsWarning != null)
-                            Text(rec.gpsWarning!, style: const TextStyle(fontSize: 12, color: PaceColors.orange)),
+                          if (_gpsLine(rec) case final g?)
+                            Text(g, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: PaceColors.orange)),
                         ],
                       ),
                     ),
@@ -582,4 +585,15 @@ class _HoldButtonState extends State<_HoldButton> with SingleTickerProviderState
       ],
     );
   }
+}
+
+/// Linha de aviso do GPS na tela da corrida.
+String? _gpsLine(Recorder rec) {
+  final silent = rec.gpsSilentSec;
+  if (silent != null && silent >= 8) return 'Sem sinal do GPS há $silent s · reconectando…';
+  final noFix = rec.gpsNoFixSec;
+  if (noFix != null && noFix >= 15) {
+    return rec.rescueMode ? 'Sinal fraco · modo resgate ligado' : 'Sinal de GPS fraco há $noFix s';
+  }
+  return rec.gpsWarning;
 }

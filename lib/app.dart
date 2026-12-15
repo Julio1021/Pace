@@ -63,8 +63,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (_leftAt == null) context.read<Recorder>().onBackground();
       _leftAt ??= DateTime.now();
     } else if (state == AppLifecycleState.resumed) {
+      if (_leftAt != null) context.read<Recorder>().onForeground();
       final left = _leftAt;
       _leftAt = null;
       if (left == null) return;
