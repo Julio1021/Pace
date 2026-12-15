@@ -10,6 +10,7 @@ import '../../core/theme.dart';
 import '../../domain/coach.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
+import '../../domain/year_review.dart';
 import '../../state/app_state.dart';
 import '../shell.dart';
 import '../widgets/charts.dart';
@@ -20,6 +21,7 @@ import '../widgets/route_widgets.dart';
 import 'activity_detail_screen.dart';
 import 'import_screen.dart';
 import 'plans_screen.dart';
+import 'year_review_screen.dart';
 
 class HomeScreen extends StatelessWidget {
   const HomeScreen({super.key});
@@ -63,6 +65,12 @@ class HomeScreen extends StatelessWidget {
                         card: _GoalCard(app: app, now: now),
                       ),
                     ),
+                    // Dezembro e janeiro: a retrospectiva do ano aparece no Início.
+                    if ((now.month == 12 || now.month == 1) &&
+                        YearReview.years(app.allActivities).contains(now.month == 12 ? now.year : now.year - 1)) ...[
+                      const SizedBox(height: 12),
+                      Appear(delayMs: 100, child: YearReviewBanner(year: now.month == 12 ? now.year : now.year - 1)),
+                    ],
                     if (app.plan?.plan != null && !app.plan!.finished) ...[
                       const SizedBox(height: 12),
                       Appear(

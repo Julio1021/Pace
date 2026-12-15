@@ -7,12 +7,14 @@ import '../data/database.dart';
 import '../domain/achievements.dart';
 import '../domain/coach.dart';
 import '../domain/goals.dart';
+import '../domain/home_widget_data.dart';
 import '../domain/intro_messages.dart';
 import '../domain/models.dart';
 import '../domain/plans.dart';
 import '../domain/records.dart';
 import '../domain/reminders.dart';
 import '../domain/stats.dart';
+import '../services/home_widget.dart';
 import '../services/run_notification.dart';
 import '../services/weather.dart';
 import '../services/pcloud.dart';
@@ -47,7 +49,31 @@ extension IntroModeX on IntroMode {
 
 /// Estado global: perfil e lista de corridas concluídas (mais recentes primeiro).
 class AppState extends ChangeNotifier {
+  AppState() {
+    HomeWidget.onIdle = _scheduleWidget;
+  }
+
   PaceDatabase? _db;
+
+  // ---------------- Widget da tela inicial ----------------
+
+  Timer? _widgetTimer;
+
+  @override
+  void notifyListeners() {
+    super.notifyListeners();
+    _scheduleWidget();
+  }
+
+  /// Atualiza o widget (meta da semana) um instante depois da última mudança.
+  void _scheduleWidget() {
+    if (!autoBackground || HomeWidget.live) return;
+    _widgetTimer?.cancel();
+    _widgetTimer = Timer(const Duration(milliseconds: 400), () {
+      if (HomeWidget.live) return;
+      HomeWidget.update(HomeWidgetData.week(runs: activities, goalKm: profile.weeklyGoalKm, now: DateTime.now()));
+    });
+  }
   UserProfile profile = const UserProfile();
   /// Só as CORRIDAS (recordes, medalhas, metas, planos e lembretes usam esta lista).
   List<Activity> activities = const [];

@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 
 import '../core/format.dart';
 import 'rec_diag.dart';
+import 'home_widget.dart';
 import 'run_notification.dart';
 import 'speech.dart';
 import 'voice.dart';
@@ -14,6 +15,8 @@ import 'package:geolocator/geolocator.dart';
 import '../data/database.dart';
 import '../domain/calc.dart';
 import '../domain/coach.dart';
+import '../domain/ghost.dart';
+import '../domain/home_widget_data.dart';
 import '../domain/models.dart';
 
 enum GoalType { none, distance, time }
@@ -34,6 +37,9 @@ class RunConfig {
   /// Corrida ou pedal.
   final Sport sport;
 
+  /// Adversário: treino anterior ou ritmo-alvo (nulo = sem fantasma).
+  final Ghost? ghost;
+
   const RunConfig({
     this.goalType = GoalType.none,
     this.goalValue = 0,
@@ -44,6 +50,7 @@ class RunConfig {
     this.coachStyle = CoachStyle.energetic,
     this.voiceEveryKm = 1,
     this.sport = Sport.run,
+    this.ghost,
   });
 }
 
@@ -100,6 +107,90 @@ class Recorder extends ChangeNotifier {
 
   /// Diagnóstico da gravação atual (posições recebidas, aproveitadas e por quê).
   final diag = RecDiag();
+
+  // ---------------- Fantasma ----------------
+
+  /// Diferença para o fantasma na mesma distância (s): negativo = à frente.
+  double? ghostDelta;
+
+  /// Terminou a distância do treino anterior (resultado final em [ghostDelta]).
+  bool ghostDone = false;
+  int _ghostSign = 0;
+  DateTime? _ghostVoiceAt;
+  int _offPaceDir = 0;
+  DateTime? _offPaceSince;
+  DateTime? _paceAlertAt;
+
+  Ghost? get ghost => config.ghost;
+
+  /// Onde o fantasma está agora (para o mapa).
+  (double, double)? get ghostPosition => ghost?.positionAt(moving);
+
+  /// Distância do fantasma no mesmo tempo em movimento.
+  double? get ghostDistance => ghost?.distAt(moving);
+
+  void _updateGhost(DateTime now) {
+    final g = config.ghost;
+    if (g == null) return;
+    if (!g.isPace && !ghostDone && distance >= g.totalDist) {
+      ghostDone = true;
+      final cross = _interpMov(g.totalDist);
+      ghostDelta = cross - g.totalSec;
+      diag.log('Fantasma: distância completa (${ghostDelta!.round()} s)');
+      HapticFeedback.heavyImpact();
+      _say([ghostDelta! <= 0 ? 'Você venceu o fantasma!' : 'O fantasma chegou primeiro.', ...Speech.duration(ghostDelta!.abs())],
+          force: true);
+      _showCoach(ghostDelta! <= 0
+          ? 'Você venceu o fantasma por ${Fmt.duration(ghostDelta!.abs())}!'
+          : 'O fantasma chegou ${Fmt.duration(ghostDelta!.abs())} antes. Na próxima!');
+      return;
+    }
+    if (ghostDone) return;
+    final d = g.delta(distance, moving);
+    ghostDelta = d;
+    if (d == null || distance < 200) return;
+    // Ultrapassagens (com margem de 3 s para não ficar falando à toa).
+    final sign = d <= -3 ? -1 : (d >= 3 ? 1 : 0);
+    if (sign != 0 && sign != _ghostSign) {
+      final last = _ghostVoiceAt;
+      if (_ghostSign != 0 && (last == null || now.difference(last).inSeconds >= 45)) {
+        _ghostVoiceAt = now;
+        HapticFeedback.mediumImpact();
+        final msg = sign < 0 ? 'Você passou o fantasma!' : 'O fantasma passou você.';
+        _say([msg]);
+        _showCoach(msg);
+      }
+      _ghostSign = sign;
+    }
+    // Ritmo-alvo: avisa se ficar 30 s fora da faixa (±15 s/km).
+    final target = g.paceSecPerKm;
+    final cur = currentPace;
+    if (target != null && cur != null) {
+      final diff = cur - target;
+      final dir = diff > 15 ? 1 : (diff < -15 ? -1 : 0);
+      if (dir != _offPaceDir) {
+        _offPaceDir = dir;
+        _offPaceSince = now;
+      }
+      final since = _offPaceSince;
+      final lastAlert = _paceAlertAt;
+      if (dir != 0 &&
+          since != null &&
+          now.difference(since).inSeconds >= 30 &&
+          (lastAlert == null || now.difference(lastAlert).inSeconds >= 90)) {
+        _paceAlertAt = now;
+        _say([dir > 0 ? 'Acelere um pouco.' : 'Pode segurar um pouco o ritmo.']);
+        _showCoach(dir > 0 ? 'Acelere um pouco: alvo ${Fmt.pace(target)} /km' : 'Segura um pouco: alvo ${Fmt.pace(target)} /km');
+      }
+    }
+  }
+
+  /// Frase do fantasma para o aviso de km.
+  List<String> _ghostSpeech() {
+    final d = ghostDelta;
+    if (config.ghost == null || ghostDone || d == null || d.abs() < 1) return const [];
+    return [d < 0 ? 'À frente do fantasma por' : 'Atrás do fantasma por', ...Speech.duration(d.abs())];
+  }
 
   /// Vigia do GPS: se o celular parar de mandar posições, a escuta é refeita
   /// (alternando entre o provedor do Google e o GPS puro do aparelho).
@@ -198,7 +289,7 @@ class Recorder extends ChangeNotifier {
     _applySport();
     final now = DateTime.now().toUtc();
     startTime = now;
-    await _beginDiag('Início (${cfg.sport.label})');
+    await _beginDiag('Início (${cfg.sport.label})${cfg.ghost == null ? '' : ' · fantasma: ${cfg.ghost!.label}'}');
     activityId = await _db().insertActivity(Activity(
       start: now,
       type: cfg.type,
@@ -638,6 +729,7 @@ class Recorder extends ChangeNotifier {
       _paceWindow.add(moving, distance);
       final k = currentKmh;
       if (k != null && k < config.sport.maxSpeedMps * 3.6 && moving > 30) maxKmh = k > maxKmh ? k : maxKmh;
+      _updateGhost(now);
       _checkSplits();
       _checkAutoLap();
       _checkGoal();
@@ -685,6 +777,7 @@ class Recorder extends ChangeNotifier {
           ...Speech.duration(moving),
           'Velocidade média',
           Speech.kmh(avgKmh ?? 0),
+          ..._ghostSpeech(),
           msg,
         ]);
       } else if (config.voice && announce) {
@@ -696,6 +789,7 @@ class Recorder extends ChangeNotifier {
           ...Speech.duration(sec),
           'Pace médio',
           ...Speech.duration(avgPace ?? 0),
+          ..._ghostSpeech(),
           msg,
         ]);
       }
@@ -795,6 +889,7 @@ class Recorder extends ChangeNotifier {
   }
 
   void _reset() {
+    HomeWidget.endLive();
     _sub?.cancel();
     _sub = null;
     _ticker?.cancel();
@@ -807,6 +902,13 @@ class Recorder extends ChangeNotifier {
     distance = 0;
     moving = 0;
     maxKmh = 0;
+    ghostDelta = null;
+    ghostDone = false;
+    _ghostSign = 0;
+    _ghostVoiceAt = null;
+    _offPaceDir = 0;
+    _offPaceSince = null;
+    _paceAlertAt = null;
     accuracy = null;
     speed = null;
     autoPaused = false;
@@ -872,6 +974,19 @@ class Recorder extends ChangeNotifier {
               : 'Meta: ${Fmt.duration(moving)} de ${Fmt.duration(config.goalValue)}');
     }
     if (gpsWarning != null && !stopped) lines.add(gpsWarning!);
+    HomeWidget.live = true;
+    final g = ghost;
+    final d = ghostDelta;
+    HomeWidget.update(HomeWidgetData.live(
+      distanceM: distance,
+      movingSec: moving,
+      paused: stopped,
+      bike: isBike,
+      goalProgress: gp,
+      detail: g != null && d != null && !ghostDone
+          ? (d.abs() < 3 ? 'Lado a lado com o fantasma' : d < 0 ? 'À frente do fantasma' : 'Atrás do fantasma')
+          : (isBike ? 'Média ${Fmt.kmh(avgKmh)} km/h' : 'Pace médio ${Fmt.pace(avgPace)} /km'),
+    ));
     RunNotification.show(
       title: title,
       text: lines.join('\n'),

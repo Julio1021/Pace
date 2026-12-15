@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/models.dart';
+import '../../domain/year_review.dart';
+import 'year_review_screen.dart';
 import '../../domain/stats.dart';
 import '../../state/app_state.dart';
 import '../widgets/achievement_widgets.dart';
@@ -126,6 +128,16 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
                 const Appear(child: ScreenTitle('Evolução')),
                 const SizedBox(height: 14),
                 Appear(delayMs: 60, child: _Shortcuts(app: app)),
+                if (YearReview.years(app.allActivities) case final ys when ys.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  Appear(
+                    delayMs: 90,
+                    child: Builder(builder: (context) {
+                      final y = defaultReviewYear(DateTime.now(), ys);
+                      return YearReviewBanner(year: y, otherYears: [for (final o in ys) if (o != y) o]);
+                    }),
+                  ),
+                ],
                 const SectionTitle('Metas'),
                 const Appear(delayMs: 120, child: GoalsCard()),
                 SectionTitle(

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import '../core/format.dart';
 import '../core/theme.dart';
 import '../domain/models.dart';
+import '../services/home_widget.dart';
 import '../services/recorder.dart';
 import '../state/app_state.dart';
 import 'screens/activity_detail_screen.dart';
@@ -28,7 +29,7 @@ class HomeShell extends StatefulWidget {
       context.findAncestorStateOfType<HomeShellState>() ?? HomeShellState._current;
 }
 
-class HomeShellState extends State<HomeShell> {
+class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   static HomeShellState? _current;
   int index = 0;
 
@@ -36,12 +37,27 @@ class HomeShellState extends State<HomeShell> {
   void initState() {
     super.initState();
     _current = this;
+    WidgetsBinding.instance.addObserver(this);
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     if (identical(_current, this)) _current = null;
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) _checkLaunchAction();
+  }
+
+  /// Aberto pelo botão "Correr" do widget: vai direto para a tela de treino.
+  Future<void> _checkLaunchAction() async {
+    final a = await HomeWidget.takeLaunchAction();
+    if (a != 'run' || !mounted) return;
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    go(2);
   }
   bool _checkedRecovery = false;
 
@@ -52,7 +68,10 @@ class HomeShellState extends State<HomeShell> {
     super.didChangeDependencies();
     if (!_checkedRecovery) {
       _checkedRecovery = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _checkInterrupted());
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        _checkLaunchAction();
+        _checkInterrupted();
+      });
     }
   }
 

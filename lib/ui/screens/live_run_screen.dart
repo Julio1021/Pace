@@ -218,11 +218,18 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
                         padding: const EdgeInsets.all(12),
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(24),
-                          child: RouteMap(points: route, current: current, controller: _map),
+                          child: RouteMap(
+                            points: route,
+                            current: current,
+                            controller: _map,
+                            ghost: rec.ghostPosition == null ? null : LatLng(rec.ghostPosition!.$1, rec.ghostPosition!.$2),
+                          ),
                         ),
                       )
                     : _Numbers(rec: rec),
               ),
+              if (_showMap && rec.ghost != null)
+                Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: _GhostChip(rec: rec)),
               if (_showMap)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 24),
@@ -320,6 +327,7 @@ class _Numbers extends StatelessWidget {
               ),
             ),
           ),
+          if (rec.ghost != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _GhostChip(rec: rec)),
           if (goal != null)
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 32),
@@ -674,4 +682,69 @@ String? _gpsLine(Recorder rec) {
     return rec.rescueMode ? 'Sinal fraco · modo resgate ligado' : 'Sinal de GPS fraco há $noFix s';
   }
   return rec.gpsWarning;
+}
+
+/// Placar contra o fantasma: quem está na frente, por quanto, e a distância entre vocês.
+class _GhostChip extends StatelessWidget {
+  final Recorder rec;
+  const _GhostChip({required this.rec});
+
+  @override
+  Widget build(BuildContext context) {
+    final g = rec.ghost!;
+    final d = rec.ghostDelta;
+    final done = rec.ghostDone;
+    final ahead = d != null && d < 0;
+    final even = d == null || d.abs() < 3;
+    final color = even ? const Color(0xFFB4C0D0) : (ahead ? PaceColors.mintBright : const Color(0xFFFF8A80));
+    final gap = (rec.distance - (rec.ghostDistance ?? rec.distance)).round();
+    final String title;
+    if (d == null) {
+      title = 'Fantasma aquecendo…';
+    } else if (done) {
+      title = d <= 0 ? 'Venceu por ${Fmt.duration(d.abs())}' : 'Fantasma chegou ${Fmt.duration(d.abs())} antes';
+    } else if (even) {
+      title = 'Lado a lado com o fantasma';
+    } else {
+      title = ahead ? '${Fmt.duration(d.abs())} à frente' : '${Fmt.duration(d.abs())} atrás';
+    }
+    final sub = g.isPace
+        ? 'Alvo ${Fmt.pace(g.paceSecPerKm)} /km'
+        : done
+            ? '${g.label} · ${Fmt.kmUnit(g.totalDist)}'
+            : '${g.label} · ${gap == 0 ? 'mesma distância' : '${gap > 0 ? '+' : '−'}${gap.abs()} m'}';
+    return Semantics(
+      liveRegion: true,
+      label: 'Fantasma: $title. $sub',
+      excludeSemantics: true,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 300),
+        padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: color.withValues(alpha: 0.45)),
+        ),
+        child: Row(
+          children: [
+            const Opacity(opacity: 0.6, child: Guara(pose: GuaraPose.run, size: 40)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: color)),
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB4C0D0))),
+                ],
+              ),
+            ),
+            Icon(
+              done ? Icons.flag_rounded : (even ? Icons.drag_handle_rounded : (ahead ? Icons.trending_up_rounded : Icons.trending_down_rounded)),
+              color: color,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }

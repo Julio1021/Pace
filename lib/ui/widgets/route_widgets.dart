@@ -5,6 +5,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../../core/theme.dart';
+import 'guara.dart';
 
 /// Permite desligar o carregamento de mapas (usado nos testes e prints).
 class MapConfig {
@@ -93,7 +94,10 @@ class RouteMap extends StatelessWidget {
   final LatLng? current;
   final MapController? controller;
 
-  const RouteMap({super.key, required this.points, this.interactive = true, this.current, this.controller});
+  /// Onde está o fantasma (treino anterior), desenhado como um Guará translúcido.
+  final LatLng? ghost;
+
+  const RouteMap({super.key, required this.points, this.interactive = true, this.current, this.controller, this.ghost});
 
   @override
   Widget build(BuildContext context) {
@@ -139,6 +143,13 @@ class RouteMap extends StatelessWidget {
               Marker(point: points.first, width: 18, height: 18, child: _dot(PaceColors.limeDark)),
             if (points.length >= 2 && current == null)
               Marker(point: points.last, width: 18, height: 18, child: _dot(PaceColors.red)),
+            if (ghost != null)
+              Marker(
+                point: ghost!,
+                width: 40,
+                height: 40,
+                child: const Opacity(opacity: 0.55, child: Guara(pose: GuaraPose.run, size: 40, semanticLabel: 'Fantasma')),
+              ),
             if (current != null) Marker(point: current!, width: 24, height: 24, child: _dot(cs.primary, big: true)),
           ],
         ),

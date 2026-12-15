@@ -12,6 +12,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/calc.dart';
 import '../../domain/coach.dart';
+import '../../domain/ghost.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
 import '../../services/recorder.dart';
@@ -19,6 +20,7 @@ import '../../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/route_widgets.dart';
 import '../widgets/sky_scene.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/voice_every.dart';
@@ -124,6 +126,11 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           _autoLap = ((j['lap'] as num?) ?? 0).toDouble();
           _autoPause = j['pause'] != false;
           _voice = j['voice'] != false;
+          _ghostMode = ((j['ghost'] as num?) ?? 0).toInt().clamp(0, 2);
+          _ghostRunId = (j['ghost_run'] as num?)?.toInt();
+          _ghostRunLabel = j['ghost_label'] as String?;
+          _targetPace = ((j['target_pace'] as num?) ?? 330).toDouble();
+          if (_ghostMode == 1 && _ghostRunId == null) _ghostMode = 0;
         });
       }
     } catch (_) {}
@@ -142,6 +149,10 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       'lap': _autoLap,
       'pause': _autoPause,
       'voice': _voice,
+      'ghost': _ghostMode,
+      'ghost_run': _ghostRunId,
+      'ghost_label': _ghostRunLabel,
+      'target_pace': _targetPace,
     });
     if (snap == _savedSnap) return;
     _savedSnap = snap;
@@ -158,7 +169,178 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           GoalType.time => 'Meta $_goalMin min',
         },
         if (!_voice) 'Sem voz' else 'Voz ${app.sport == Sport.bike ? app.bikeVoiceEveryKm : app.voiceEveryKm} km',
+        if (_ghostMode == 1 && _ghostRunId != null) 'vs fantasma',
+        if (_ghostMode == 2) 'Alvo ${Fmt.pace(_targetPace)}',
       ].join(' · ');
+
+  // ---------------- Fantasma ----------------
+
+  /// 0 = sem adversário · 1 = treino anterior · 2 = ritmo-alvo.
+  int _ghostMode = 0;
+  int? _ghostRunId;
+  String? _ghostRunLabel;
+  double _targetPace = 330;
+
+  static String _ghostLabelFor(Activity a) => 'Seu treino de ${Fmt.dayMonth(a.start.toLocal())}';
+
+  /// Escolhe o treino anterior: sugestões (seu melhor na distância da meta) e recentes.
+  Future<void> _pickGhostRun(void Function(VoidCallback) upd) async {
+    final app = context.read<AppState>();
+    final all = app.listFor(app.sport).where((a) => a.preview.isNotEmpty && a.distanceM >= 300).toList();
+    if (all.isEmpty) {
+      showSnack(context, 'Ainda não há treinos com trajeto para usar como fantasma.');
+      return;
+    }
+    final target = _goal == GoalType.distance ? _goalKm * 1000 : null;
+    Activity? best;
+    if (target != null) {
+      for (final a in all) {
+        if ((a.distanceM - target).abs() <= target * 0.15 && a.paceSecPerKm != null) {
+          if (best == null || a.paceSecPerKm! < best.paceSecPerKm!) best = a;
+        }
+      }
+    }
+    final recent = all.take(40).toList();
+    final picked = await showModalBottomSheet<Activity>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      backgroundColor: PaceColors.bgDark,
+      builder: (ctx) => Theme(
+        data: glassTheme,
+        child: SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
+              children: [
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 0, 8, 6),
+                  child: Text('Correr contra qual treino?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white)),
+                ),
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 0, 8, 12),
+                  child: Text('O fantasma refaz esse treino no mesmo ritmo, metro a metro, e aparece no mapa.',
+                      style: TextStyle(color: Color(0xFFB4C0D0), height: 1.35)),
+                ),
+                if (best != null) ...[
+                  const Padding(
+                    padding: EdgeInsets.fromLTRB(8, 4, 8, 6),
+                    child: Text('SUGESTÃO', style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: PaceColors.mintBright)),
+                  ),
+                  _GhostRunTile(a: best, highlight: 'Seu melhor perto de ${Fmt.km(target!, decimals: target % 1000 == 0 ? 0 : 1)} km', onTap: () => Navigator.pop(ctx, best)),
+                  const SizedBox(height: 10),
+                ],
+                const Padding(
+                  padding: EdgeInsets.fromLTRB(8, 4, 8, 6),
+                  child: Text('RECENTES', style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Color(0xFFB4C0D0))),
+                ),
+                for (final a in recent) _GhostRunTile(a: a, selected: a.id == _ghostRunId, onTap: () => Navigator.pop(ctx, a)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    if (picked == null || !mounted) return;
+    upd(() {
+      _ghostMode = 1;
+      _ghostRunId = picked.id;
+      _ghostRunLabel = _ghostLabelFor(picked);
+    });
+  }
+
+  /// Seção "Adversário" do painel de treino.
+  Widget _ghostSection(AppState app, void Function(VoidCallback) upd) {
+    final muted = const Pal(true).muted;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text('Adversário', style: glassTheme.textTheme.titleSmall),
+              const SizedBox(width: 6),
+              const Opacity(opacity: 0.6, child: Guara(pose: GuaraPose.run, size: 26)),
+            ],
+          ),
+          const SizedBox(height: 8),
+          GoalModePicker<int>(
+            options: const [
+              (0, 'Nenhum', Icons.person_outline_rounded),
+              (1, 'Fantasma', Icons.history_rounded),
+              (2, 'Ritmo-alvo', Icons.speed_rounded),
+            ],
+            value: _ghostMode,
+            onChanged: (m) {
+              if (m == 1 && _ghostRunId == null) {
+                _pickGhostRun(upd);
+              } else {
+                upd(() => _ghostMode = m);
+              }
+            },
+          ),
+          const SizedBox(height: 10),
+          if (_ghostMode == 0)
+            Text('Corra só contra o relógio, ou desafie um treino seu ou um ritmo.', style: TextStyle(fontSize: 12.5, color: muted)),
+          if (_ghostMode == 1)
+            Material(
+              color: Colors.white.withValues(alpha: 0.06),
+              borderRadius: BorderRadius.circular(16),
+              child: ListTile(
+                leading: const Icon(Icons.history_rounded, color: PaceColors.mintBright),
+                title: Text(_ghostRunLabel ?? 'Escolher treino', style: const TextStyle(fontWeight: FontWeight.w800)),
+                subtitle: Text('Você vê quem está na frente e o fantasma no mapa', style: TextStyle(fontSize: 12, color: muted)),
+                trailing: const Text('Trocar', style: TextStyle(color: PaceColors.mintBright, fontWeight: FontWeight.w800)),
+                onTap: () => _pickGhostRun(upd),
+              ),
+            ),
+          if (_ghostMode == 2)
+            Row(
+              children: [
+                IconButton.filledTonal(
+                  tooltip: 'Mais rápido',
+                  onPressed: _targetPace <= 150 ? null : () => upd(() => _targetPace = (_targetPace - 5).clamp(150, 900)),
+                  icon: const Icon(Icons.remove_rounded),
+                ),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text('${Fmt.pace(_targetPace)} /km', style: numStyle(30, color: Colors.white)),
+                      Text(app.sport == Sport.bike ? '≈ ${Fmt.kmh(3600 / _targetPace)} km/h' : 'avisa se ficar fora por 30 s',
+                          style: TextStyle(fontSize: 12, color: muted)),
+                    ],
+                  ),
+                ),
+                IconButton.filledTonal(
+                  tooltip: 'Mais devagar',
+                  onPressed: _targetPace >= 900 ? null : () => upd(() => _targetPace = (_targetPace + 5).clamp(150, 900)),
+                  icon: const Icon(Icons.add_rounded),
+                ),
+              ],
+            ),
+        ],
+      ),
+    );
+  }
+
+  /// Monta o fantasma escolhido (lendo o trajeto do treino anterior).
+  Future<Ghost?> _buildGhost() async {
+    if (_ghostMode == 2) return Ghost.pace(_targetPace);
+    final id = _ghostRunId;
+    if (_ghostMode != 1 || id == null) return null;
+    final app = context.read<AppState>();
+    try {
+      final a = await app.db.getActivity(id);
+      if (a == null) return null;
+      final g = Ghost.fromRun(a, await app.db.getPoints(id), label: _ghostLabelFor(a));
+      if (g == null && mounted) showSnack(context, 'Esse treino não tem trajeto suficiente para o fantasma.');
+      return g;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// Treino e ajustes num painel que sobe de baixo (duas abas).
   Future<void> _openSettings() async {
@@ -270,6 +452,8 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                     ],
                   ),
                 ),
+                Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
+                _ghostSection(app, upd),
               ],
             ),
           )
@@ -697,7 +881,10 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         await ph.Permission.notification.request();
       } catch (_) {}
       _stopPreview();
+      final ghost = await _buildGhost();
+      if (!mounted) return;
       final cfg = RunConfig(
+        ghost: ghost,
         goalType: _goal,
         goalValue: switch (_goal) {
           GoalType.distance => _goalKm * 1000,
@@ -1600,4 +1787,34 @@ class _Check {
   final Future<void> Function() fix;
   final String fixLabel;
   const _Check(this.title, this.detail, this.ok, {required this.critical, required this.fix, required this.fixLabel});
+}
+
+/// Treino na lista de escolha do fantasma.
+class _GhostRunTile extends StatelessWidget {
+  final Activity a;
+  final String? highlight;
+  final bool selected;
+  final VoidCallback onTap;
+  const _GhostRunTile({required this.a, required this.onTap, this.highlight, this.selected = false});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Material(
+        color: selected || highlight != null ? PaceColors.mintBright.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(16),
+        child: ListTile(
+          onTap: onTap,
+          leading: RouteThumbnail(points: a.previewPoints, size: 42, strokeWidth: 2, color: PaceColors.mintBright),
+          title: Text('${Fmt.kmUnit(a.distanceM)} · ${Fmt.duration(a.movingSec)}', style: const TextStyle(fontWeight: FontWeight.w800)),
+          subtitle: Text(
+            highlight ?? '${Fmt.date(a.start)} · ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
+            style: TextStyle(fontSize: 12.5, color: highlight != null ? PaceColors.mintBright : const Color(0xFFB4C0D0)),
+          ),
+          trailing: selected ? const Icon(Icons.check_circle_rounded, color: PaceColors.mintBright) : null,
+        ),
+      ),
+    );
+  }
 }

@@ -12,6 +12,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:pace/domain/ghost.dart';
+import 'package:pace/ui/screens/year_review_screen.dart';
 import 'package:pace/core/theme.dart';
 import 'package:pace/data/import_service.dart';
 import 'package:pace/data/importers.dart';
@@ -285,6 +287,12 @@ void main() {
         await tester.tap(find.text('Distância'));
         await _settle(tester);
         await _shot(tester, '05-correr-engrenagem-treino', height: 900);
+        // Adversário: ritmo-alvo.
+        await tester.ensureVisible(find.text('Ritmo-alvo'));
+        await _settle(tester);
+        await tester.tap(find.text('Ritmo-alvo'));
+        await _settle(tester);
+        await _shot(tester, '05-correr-engrenagem-adversario', height: 900);
         await tester.tap(find.text('Ajustes da corrida'));
         await _settle(tester);
         await _shot(tester, '05-correr-engrenagem-ajustes', height: 900);
@@ -338,6 +346,48 @@ void main() {
     rec.points.addAll(b.points.where((p) => p.dist <= 4237));
     await tester.pumpWidget(_wrap(env, const LiveRunScreen()));
     await _shot(tester, '10-corrida');
+  }, skip: !_enabled);
+
+  testWidgets('10b corrida contra o fantasma', (tester) async {
+    final env = await _makeEnv(tester);
+    late ActivityBundle b;
+    await tester.runAsync(() async {
+      final id = env.app.activities.firstWhere((a) => a.source == ActivitySource.gpx && a.distanceM > 6000).id!;
+      b = (await env.app.db.getBundle(id))!;
+    });
+    final ghost = Ghost.fromRun(b.activity, b.points, label: 'Seu treino de 02/12')!;
+    final rec = env.rec
+      ..config = RunConfig(ghost: ghost)
+      ..state = RecState.running
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(minutes: 23, seconds: 40))
+      ..distance = 4237
+      ..moving = ghost.timeAt(4237)! - 14
+      ..ghostDelta = -14;
+    rec.points.addAll(b.points.where((p) => p.dist <= 4237));
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen()));
+    await _shot(tester, '10b-corrida-fantasma');
+    rec
+      ..config = RunConfig(ghost: Ghost.pace(330))
+      ..ghostDelta = 9;
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen(key: ValueKey('alvo'))));
+    await _shot(tester, '10c-corrida-ritmo-alvo');
+    rec
+      ..config = const RunConfig()
+      ..ghostDelta = null
+      ..state = RecState.idle;
+  }, skip: !_enabled);
+
+  testWidgets('32 retrospectiva', (tester) async {
+    final env = await _makeEnv(tester);
+    final year = DateTime.now().year;
+    await tester.pumpWidget(_wrap(env, YearReviewScreen(year: year)));
+    await _settle(tester);
+    for (var i = 0; i < 11; i++) {
+      await _shot(tester, '32-retrospectiva-${(i + 1).toString().padLeft(2, '0')}');
+      await tester.tapAt(const Offset(330, 420));
+      await _settle(tester);
+      if (find.byType(YearReviewScreen).evaluate().isEmpty) break;
+    }
   }, skip: !_enabled);
 
   testWidgets('03 corrida salva', (tester) async {

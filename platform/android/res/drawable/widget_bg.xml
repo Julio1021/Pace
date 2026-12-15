@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Fundo do widget: cartão escuro arredondado, como os cartões do app. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <gradient android:angle="315" android:startColor="#FF2A303C" android:endColor="#FF121826" />
+    <corners android:radius="26dp" />
+</shape>

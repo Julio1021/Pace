@@ -14,6 +14,9 @@ class MainActivity : FlutterActivity() {
     /** Último retorno de login (pCloud) ainda não lido pelo app. */
     private var oauthResult: String? = null
 
+    /** Ação pedida pelo widget ("run" = abrir a tela de treino), ainda não lida pelo app. */
+    private var launchAction: String? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         keepOAuth(intent)
@@ -25,6 +28,7 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun keepOAuth(i: Intent?) {
+        if (i?.action == PaceWidget.ACTION_RUN) launchAction = "run"
         val d = i?.data ?: return
         if (d.scheme == "pace-pcloud") oauthResult = d.toString()
     }
@@ -53,6 +57,16 @@ class MainActivity : FlutterActivity() {
                     } catch (e: Throwable) {
                         result.success(false)
                     }
+                }
+                "widget" -> {
+                    val m = call.arguments as? Map<*, *>
+                    if (m != null) PaceWidget.save(this, m)
+                    result.success(true)
+                }
+                "takeLaunchAction" -> {
+                    val a = launchAction
+                    launchAction = null
+                    result.success(a)
                 }
                 "takeOAuthResult" -> {
                     val r = oauthResult
