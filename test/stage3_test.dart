@@ -8,8 +8,8 @@ Activity run(DateTime localStart, double km, double paceSec, {Sport sport = Spor
       id: localStart.millisecondsSinceEpoch ~/ 1000,
       start: localStart.toUtc(),
       distanceM: km * 1000,
-      movingSec: km * paceSec,
-      elapsedSec: km * paceSec,
+      movingSec: (km * paceSec).round(),
+      elapsedSec: (km * paceSec).round(),
       elevGain: elev,
       sport: sport,
     );
