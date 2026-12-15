@@ -46,7 +46,14 @@ class RecDiag {
     final t = DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
     events.add('${two(t.hour)}:${two(t.minute)}:${two(t.second)}  $e');
-    if (events.length > 200) events.removeAt(0);
+    // Guarda o começo (onde costuma estar a causa) e o fim; corta o meio.
+    if (events.length > 200) {
+      if (events[40].startsWith('…')) {
+        events.removeAt(41);
+      } else {
+        events[40] = '… (eventos do meio omitidos)';
+      }
+    }
   }
 
   void onRaw(double accuracy) {
@@ -85,6 +92,13 @@ class RecDiag {
     if (accepted < 3) {
       return 'Chegaram $raw posições e só $accepted foram aproveitadas. '
           'O GPS ficou sem sinal bom durante quase todo o treino.';
+    }
+    // O GPS manda ~1 posição por segundo; bem menos que isso = ficou mudo boa parte do tempo.
+    if (movingSec > 120 && raw < movingSec * 0.3) {
+      final pct = (raw / movingSec * 100).round();
+      return 'O GPS ficou mudo durante boa parte do treino: chegaram $raw posições, '
+          'cerca de $pct% do esperado. Quase sempre é o Android cortando a localização '
+          'com a tela apagada ou o app em segundo plano.';
     }
     return 'Gravação normal: $raw posições recebidas, $accepted aproveitadas.';
   }

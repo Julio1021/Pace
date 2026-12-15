@@ -85,6 +85,11 @@ class MainActivity : FlutterActivity() {
                         }
                     )
                 }
+                "trackStart" -> result.success(TrackService.start(this))
+                "trackKick" -> result.success(TrackService.kick(applicationContext))
+                "trackStop" -> result.success(TrackService.stop(applicationContext))
+                "trackDrain" -> result.success(TrackService.drain())
+                "trackStatus" -> result.success(TrackService.status())
                 "status" -> result.success(RunNotification.status(applicationContext))
                 "settings" -> {
                     RunNotification.openSettings(this)

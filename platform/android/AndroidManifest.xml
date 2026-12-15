@@ -46,6 +46,8 @@
             </intent-filter>
         </activity>
         <receiver android:name=".RunActionReceiver" android:exported="false" />
+        <!-- GPS da corrida: serviço em primeiro plano que segue gravando com a tela apagada. -->
+        <service android:name=".TrackService" android:exported="false" android:foregroundServiceType="location" />
         <!-- Widget da tela inicial (meta da semana e botão Correr). -->
         <receiver android:name=".PaceWidget" android:exported="false" android:label="PACE">
             <intent-filter>

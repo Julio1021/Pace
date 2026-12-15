@@ -42,4 +42,21 @@ void main() {
       isNot(GpsVerdict.badAccuracy),
     );
   });
+
+  test('GPS mudo com a tela apagada é apontado, e o começo do registro é mantido', () {
+    final d = RecDiag();
+    for (var i = 0; i < 33; i++) {
+      d.onRaw(5);
+      d.onAccepted();
+    }
+    d.movingSec = 38.5 * 60;
+    expect(d.explain(), contains('GPS ficou mudo'));
+    for (var i = 0; i < 300; i++) {
+      d.log('evento $i');
+    }
+    expect(d.events.length, lessThanOrEqualTo(201));
+    expect(d.events.first, endsWith('evento 0'));
+    expect(d.events.last, endsWith('evento 299'));
+    expect(d.events.where((e) => e.startsWith('…')).length, 1);
+  });
 }

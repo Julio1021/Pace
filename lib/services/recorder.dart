@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../core/format.dart';
 import 'rec_diag.dart';
 import 'home_widget.dart';
+import 'native_track.dart';
 import 'run_notification.dart';
 import 'speech.dart';
 import 'voice.dart';
@@ -302,8 +303,8 @@ class Recorder extends ChangeNotifier {
     _nextLap = cfg.autoLapM;
     _coach = Coach(style: cfg.coachStyle, hasGoal: cfg.goalType != GoalType.none, isRace: cfg.type == 'Prova');
     await _initTts();
-    _listen();
     _notify(force: true);
+    await _listen();
     final hi = _coach.onStart();
     _say([isBike ? 'Pedal iniciado.' : 'Corrida iniciada.', hi]);
     _showCoach(hi);
@@ -349,8 +350,8 @@ class Recorder extends ChangeNotifier {
     state = RecState.running;
     _clock = DateTime.now();
     await _initTts();
-    _listen();
     _notify(force: true);
+    await _listen();
     _say([isBike ? 'Pedal retomado.' : 'Corrida retomada.']);
     notifyListeners();
   }
@@ -470,10 +471,23 @@ class Recorder extends ChangeNotifier {
 
   // ---------------- GPS ----------------
 
-  void _listen() {
-    _subscribe();
+  /// true quando o GPS está no serviço nativo do Android (o normal no celular).
+  bool _native = false;
+  bool _draining = false;
+  bool _inBackground = false;
+
+  Future<void> _listen() async {
+    _listenAt = DateTime.now();
+    _native = await NativeTrack.start();
+    if (_native) {
+      diag.log('GPS no serviço do Android (continua com a tela apagada)');
+    } else {
+      _subscribe();
+    }
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) async {
+      if (_native) await _drainNative();
+      if (!isActive) return;
       final now = DateTime.now();
       if (state == RecState.running) _advanceClock(now);
       // Grava no banco a cada 2 s: se o celular fechar o app, quase nada se perde.
@@ -483,6 +497,28 @@ class Recorder extends ChangeNotifier {
       _notify();
       notifyListeners();
     });
+  }
+
+  /// Busca as posições guardadas pelo serviço nativo e processa na ordem,
+  /// usando o horário de cada uma (para contar certo o tempo e a pausa automática).
+  Future<void> _drainNative() async {
+    if (_draining) return;
+    _draining = true;
+    try {
+      final list = await NativeTrack.drain();
+      if (list.length > 30) diag.log('Recebidas ${list.length} posições guardadas pelo Android');
+      for (final p in list) {
+        if (!isActive) break;
+        final wall = DateTime.now();
+        var at = p.timestamp.toLocal();
+        final c = _clock;
+        if (c != null && at.isBefore(c)) at = c;
+        if (at.isAfter(wall)) at = wall;
+        _onPosition(p, at: at);
+      }
+    } finally {
+      _draining = false;
+    }
   }
 
   void _subscribe() {
@@ -509,8 +545,17 @@ class Recorder extends ChangeNotifier {
     final last = _lastRestart;
     if (last != null && now.difference(last).inSeconds < 10) return;
     _lastRestart = now;
-    _forceLocationManager = !_forceLocationManager;
     diag.restarts++;
+    if (_native) {
+      // O serviço continua ligado; só refaz o pedido de posições (pode em 2º plano).
+      if (diag.restarts <= 5 || diag.restarts % 10 == 0) diag.log('Pedindo o GPS de novo ($why)');
+      NativeTrack.kick();
+      return;
+    }
+    // Sem o serviço nativo, refazer a escuta em 2º plano derruba o GPS de vez
+    // (o Android não deixa religar a localização fora do app): espera voltar.
+    if (_inBackground) return;
+    _forceLocationManager = !_forceLocationManager;
     diag.log('Reconectando o GPS ($why) · ${_forceLocationManager ? 'GPS do aparelho' : 'provedor do Google'}');
     _subscribe();
   }
@@ -562,6 +607,7 @@ class Recorder extends ChangeNotifier {
 
   /// O app foi para o segundo plano (tela bloqueada ou outro app).
   void onBackground() {
+    _inBackground = true;
     if (!isActive) return;
     diag.backgrounds++;
     diag.log('App em segundo plano (${points.length} pontos)');
@@ -570,15 +616,21 @@ class Recorder extends ChangeNotifier {
   }
 
   void onForeground() {
+    _inBackground = false;
     if (!isActive) return;
     diag.log('App de volta (${points.length} pontos, ${diag.raw} posições recebidas)');
     _watchdog(DateTime.now());
   }
 
   Future<void> _stopStream() async {
-    RunNotification.cancel();
     _ticker?.cancel();
     _ticker = null;
+    if (_native) {
+      await _drainNative();
+      await NativeTrack.stop();
+      _native = false;
+    }
+    RunNotification.cancel();
     await _sub?.cancel();
     _sub = null;
   }
@@ -591,12 +643,12 @@ class Recorder extends ChangeNotifier {
     if (dt > 0 && dt < 3600) moving += dt;
   }
 
-  void _onPosition(Position p) {
+  void _onPosition(Position p, {DateTime? at}) {
     if (state != RecState.running) {
       accuracy = p.accuracy;
       return;
     }
-    final now = DateTime.now();
+    final now = at ?? DateTime.now();
     final t = p.timestamp.toUtc();
     accuracy = p.accuracy;
     diag.onRaw(p.accuracy);
@@ -890,6 +942,10 @@ class Recorder extends ChangeNotifier {
 
   void _reset() {
     HomeWidget.endLive();
+    if (_native) {
+      NativeTrack.stop();
+      _native = false;
+    }
     _sub?.cancel();
     _sub = null;
     _ticker?.cancel();
