@@ -400,9 +400,9 @@ class _Shortcuts extends StatelessWidget {
         tile(Icons.military_tech_rounded, const Color(0xFFB794F6), 'Conquistas', '$got/${badges.length}', 'medalhas',
             const AchievementsScreen()),
         const SizedBox(width: 10),
-        tile(Icons.event_note_rounded, PaceColors.mintBright, 'Plano',
+        tile(Icons.event_note_rounded, PaceColors.mintBright, 'Plano de treino',
             plan?.plan == null ? 'Escolher' : '${plan!.done.length}/${plan.plan!.sessions.length}',
-            plan?.plan == null ? 'de treino' : plan!.plan!.name, const PlansScreen()),
+            plan?.plan == null ? 'comece um plano' : plan!.plan!.name, const PlansScreen()),
       ],
     );
   }

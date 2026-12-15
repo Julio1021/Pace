@@ -207,7 +207,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   StatTile(label: 'Corridas', value: Fmt.integer(life.count)),
                   StatTile(label: 'Tempo', value: Fmt.durationLong(life.movingSec)),
                   StatTile(label: 'Maior distância', value: Fmt.km(life.longestM), unit: 'km'),
-                  StatTile(label: 'Melhor pace médio', value: Fmt.pace(life.bestPace), unit: '/km'),
+                  StatTile(label: 'Melhor pace', value: Fmt.pace(life.bestPace), unit: '/km'),
                   StatTile(label: 'Pace médio', value: Fmt.pace(life.avgPace), unit: '/km'),
                 ]),
                 if (first != null) ...[
@@ -314,41 +314,36 @@ class _ProfileScreenState extends State<ProfileScreen> {
             padding: EdgeInsets.zero,
             child: Column(
               children: [
-                ListTile(
-                  leading: const Icon(Icons.auto_awesome_outlined),
-                  title: const Text('Animação de abertura'),
-                  subtitle: const Text('O Guará aparece com um recado e uma dica'),
-                  trailing: DropdownButton<IntroMode>(
-                    value: app.introMode,
-                    underline: const SizedBox(),
-                    borderRadius: BorderRadius.circular(14),
-                    items: [
-                      for (final m in IntroMode.values)
-                        DropdownMenuItem(value: m, child: Text(m == IntroMode.always ? 'Sempre' : m == IntroMode.daily ? '1× por dia' : 'Desligada')),
-                    ],
-                    onChanged: (m) {
-                      if (m != null) app.setIntroMode(m);
-                    },
-                  ),
+                _ChoiceTile<IntroMode>(
+                  icon: Icons.auto_awesome_outlined,
+                  title: 'Animação de abertura',
+                  value: app.introMode,
+                  options: const [
+                    (IntroMode.always, 'Sempre', 'Toda vez que você abre o app'),
+                    (IntroMode.daily, '1× por dia', 'Só na primeira abertura do dia'),
+                    (IntroMode.off, 'Desligada', 'Abre direto no Início'),
+                  ],
+                  onChanged: app.setIntroMode,
                 ),
                 const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.record_voice_over_outlined),
-                  title: const Text('Avisos de voz'),
-                  subtitle: Text(app.voiceEveryKm == 1 ? 'A cada km, com a voz da Francisca' : 'A cada ${app.voiceEveryKm} km, com a voz da Francisca'),
-                  trailing: VoiceEveryPicker(value: app.voiceEveryKm, onChanged: app.setVoiceEveryKm),
+                _ChoiceTile<int>(
+                  icon: Icons.record_voice_over_outlined,
+                  title: 'Avisos de voz na corrida',
+                  value: app.voiceEveryKm,
+                  options: [
+                    for (final k in VoiceEveryPicker.runOptions)
+                      (k, k == 1 ? 'A cada km' : 'A cada $k km', 'Tempo, distância e pace, na voz da Francisca'),
+                  ],
+                  onChanged: app.setVoiceEveryKm,
                 ),
                 const Divider(height: 1),
-                for (final s in CoachStyle.values)
-                  ListTile(
-                    leading: Icon(
-                      app.coachStyle == s ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      color: app.coachStyle == s ? PaceColors.mintBright : null,
-                    ),
-                    title: Text(s.label),
-                    subtitle: Text(s.hint),
-                    onTap: () => app.setCoachStyle(s),
-                  ),
+                _ChoiceTile<CoachStyle>(
+                  icon: Icons.campaign_outlined,
+                  title: 'Mensagens de incentivo',
+                  value: app.coachStyle,
+                  options: [for (final st in CoachStyle.values) (st, st.label, st.hint)],
+                  onChanged: app.setCoachStyle,
+                ),
               ],
             ),
           ),
@@ -366,6 +361,57 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Ajuste com várias opções: mostra o valor atual e abre uma lista com explicação.
+class _ChoiceTile<T> extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final T value;
+  final List<(T, String, String)> options;
+  final ValueChanged<T> onChanged;
+  const _ChoiceTile({required this.icon, required this.title, required this.value, required this.options, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context) {
+    final current = options.where((o) => o.$1 == value).firstOrNull ?? options.first;
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(current.$2, style: const TextStyle(color: PaceColors.mintBright, fontWeight: FontWeight.w700)),
+      trailing: const Icon(Icons.unfold_more_rounded),
+      onTap: () async {
+        final picked = await showModalBottomSheet<T>(
+          context: context,
+          showDragHandle: true,
+          builder: (ctx) => SafeArea(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+                  child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
+                ),
+                for (final o in options)
+                  ListTile(
+                    leading: Icon(
+                      o.$1 == value ? Icons.radio_button_checked : Icons.radio_button_unchecked,
+                      color: o.$1 == value ? PaceColors.mint : null,
+                    ),
+                    title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    subtitle: Text(o.$3),
+                    onTap: () => Navigator.pop(ctx, o.$1),
+                  ),
+                const SizedBox(height: 8),
+              ],
+            ),
+          ),
+        );
+        if (picked != null) onChanged(picked);
+      },
     );
   }
 }

@@ -271,33 +271,52 @@ class _Numbers extends StatelessWidget {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     final goal = rec.goalProgress;
+    final bike = rec.isBike;
     return LayoutBuilder(builder: (context, c) {
+      // Tamanhos pela altura disponível: o essencial lido de relance, correndo.
       final big = (c.maxHeight * 0.2).clamp(56.0, 110.0);
+      final hero = (big * 0.5).clamp(34.0, 56.0);
+      final label = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: cs.onSurfaceVariant);
       return Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          Column(
-            children: [
-              Text('DISTÂNCIA', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, letterSpacing: 1.5, color: cs.onSurfaceVariant)),
-              FittedBox(
-                child: Text(Fmt.km(rec.distance), style: numStyle(big * 1.15, color: Colors.white, height: 1.05)),
-              ),
-              Text('quilômetros', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
-            ],
-          ),
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            padding: const EdgeInsets.symmetric(vertical: 14),
-            decoration: BoxDecoration(
-              color: PaceColors.cardDark,
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: PaceColors.lineDark),
-            ),
+          // 1) Distância
+          Semantics(
+            label: 'Distância ${Fmt.km(rec.distance)} quilômetros',
+            excludeSemantics: true,
             child: Column(
               children: [
-                Text('Tempo em movimento', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
-                FittedBox(child: Text(Fmt.duration(rec.moving), style: numStyle(big * 0.62, color: const Color(0xFFA48BFF)))),
+                Text('DISTÂNCIA', style: label),
+                FittedBox(
+                  child: Text(Fmt.km(rec.distance), style: numStyle(big * 1.15, color: Colors.white, height: 1.05)),
+                ),
+                Text('quilômetros', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
               ],
+            ),
+          ),
+          // 2) Tempo e ritmo do momento, lado a lado e grandes
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            child: IntrinsicHeight(
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _Hero(
+                      label: 'TEMPO',
+                      value: Fmt.duration(rec.moving),
+                      color: const Color(0xFFB9A6FF),
+                      size: hero,
+                      note: 'total ${Fmt.duration(rec.elapsed)}',
+                    ),
+                  ),
+                  VerticalDivider(width: 24, thickness: 1, color: Colors.white.withValues(alpha: 0.1)),
+                  Expanded(
+                    child: bike
+                        ? _Hero(label: 'VELOCIDADE', value: Fmt.kmh(rec.currentKmh), unit: 'km/h', color: const Color(0xFFFFB27A), size: hero)
+                        : _Hero(label: 'PACE ATUAL', value: Fmt.pace(rec.currentPace), unit: '/km', color: const Color(0xFFFFB27A), size: hero),
+                  ),
+                ],
+              ),
             ),
           ),
           if (goal != null)
@@ -316,40 +335,37 @@ class _Numbers extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Text(goal >= 1 ? 'Meta atingida!' : 'Meta: ${Fmt.percent(goal)}',
-                      style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+                      style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
                 ],
               ),
             ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
+          // 3) Números de apoio, menores
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.04),
+              borderRadius: BorderRadius.circular(18),
+            ),
             child: Row(
-              children: rec.isBike
+              children: bike
                   ? [
-                      Expanded(child: _Mini(label: 'Velocidade', value: Fmt.kmh(rec.currentKmh), unit: 'km/h')),
-                      Expanded(child: _Mini(label: 'Média', value: Fmt.kmh(rec.avgKmh), unit: 'km/h')),
-                      Expanded(child: _Mini(label: 'Máxima', value: Fmt.kmh(rec.maxKmh), unit: 'km/h')),
+                      Expanded(child: _Mini(label: 'Média', value: Fmt.kmh(rec.avgKmh), unit: 'km/h', small: true)),
+                      Expanded(child: _Mini(label: 'Máxima', value: Fmt.kmh(rec.maxKmh), unit: 'km/h', small: true)),
+                      Expanded(child: _Mini(label: 'Calorias', value: Fmt.integer(rec.calories), unit: 'kcal', small: true)),
                     ]
                   : [
-                      Expanded(child: _Mini(label: 'Pace atual', value: Fmt.pace(rec.currentPace), unit: '/km')),
-                      Expanded(child: _Mini(label: 'Pace médio', value: Fmt.pace(rec.avgPace), unit: '/km')),
-                      Expanded(child: _Mini(label: 'Velocidade', value: Fmt.speed(rec.avgSpeed), unit: 'km/h')),
+                      Expanded(child: _Mini(label: 'Pace médio', value: Fmt.pace(rec.avgPace), unit: '/km', small: true)),
+                      Expanded(
+                        child: _Mini(
+                          label: rec.laps.isEmpty ? 'Km atual' : 'Volta ${rec.laps.length + 1}',
+                          value: Fmt.km(rec.laps.isEmpty ? rec.distance % 1000 : rec.lapDistance),
+                          unit: 'km',
+                          small: true,
+                        ),
+                      ),
+                      Expanded(child: _Mini(label: 'Calorias', value: Fmt.integer(rec.calories), unit: 'kcal', small: true)),
                     ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            child: Row(
-              children: [
-                Expanded(child: _Mini(label: 'Calorias (estim.)', value: Fmt.integer(rec.calories), unit: 'kcal')),
-                Expanded(
-                  child: _Mini(
-                    label: rec.laps.isEmpty ? 'Km atual' : 'Volta ${rec.laps.length + 1}',
-                    value: Fmt.km(rec.laps.isEmpty ? rec.distance % 1000 : rec.lapDistance),
-                    unit: 'km',
-                  ),
-                ),
-                Expanded(child: _Mini(label: 'Tempo total', value: Fmt.duration(rec.elapsed))),
-              ],
             ),
           ),
         ],
@@ -358,11 +374,53 @@ class _Numbers extends StatelessWidget {
   }
 }
 
+/// Número de destaque da corrida (tempo e pace), sem caixa em volta.
+class _Hero extends StatelessWidget {
+  final String label;
+  final String value;
+  final String? unit;
+  final String? note;
+  final Color color;
+  final double size;
+  const _Hero({required this.label, required this.value, required this.color, required this.size, this.unit, this.note});
+
+  @override
+  Widget build(BuildContext context) {
+    final cs = Theme.of(context).colorScheme;
+    return Semantics(
+      label: '$label $value ${unit ?? ''}',
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: cs.onSurfaceVariant)),
+          const SizedBox(height: 2),
+          FittedBox(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Text(value, style: numStyle(size, color: color, height: 1.1)),
+                if (unit != null) ...[
+                  const SizedBox(width: 3),
+                  Text(unit!, style: TextStyle(fontSize: size * 0.3, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
+                ],
+              ],
+            ),
+          ),
+          if (note != null) Text(note!, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
+        ],
+      ),
+    );
+  }
+}
+
 class _Mini extends StatelessWidget {
   final String label;
   final String value;
   final String? unit;
-  const _Mini({required this.label, required this.value, this.unit});
+  final bool small;
+  const _Mini({required this.label, required this.value, this.unit, this.small = false});
 
   @override
   Widget build(BuildContext context) {
@@ -375,8 +433,8 @@ class _Mini extends StatelessWidget {
             textBaseline: TextBaseline.alphabetic,
             children: [
               Text(value,
-                  style: const TextStyle(
-                      fontSize: 28, fontWeight: FontWeight.w800, fontFeatures: [FontFeature.tabularFigures()])),
+                  style: TextStyle(
+                      fontSize: small ? 22 : 28, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
               if (unit != null) ...[
                 const SizedBox(width: 2),
                 Text(unit!, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
@@ -433,45 +491,64 @@ class _Controls extends StatelessWidget {
         ],
       );
     }
+    final main = Semantics(
+      button: true,
+      label: paused ? 'Retomar' : 'Pausar',
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.mediumImpact();
+          onPauseResume();
+        },
+        child: Container(
+          width: 92,
+          height: 92,
+          decoration: BoxDecoration(
+            color: paused ? PaceColors.mintBright : const Color(0xFFFF9D5C),
+            shape: BoxShape.circle,
+            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 12, offset: const Offset(0, 4))],
+          ),
+          child: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 48, color: PaceColors.bgDark),
+        ),
+      ),
+    );
+    // Correndo: Bloquear · Pausar · Volta. Pausado: Descartar · Retomar · Encerrar.
     return Column(
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _Round(icon: Icons.lock_open, label: 'Bloquear', onTap: onLock),
-            _Round(icon: Icons.flag, label: 'Volta', onTap: paused ? null : onLap),
-            GestureDetector(
-              onTap: onPauseResume,
-              child: Container(
-                width: 92,
-                height: 92,
-                decoration: BoxDecoration(
-                  color: paused ? PaceColors.mintBright : const Color(0xFFFF9D5C),
-                  shape: BoxShape.circle,
-                  boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 12, offset: const Offset(0, 4))],
-                ),
-                child: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 48, color: PaceColors.bgDark),
-              ),
-            ),
-            if (paused)
-              _HoldButton(
-                size: 64,
-                color: PaceColors.red,
-                icon: Icons.stop,
-                iconColor: Colors.white,
-                label: 'Encerrar',
-                onDone: onFinish,
-              )
-            else
-              const SizedBox(width: 64),
-            _Round(icon: Icons.delete_outline, label: 'Descartar', onTap: paused ? onDiscard : null),
-          ],
+        AnimatedSwitcher(
+          duration: const Duration(milliseconds: 220),
+          child: Row(
+            key: ValueKey(paused),
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: paused
+                ? [
+                    SizedBox(width: 84, child: Center(child: _Round(icon: Icons.delete_outline, label: 'Descartar', onTap: onDiscard))),
+                    main,
+                    SizedBox(
+                      width: 84,
+                      child: Center(
+                        child: _HoldButton(
+                          size: 64,
+                          color: PaceColors.red,
+                          icon: Icons.stop,
+                          iconColor: Colors.white,
+                          label: 'Encerrar',
+                          onDone: onFinish,
+                        ),
+                      ),
+                    ),
+                  ]
+                : [
+                    SizedBox(width: 84, child: Center(child: _Round(icon: Icons.lock_open, label: 'Bloquear', onTap: onLock))),
+                    main,
+                    SizedBox(width: 84, child: Center(child: _Round(icon: Icons.flag, label: 'Volta', onTap: onLap))),
+                  ],
+          ),
         ),
         Padding(
           padding: const EdgeInsets.only(top: 8),
           child: Text(
             paused ? 'Segure o botão vermelho para encerrar e salvar' : 'Pause para encerrar ou descartar',
-            style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
           ),
         ),
       ],

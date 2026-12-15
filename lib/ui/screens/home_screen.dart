@@ -77,7 +77,7 @@ class HomeScreen extends StatelessWidget {
                       ),
                     ],
                     const SizedBox(height: 12),
-                    Appear(delayMs: 160, child: _TodayRow(stats: app.dayStats(now), last: last, now: now)),
+                    Appear(delayMs: 160, child: _TodayRow(runs: app.activities, now: now)),
                     const SizedBox(height: 12),
                     Appear(
                       delayMs: 240,
@@ -520,30 +520,41 @@ class _GoalCard extends StatelessWidget {
   }
 }
 
+/// Três números que o cartão da meta e o da última corrida não mostram:
+/// km do mês, pace médio dos últimos 30 dias e semanas seguidas treinando.
 class _TodayRow extends StatelessWidget {
-  final PeriodStats stats;
-  final Activity last;
+  final List<Activity> runs;
   final DateTime now;
-  const _TodayRow({required this.stats, required this.last, required this.now});
+  const _TodayRow({required this.runs, required this.now});
+
+  /// Semanas seguidas com pelo menos uma corrida (a atual conta se já tiver treino).
+  static int streak(List<Activity> runs, DateTime now) {
+    var wk = Periods.weekStart(now);
+    var n = 0;
+    bool has(DateTime from) => Periods.between(runs, from, from.add(const Duration(days: 7))).isNotEmpty;
+    if (!has(wk)) wk = wk.subtract(const Duration(days: 7));
+    while (has(wk) && n < 520) {
+      n++;
+      wk = wk.subtract(const Duration(days: 7));
+    }
+    return n;
+  }
 
   @override
   Widget build(BuildContext context) {
     const p = Pal(true);
-    // Hoje, se correu hoje; senão, os números da última corrida.
-    final today = stats.count > 0;
-    final sec = today ? stats.movingSec.toDouble() : last.movingSec.toDouble();
-    final pace = today ? stats.avgPace : last.paceSecPerKm;
-    final kcal = today ? stats.calories : (last.calories ?? 0);
-    final suffix = today ? 'hoje' : '(última)';
+    final month = PeriodStats.of(Periods.between(runs, Periods.monthStart(now), now.add(const Duration(days: 1))));
+    final last30 = PeriodStats.of(Periods.between(runs, Periods.dayStart(now).subtract(const Duration(days: 29)), now.add(const Duration(days: 1))));
+    final weeks = streak(runs, now);
     return Row(
       children: [
         Expanded(
           child: MetricCard(
-            icon: Icons.timer_outlined,
+            icon: Icons.calendar_month_rounded,
             color: p.violet,
             soft: p.violetSoft,
-            value: CountUp(value: sec, format: Fmt.duration, style: numStyle(22, color: p.ink)),
-            label: 'Tempo $suffix',
+            value: CountUp(value: month.distanceM / 1000, format: (v) => Fmt.km(v * 1000, decimals: 1), style: numStyle(22, color: p.ink)),
+            label: 'km no mês',
           ),
         ),
         const SizedBox(width: 10),
@@ -552,18 +563,18 @@ class _TodayRow extends StatelessWidget {
             icon: Icons.bolt_rounded,
             color: p.orange,
             soft: p.orangeSoft,
-            value: CountUp(value: pace ?? 0, format: (v) => Fmt.pace(v <= 0 ? null : v), style: numStyle(22, color: p.ink)),
-            label: 'Pace /km',
+            value: CountUp(value: last30.avgPace ?? 0, format: (v) => Fmt.pace(v <= 0 ? null : v), style: numStyle(22, color: p.ink)),
+            label: 'Pace · 30 dias',
           ),
         ),
         const SizedBox(width: 10),
         Expanded(
           child: MetricCard(
-            icon: Icons.local_fire_department_outlined,
+            icon: Icons.local_fire_department_rounded,
             color: p.pink,
             soft: p.pinkSoft,
-            value: CountUp(value: kcal, format: (v) => Fmt.integer(v), style: numStyle(22, color: p.ink)),
-            label: 'kcal (estim.)',
+            value: CountUp(value: weeks.toDouble(), format: (v) => Fmt.integer(v), style: numStyle(22, color: p.ink)),
+            label: weeks == 1 ? 'semana seguida' : 'semanas seguidas',
           ),
         ),
       ],

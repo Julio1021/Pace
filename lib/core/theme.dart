@@ -41,7 +41,8 @@ class Pal {
   Color get cardGlass => dark ? const Color(0xC7121826) : const Color(0xD1FFFFFF);
   Color get border => dark ? const Color(0x10FFFFFF) : const Color(0xFFEEF2F6);
   Color get ink => dark ? const Color(0xFFF1F5F9) : PaceColors.ink;
-  Color get muted => dark ? const Color(0xFF94A3B8) : PaceColors.muted;
+  // Tom claro o bastante para 4,5:1 também no topo mais claro dos cartões de vidro.
+  Color get muted => dark ? const Color(0xFFB4C0D0) : PaceColors.muted;
   Color get faint => dark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
   Color get mint => dark ? PaceColors.mintBright : PaceColors.mint;
   Color get mintText => dark ? PaceColors.mintBright : PaceColors.mintDark;

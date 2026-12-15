@@ -91,8 +91,6 @@ class ActivityListTile extends StatelessWidget {
                         Icon(Icons.directions_bike_rounded, size: 15, color: cs.primary),
                         const SizedBox(width: 3),
                       ],
-                      if (a.source != ActivitySource.recorded)
-                        Icon(Icons.file_download_outlined, size: 14, color: cs.onSurfaceVariant),
                       if (a.gpsPartial) ...[
                         const SizedBox(width: 2),
                         Icon(Icons.gps_off, size: 14, color: cs.onSurfaceVariant),

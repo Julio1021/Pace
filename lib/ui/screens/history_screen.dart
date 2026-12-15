@@ -446,40 +446,86 @@ class _Summary extends StatelessWidget {
     // Só pedais: velocidade média. Com corridas: pace médio só das corridas.
     final onlyBike = runs.isEmpty && bikes.isNotEmpty;
     final b = PeriodStats.of(bikes);
-    final items = [
-      (Fmt.integer(total.count), _countWord(list)),
-      (Fmt.km(total.distanceM, decimals: total.distanceM >= 1000000 ? 0 : 1), 'km'),
-      (Fmt.durationLong(total.movingSec), 'tempo'),
-      onlyBike
-          ? (Fmt.kmh(b.movingSec > 0 ? b.distanceM / b.movingSec * 3.6 : null), 'km/h média')
-          : (Fmt.pace(PeriodStats.of(runs).avgPace), bikes.isEmpty ? 'pace médio' : 'pace (corridas)'),
-    ];
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [PaceColors.mintBright, PaceColors.mint, PaceColors.mintDark],
-        ),
-        boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
-      ),
-      child: Row(
-        children: [
-          for (final (i, e) in items.indexed) ...[
-            if (i > 0) Container(width: 1, height: 30, color: Colors.white.withValues(alpha: 0.25)),
+    final effort = onlyBike
+        ? ('${Fmt.kmh(b.movingSec > 0 ? b.distanceM / b.movingSec * 3.6 : null)} km/h', 'média')
+        : ('${Fmt.pace(PeriodStats.of(runs).avgPace)} /km', bikes.isEmpty ? 'pace médio' : 'pace das corridas');
+    const soft = Color(0xE6FFFFFF);
+    Widget side(IconData icon, String value, String label) => Row(
+          children: [
+            Icon(icon, size: 18, color: soft),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  FittedBox(fit: BoxFit.scaleDown, child: Text(e.$1, style: numStyle(20, color: Colors.white))),
-                  const SizedBox(height: 2),
-                  Text(e.$2, style: TextStyle(fontSize: 11.5, color: Colors.white.withValues(alpha: 0.9), fontWeight: FontWeight.w600)),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(value, style: numStyle(17, color: Colors.white)),
+                  ),
+                  Text(label, style: const TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
           ],
-        ],
+        );
+    return Semantics(
+      label: '${Fmt.km(total.distanceM)} quilômetros em ${total.count} ${_countWord(list)}, '
+          'tempo ${Fmt.durationLong(total.movingSec)}, ${effort.$2} ${effort.$1}',
+      excludeSemantics: true,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(22),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [PaceColors.mintBright, PaceColors.mint, PaceColors.mintDark],
+          ),
+          boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
+        ),
+        child: Row(
+          children: [
+            // Destaque: distância e quantidade
+            Expanded(
+              flex: 11,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Text(Fmt.km(total.distanceM, decimals: total.distanceM >= 1000000 ? 0 : 1),
+                            style: numStyle(34, color: Colors.white, height: 1)),
+                        const SizedBox(width: 4),
+                        const Text('km', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: soft)),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text('${Fmt.integer(total.count)} ${_countWord(list)}',
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: soft)),
+                ],
+              ),
+            ),
+            Container(width: 1, height: 52, margin: const EdgeInsets.symmetric(horizontal: 14), color: Colors.white.withValues(alpha: 0.3)),
+            // Apoio: tempo e ritmo
+            Expanded(
+              flex: 10,
+              child: Column(
+                children: [
+                  side(Icons.timer_outlined, Fmt.durationLong(total.movingSec), 'tempo'),
+                  const SizedBox(height: 8),
+                  side(onlyBike ? Icons.speed_rounded : Icons.bolt_rounded, effort.$1, effort.$2),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -540,10 +586,6 @@ class _RunRow extends StatelessWidget {
                       if (a.isBike) ...[
                         const SizedBox(width: 6),
                         const Icon(Icons.directions_bike_rounded, size: 15, color: PaceColors.mintBright),
-                      ],
-                      if (a.source != ActivitySource.recorded) ...[
-                        const SizedBox(width: 4),
-                        Icon(Icons.file_download_outlined, size: 14, color: p.muted),
                       ],
                     ],
                   ),

@@ -202,6 +202,14 @@ class EmptyState extends StatelessWidget {
 
 /// Selo de variação (+12% / −5%) com cor.
 class ChangeBadge extends StatelessWidget {
+  /// Acima de +100% vira multiplicador ("4×"), mais fácil de entender que "297%".
+  static String _label(double r, int v) {
+    if (v < 100) return '${v.abs()}%';
+    final x = r + 1;
+    final t = x >= 10 ? x.round().toString() : x.toStringAsFixed(1).replaceAll('.', ',').replaceAll(',0', '');
+    return '$t×';
+  }
+
   final double? ratio;
   final bool higherIsBetter;
   final String suffix;
@@ -226,7 +234,7 @@ class ChangeBadge extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: color),
           const SizedBox(width: 2),
-          Text('${v.abs()}%$suffix', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+          Text(_label(r, v) + suffix, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
         ],
       ),
     );
