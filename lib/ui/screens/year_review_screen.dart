@@ -381,8 +381,7 @@ class _KmSlide extends StatelessWidget {
         const _Line('Você correu', size: 26),
         _Big(value: r.km, format: (v) => Fmt.km(v * 1000, decimals: v >= 100 ? 0 : 1), unit: 'km', size: 104),
         const SizedBox(height: 18),
-        if (r.marathons >= 1)
-          _Line('É como correr ${Fmt.integer(r.marathons.floor())} ${r.marathons.floor() == 1 ? 'maratona inteira' : 'maratonas inteiras'}.'),
+        if (r.marathons >= 1) _Line(_marathonLine(r.marathons)),
         if (vs != null) ...[
           const SizedBox(height: 14),
           Container(
@@ -631,6 +630,56 @@ class _TitleSlide extends StatelessWidget {
 }
 
 /// Cartão final, em formato de story (9:16), para compartilhar.
+/// "É como correr quase 2 maratonas." — arredonda de um jeito que soa natural.
+String _marathonLine(double m) {
+  final whole = m.floor();
+  final frac = m - whole;
+  if (frac >= 0.7) return 'É como correr quase ${whole + 1} maratonas.';
+  if (frac >= 0.25) return 'É como correr mais de $whole ${whole == 1 ? 'maratona' : 'maratonas'}.';
+  return whole == 1 ? 'É como correr uma maratona inteira.' : 'É como correr $whole maratonas inteiras.';
+}
+
+/// Barrinhas dos 12 meses para o cartão de compartilhar.
+class _CardMonths extends StatelessWidget {
+  final List<double> km;
+  final int best;
+  const _CardMonths({required this.km, required this.best});
+
+  @override
+  Widget build(BuildContext context) {
+    final max = km.fold<double>(0, (m, v) => v > m ? v : m);
+    const letters = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
+    return SizedBox(
+      height: 120,
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          for (var i = 0; i < 12; i++)
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 3),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Container(
+                      height: max <= 0 ? 4 : 4 + 92 * (km[i] / max),
+                      decoration: BoxDecoration(
+                        color: i == best ? _white : _white.withValues(alpha: 0.28),
+                        borderRadius: BorderRadius.circular(5),
+                      ),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(letters[i], style: TextStyle(color: i == best ? _white : _soft, fontSize: 11, fontWeight: FontWeight.w800)),
+                  ],
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _ShareCard extends StatelessWidget {
   final YearReview r;
   const _ShareCard({required this.r});
@@ -671,6 +720,8 @@ class _ShareCard extends StatelessWidget {
             ],
           ),
           const Spacer(),
+          _CardMonths(km: r.kmByMonth, best: r.bestMonth),
+          const SizedBox(height: 22),
           const _Kicker('Meu ano em corridas'),
           const SizedBox(height: 4),
           FittedBox(
