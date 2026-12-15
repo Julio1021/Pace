@@ -299,6 +299,7 @@ class _Numbers extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 20),
             child: IntrinsicHeight(
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
                     child: _Hero(
