@@ -52,7 +52,11 @@ def trechos():
               "Último quilômetro em", "Pace médio",
               "Bora! Mais um quilômetro. Você está mandando bem.",
               "Pedal iniciado.", "Pedal pausado.", "Pedal retomado.", "Pedal encerrado.",
-              "Velocidade média"]:
+              "Velocidade média",
+              "À frente do fantasma por", "Atrás do fantasma por",
+              "Você passou o fantasma!", "O fantasma passou você.",
+              "Você venceu o fantasma!", "O fantasma chegou primeiro.",
+              "Acelere um pouco.", "Pode segurar um pouco o ritmo.", "No ritmo certo."]:
         t[f] = f
     for n in range(1, 201):
         t[f"{n} {'quilômetro' if n == 1 else 'quilômetros'}."] = f"{ext(n)} {'quilômetro' if n == 1 else 'quilômetros'}."
