@@ -282,7 +282,7 @@ class MetricCard extends StatelessWidget {
           const SizedBox(height: 10),
           FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value),
           const SizedBox(height: 2),
-          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w500)),
+          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w500)),
         ],
       ),
     );
@@ -306,7 +306,10 @@ class Pill extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 5)],
-          Text(text, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          Flexible(
+            child: Text(text,
+                maxLines: 2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+          ),
         ],
       ),
     );

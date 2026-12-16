@@ -73,9 +73,13 @@ class _GoalRow extends StatelessWidget {
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              SizedBox(
-                width: 64,
-                child: Text(g.period.label, style: TextStyle(fontWeight: FontWeight.w800, color: p.muted, fontSize: 13)),
+              // Largura do rótulo acompanha a fonte do sistema (não cola no número).
+              ConstrainedBox(
+                constraints: BoxConstraints(minWidth: MediaQuery.textScalerOf(context).scale(64)),
+                child: Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: Text(g.period.label, style: TextStyle(fontWeight: FontWeight.w800, color: p.muted, fontSize: 13)),
+                ),
               ),
               Expanded(
                 child: Text.rich(

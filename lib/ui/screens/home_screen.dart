@@ -307,7 +307,10 @@ class _HomeTopState extends State<_HomeTop> with SingleTickerProviderStateMixin 
       _ => 0.93,
     };
     final h = _size * 170 / 160;
-    final top = _headerH + _gap - h * feet;
+    // A saudação cresce com a fonte do sistema; o Guará acompanha.
+    final k = (MediaQuery.textScalerOf(context).scale(10) / 10).clamp(1.0, 2.0);
+    final headerH = _headerH * k;
+    final top = headerH + _gap - h * feet;
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -315,7 +318,7 @@ class _HomeTopState extends State<_HomeTop> with SingleTickerProviderStateMixin 
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             SizedBox(
-              height: _headerH,
+              height: headerH,
               child: Align(
                 alignment: Alignment.centerLeft,
                 child: _Header(date: widget.date, greeting: widget.greeting, rightGap: _size + 12),
@@ -450,13 +453,15 @@ class _GoalCard extends StatelessWidget {
     final done = ratio >= 1;
     final left = (goal - km).clamp(0.0, double.infinity);
     final prev = app.lastWeekSameSpan(now);
+    // Com fonte grande, o anel encolhe um pouco para sobrar espaço aos textos.
+    final big = MediaQuery.textScalerOf(context).scale(10) > 11.5;
     return GlassCard(
       padding: const EdgeInsets.all(18),
       child: Row(
         children: [
           ProgressRing(
             progress: ratio,
-            size: 124,
+            size: big ? 104 : 124,
             stroke: 13,
             color: p.mint,
             track: p.mintSoft,

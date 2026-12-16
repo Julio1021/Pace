@@ -404,17 +404,40 @@ class _Shortcuts extends StatelessWidget {
             ),
           ),
         );
+    final items = [
+      (Icons.emoji_events_rounded, const Color(0xFFFFC53D), 'Recordes', r5 == null ? '—' : recordValue(r5), 'Melhor 5 km',
+          const RecordsScreen() as Widget),
+      (Icons.military_tech_rounded, const Color(0xFFB794F6), 'Conquistas', '$got/${badges.length}', 'medalhas',
+          const AchievementsScreen() as Widget),
+      (Icons.event_note_rounded, PaceColors.mintBright, 'Plano de treino',
+          plan?.plan == null ? 'Escolher' : '${plan!.done.length}/${plan.plan!.sessions.length}',
+          plan?.plan == null ? 'comece um plano' : plan!.plan!.name, const PlansScreen() as Widget),
+    ];
+    // Fonte grande do sistema: três colunas ficam apertadas (quebrava "Conquista/s");
+    // vira uma lista, um atalho por linha.
+    if (MediaQuery.textScalerOf(context).scale(10) > 11.5) {
+      return GlassCard(
+        padding: EdgeInsets.zero,
+        child: Column(
+          children: [
+            for (final (icon, c, title, value, sub, page) in items)
+              ListTile(
+                onTap: () => open(page),
+                leading: Icon(icon, color: c),
+                title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
+                subtitle: Text(sub, style: TextStyle(color: const Pal(true).muted)),
+                trailing: Text(value, style: numStyle(17, color: Colors.white)),
+              ),
+          ],
+        ),
+      );
+    }
     return Row(
       children: [
-        tile(Icons.emoji_events_rounded, const Color(0xFFFFC53D), 'Recordes', r5 == null ? '—' : recordValue(r5),
-            r5 == null ? 'Melhor 5 km' : 'Melhor 5 km', const RecordsScreen()),
-        const SizedBox(width: 10),
-        tile(Icons.military_tech_rounded, const Color(0xFFB794F6), 'Conquistas', '$got/${badges.length}', 'medalhas',
-            const AchievementsScreen()),
-        const SizedBox(width: 10),
-        tile(Icons.event_note_rounded, PaceColors.mintBright, 'Plano de treino',
-            plan?.plan == null ? 'Escolher' : '${plan!.done.length}/${plan.plan!.sessions.length}',
-            plan?.plan == null ? 'comece um plano' : plan!.plan!.name, const PlansScreen()),
+        for (var i = 0; i < items.length; i++) ...[
+          if (i > 0) const SizedBox(width: 10),
+          tile(items[i].$1, items[i].$2, items[i].$3, items[i].$4, items[i].$5, items[i].$6),
+        ],
       ],
     );
   }

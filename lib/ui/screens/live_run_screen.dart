@@ -294,8 +294,12 @@ class _Numbers extends StatelessWidget {
             child: Column(
               children: [
                 Text('DISTÂNCIA', style: label),
-                FittedBox(
-                  child: Text(Fmt.km(rec.distance), style: numStyle(big * 1.15, color: Colors.white, height: 1.05)),
+                // Margem lateral: números com 2 dígitos de km não encostam nas bordas.
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: FittedBox(
+                    child: Text(Fmt.km(rec.distance), style: numStyle(big * 1.15, color: Colors.white, height: 1.05)),
+                  ),
                 ),
                 Text('quilômetros', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
               ],
