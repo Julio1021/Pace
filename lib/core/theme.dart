@@ -7,6 +7,10 @@ class PaceColors {
   static const mintDark = Color(0xFF0B7A57);
   static const mintBright = Color(0xFF3DDBA4);
   static const mintSoft = Color(0xFFE3F7EF);
+  /// Menta mais escura para fundos com ícone branco (≥ 3:1).
+  static const mintDeep = Color(0xFF0E9F73);
+  /// Menta para fundos com texto branco pequeno (≥ 4,5:1).
+  static const mintInk = Color(0xFF098560);
   static const violet = Color(0xFF6D4AE0);
   static const orange = Color(0xFFD9580D);
   static const pink = Color(0xFFC2255C);
@@ -48,6 +52,10 @@ class Pal {
   Color get mintText => dark ? PaceColors.mintBright : PaceColors.mintDark;
   Color get mintSoft => dark ? const Color(0x1F3DDBA4) : PaceColors.mintSoft;
   Color get mintMid => dark ? const Color(0xFF1F5A47) : const Color(0xFFBDEBD9);
+  /// Barras secundárias de gráfico: visíveis (≥ 3:1) sobre os cartões.
+  Color get mintBar => dark ? const Color(0xFF2FA07B) : const Color(0xFF7FD3B3);
+  /// Valor pior/negativo em texto (≥ 4,5:1 no tema).
+  Color get bad => dark ? const Color(0xFFFF8A80) : const Color(0xFFC62828);
   Color get violet => dark ? const Color(0xFFA48BFF) : PaceColors.violet;
   Color get orange => dark ? const Color(0xFFFF9D5C) : PaceColors.orange;
   Color get pink => dark ? const Color(0xFFFF7AA8) : PaceColors.pink;
@@ -83,14 +91,15 @@ ThemeData buildTheme(Brightness b) {
   final pal = Pal(dark);
   final scheme = ColorScheme.fromSeed(seedColor: PaceColors.mint, brightness: b).copyWith(
     primary: pal.mint,
-    onPrimary: dark ? PaceColors.bgDark : Colors.white,
+    // Texto escuro sobre a menta: contraste 7:1 (branco daria só 2,5:1).
+    onPrimary: dark ? PaceColors.bgDark : PaceColors.ink,
     secondary: pal.mintText,
     onSecondary: Colors.white,
     tertiary: pal.violet,
     surface: pal.card,
     onSurface: pal.ink,
     onSurfaceVariant: pal.muted,
-    error: PaceColors.red,
+    error: dark ? const Color(0xFFFF8A80) : const Color(0xFFC62828),
     outlineVariant: pal.border,
   );
   final base = ThemeData(
@@ -130,7 +139,7 @@ ThemeData buildTheme(Brightness b) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: pal.mint,
-        foregroundColor: dark ? PaceColors.bgDark : Colors.white,
+        foregroundColor: dark ? PaceColors.bgDark : PaceColors.ink,
         minimumSize: const Size(64, 52),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         textStyle: text.labelLarge?.copyWith(fontSize: 16, fontWeight: FontWeight.w700),

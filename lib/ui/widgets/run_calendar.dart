@@ -255,7 +255,7 @@ class _Mini extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(value, style: numStyle(20, color: Colors.white)),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11.5, color: const Pal(true).muted)),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: const Pal(true).muted)),
               ],
             ),
           ),

@@ -237,7 +237,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                   : _listError != null
                       ? ListTile(
                           title: Text(_listError!, style: const TextStyle(color: white)),
-                          trailing: IconButton(onPressed: _refresh, icon: const Icon(Icons.refresh, color: white)),
+                          trailing: IconButton(tooltip: 'Tentar de novo', onPressed: _refresh, icon: const Icon(Icons.refresh, color: white)),
                         )
                       : (_list == null || _list!.isEmpty)
                           ? Padding(
@@ -318,7 +318,7 @@ class _BackupRow extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const Text('Mais recente',
-                            style: TextStyle(color: PaceColors.mintBright, fontSize: 11, fontWeight: FontWeight.w700)),
+                            style: TextStyle(color: PaceColors.mintBright, fontSize: 12, fontWeight: FontWeight.w700)),
                       ),
                     ],
                   ],

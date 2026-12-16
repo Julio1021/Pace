@@ -147,13 +147,13 @@ Future<void> editGoals(BuildContext context) async {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  IconButton(onPressed: v <= 0 ? null : () => set(() => on((v - step).clamp(0, max))), icon: const Icon(Icons.remove_circle_outline)),
+                  IconButton(tooltip: 'Diminuir', onPressed: v <= 0 ? null : () => set(() => on((v - step).clamp(0, max))), icon: const Icon(Icons.remove_circle_outline)),
                   SizedBox(
                     width: 76,
                     child: Text(v <= 0 ? 'sem meta' : '${Fmt.integer(v)} km',
                         textAlign: TextAlign.center, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
                   ),
-                  IconButton(onPressed: v >= max ? null : () => set(() => on((v + step).clamp(0, max))), icon: const Icon(Icons.add_circle_outline)),
+                  IconButton(tooltip: 'Aumentar', onPressed: v >= max ? null : () => set(() => on((v + step).clamp(0, max))), icon: const Icon(Icons.add_circle_outline)),
                 ],
               ),
             );

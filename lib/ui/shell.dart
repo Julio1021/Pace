@@ -1,6 +1,7 @@
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../core/format.dart';
@@ -181,7 +182,7 @@ class PaceNavBar extends StatelessWidget {
                   ),
                   const SizedBox(height: 3),
                   ExcludeSemantics(
-                    child: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: c)),
+                    child: Text(label, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: c)),
                   ),
                 ],
               ),
@@ -233,14 +234,16 @@ class PaceNavBar extends StatelessWidget {
                 child: Semantics(
                   button: true,
                   label: context.watch<AppState>().sport.verb,
-                  child: GestureDetector(
+                  selected: index == 2,
+                  child: _PressScale(
                     key: const ValueKey('nav-2'),
                     onTap: () => onSelect(2),
                     child: Container(
                       width: 64,
                       height: 64,
                       decoration: BoxDecoration(
-                        color: PaceColors.mint,
+                        // Menta um pouco mais escura: ícone branco com contraste ≥ 3:1.
+                        color: PaceColors.mintDeep,
                         shape: BoxShape.circle,
                         border: Border.all(color: bg, width: 5),
                         boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.45), blurRadius: 20, offset: const Offset(0, 8))],
@@ -261,6 +264,41 @@ class PaceNavBar extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Botão que "afunda" levemente ao toque (resposta imediata, sem mexer no layout).
+class _PressScale extends StatefulWidget {
+  final Widget child;
+  final VoidCallback onTap;
+  const _PressScale({super.key, required this.child, required this.onTap});
+
+  @override
+  State<_PressScale> createState() => _PressScaleState();
+}
+
+class _PressScaleState extends State<_PressScale> {
+  bool _down = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = !(MediaQuery.maybeDisableAnimationsOf(context) ?? false);
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => setState(() => _down = true),
+      onTapCancel: () => setState(() => _down = false),
+      onTapUp: (_) => setState(() => _down = false),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        widget.onTap();
+      },
+      child: AnimatedScale(
+        scale: _down ? 0.92 : 1,
+        duration: motion ? const Duration(milliseconds: 110) : Duration.zero,
+        curve: Curves.easeOut,
+        child: widget.child,
       ),
     );
   }

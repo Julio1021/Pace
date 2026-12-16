@@ -468,7 +468,7 @@ class _GoalCard extends StatelessWidget {
                   format: (v) => '${v.round()}%',
                   style: numStyle(28, color: p.ink, height: 1),
                 ),
-                Text('da meta', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: p.muted)),
+                Text('da meta', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: p.muted)),
               ],
             ),
           ),
@@ -478,7 +478,7 @@ class _GoalCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('META DA SEMANA',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1, color: p.muted)),
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, letterSpacing: 1, color: p.muted)),
                 const SizedBox(height: 4),
                 FittedBox(
                   fit: BoxFit.scaleDown,

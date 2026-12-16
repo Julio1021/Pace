@@ -801,7 +801,7 @@ class YearReviewBanner extends StatelessWidget {
             gradient: const LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [Color(0xFF6D4AE0), Color(0xFFC2255C), Color(0xFFD9580D)],
+              colors: [Color(0xFF6D4AE0), Color(0xFFC2255C), Color(0xFFC2410C)],
             ),
             boxShadow: [BoxShadow(color: const Color(0xFFC2255C).withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
           ),
@@ -815,7 +815,7 @@ class YearReviewBanner extends StatelessWidget {
                   children: [
                     Text('Retrospectiva $year', style: numStyle(19, color: Colors.white)),
                     const Text('Seu ano em corridas, com título e cartão para compartilhar',
-                        style: TextStyle(color: Color(0xE6FFFFFF), fontSize: 12.5, fontWeight: FontWeight.w600)),
+                        style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
                   ],
                 ),
               ),

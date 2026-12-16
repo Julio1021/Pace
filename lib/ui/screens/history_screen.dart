@@ -463,7 +463,7 @@ class _Summary extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: Text(value, style: numStyle(17, color: Colors.white)),
                   ),
-                  Text(label, style: const TextStyle(fontSize: 11.5, color: soft, fontWeight: FontWeight.w600)),
+                  Text(label, style: const TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),
@@ -480,7 +480,8 @@ class _Summary extends StatelessWidget {
           gradient: const LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [PaceColors.mintBright, PaceColors.mint, PaceColors.mintDark],
+            // Tons que garantem contraste com o texto branco (o menta claro ficava em 1,8:1).
+            colors: [PaceColors.mintDeep, PaceColors.mintInk, PaceColors.mintDark],
           ),
           boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
         ),

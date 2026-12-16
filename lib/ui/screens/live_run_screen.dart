@@ -495,6 +495,7 @@ class _Controls extends StatelessWidget {
             icon: Icons.lock,
             iconColor: cs.onSurface,
             label: 'Segure para desbloquear',
+            action: 'Desbloquear',
             onDone: onLock,
           ),
         ],
@@ -582,11 +583,12 @@ class _Round extends StatelessWidget {
         children: [
           IconButton.filledTonal(
             onPressed: onTap,
+            tooltip: label,
             iconSize: 26,
             style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
             icon: Icon(icon),
           ),
-          Text(label, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+          ExcludeSemantics(child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
         ],
       ),
     );
@@ -600,9 +602,13 @@ class _HoldButton extends StatefulWidget {
   final IconData icon;
   final Color iconColor;
   final String label;
+
+  /// Nome da ação (para o aviso e a confirmação); por padrão, o rótulo.
+  final String? action;
   final VoidCallback onDone;
 
   const _HoldButton({
+    this.action,
     required this.size,
     required this.color,
     required this.icon,
@@ -631,15 +637,50 @@ class _HoldButtonState extends State<_HoldButton> with SingleTickerProviderState
     super.dispose();
   }
 
+  /// Toque rápido (sem segurar): explica o gesto.
+  void _hint() {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text('Segure o botão para ${(widget.action ?? widget.label).toLowerCase()}'),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ));
+  }
+
+  /// Alternativa ao "segurar" para leitores de tela: confirma num diálogo.
+  Future<void> _confirm() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('${widget.action ?? widget.label}?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(widget.action ?? widget.label)),
+        ],
+      ),
+    );
+    if (ok == true && mounted) widget.onDone();
+  }
+
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        GestureDetector(
+        Semantics(
+          button: true,
+          label: widget.action ?? widget.label,
+          hint: 'segure para confirmar',
+          onTap: _confirm,
+          excludeSemantics: true,
+          child: GestureDetector(
           onTapDown: (_) => _c.forward(),
-          onTapUp: (_) => _c.reverse(),
+          onTapUp: (_) {
+            if (_c.value < 0.35) _hint();
+            _c.reverse();
+          },
           onTapCancel: () => _c.reverse(),
           child: AnimatedBuilder(
             animation: _c,
@@ -666,8 +707,9 @@ class _HoldButtonState extends State<_HoldButton> with SingleTickerProviderState
             ),
           ),
         ),
+        ),
         const SizedBox(height: 2),
-        Text(widget.label, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant)),
+        ExcludeSemantics(child: Text(widget.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
       ],
     );
   }

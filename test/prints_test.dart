@@ -129,7 +129,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light}) => MultiProvider(
+Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1}) => MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: env.app),
         ChangeNotifierProvider.value(value: env.rec),
@@ -148,15 +148,15 @@ Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light}) => Multi
         ],
         // Prints sem animação (mostra o estado final de cada efeito).
         builder: (c, child) => MediaQuery(
-          data: MediaQuery.of(c).copyWith(disableAnimations: true),
+          data: MediaQuery.of(c).copyWith(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: home,
       ),
     );
 
-Future<void> _shot(WidgetTester tester, String name, {double height = 844}) async {
-  tester.view.physicalSize = Size(390 * 2.0, height * 2.0);
+Future<void> _shot(WidgetTester tester, String name, {double height = 844, double width = 390}) async {
+  tester.view.physicalSize = Size(width * 2.0, height * 2.0);
   tester.view.devicePixelRatio = 2.0;
   await _settle(tester);
   await expectLater(find.byType(MaterialApp), matchesGoldenFile('prints/$name.png'));
@@ -205,6 +205,37 @@ void main() {
     final env = await _makeEnv(tester);
     await tester.pumpWidget(_wrap(env, const HomeShell()));
     await _shot(tester, '02-inicio', height: 1700);
+  }, skip: !_enabled);
+
+  // Acessibilidade: celular pequeno (360 dp) com a fonte do sistema em 130%.
+  // Qualquer texto estourando o espaço faz o teste falhar.
+  testWidgets('50 fonte grande em celular pequeno', (tester) async {
+    final env = await _makeEnv(tester);
+    tester.view.physicalSize = const Size(360 * 2.0, 1500 * 2.0);
+    tester.view.devicePixelRatio = 2.0;
+    await tester.pumpWidget(_wrap(env, const HomeShell(), textScale: 1.3));
+    await _settle(tester);
+    await _shot(tester, '50-fonte-grande-inicio', width: 360, height: 1500);
+    for (final t in ['Histórico', 'Correr', 'Evolução', 'Perfil']) {
+      await _tab(tester, t);
+      await _shot(tester, '50-fonte-grande-${t.toLowerCase().replaceAll('ó', 'o').replaceAll('ç', 'c').replaceAll('ã', 'a')}', width: 360, height: 1500);
+    }
+    late ActivityBundle b;
+    await tester.runAsync(() async {
+      final id = env.app.activities.firstWhere((a) => a.source == ActivitySource.gpx && a.distanceM > 10000).id!;
+      b = (await env.app.db.getBundle(id))!;
+    });
+    await tester.pumpWidget(_wrap(env, ActivityDetailScreen(activityId: b.activity.id!), textScale: 1.3));
+    await _shot(tester, '50-fonte-grande-detalhe', width: 360, height: 2600);
+    final rec = env.rec
+      ..state = RecState.running
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(hours: 1, minutes: 3))
+      ..distance = 12437
+      ..moving = 3712;
+    rec.points.addAll(b.points.where((p) => p.dist <= 12437));
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen(), textScale: 1.3));
+    await _shot(tester, '50-fonte-grande-corrida', width: 360, height: 760);
+    rec.state = RecState.idle;
   }, skip: !_enabled);
 
   testWidgets('02b Guará do Início em cada humor', (tester) async {

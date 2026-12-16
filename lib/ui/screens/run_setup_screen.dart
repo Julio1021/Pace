@@ -1291,13 +1291,14 @@ class _StartButtonState extends State<_StartButton> with SingleTickerProviderSta
                 Text('INICIAR', style: numStyle(16, color: Colors.white).copyWith(letterSpacing: 2)),
                 const SizedBox(height: 3),
                 SizedBox(
-                  width: 96,
+                  width: 104,
                   child: Text(
                     widget.caption,
                     textAlign: TextAlign.center,
                     maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 10,
+                      fontSize: 11,
                       height: 1.25,
                       color: Colors.white.withValues(alpha: 0.75),
                       fontWeight: FontWeight.w600,
@@ -1568,11 +1569,14 @@ class _TypePill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
           color: selected ? Colors.white : Colors.white.withValues(alpha: 0.08),
           borderRadius: BorderRadius.circular(20),
@@ -1584,6 +1588,7 @@ class _TypePill extends StatelessWidget {
               fontSize: 13.5,
               color: selected ? PaceColors.ink : Colors.white.withValues(alpha: 0.85),
             )),
+      ),
       ),
     );
   }

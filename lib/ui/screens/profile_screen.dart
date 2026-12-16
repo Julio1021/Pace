@@ -159,7 +159,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   gradient: const LinearGradient(
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
-                    colors: [PaceColors.mint, PaceColors.mintDark],
+                    // Tons que garantem 4,5:1 com o texto branco.
+                    colors: [PaceColors.mintInk, PaceColors.mintDark],
                   ),
                   boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.3), blurRadius: 22, offset: const Offset(0, 10))],
                 ),

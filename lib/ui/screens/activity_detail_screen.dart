@@ -494,7 +494,7 @@ class _SplitsTable extends StatelessWidget {
                             child: Container(
                               height: 8,
                               decoration: BoxDecoration(
-                                color: isFastest ? Pal.of(context).mint : Pal.of(context).mintMid,
+                                color: isFastest ? Pal.of(context).mint : Pal.of(context).mintBar,
                                 borderRadius: BorderRadius.circular(4),
                               ),
                             ),
@@ -513,7 +513,7 @@ class _SplitsTable extends StatelessWidget {
                         fontWeight: FontWeight.w600,
                         color: diff == null || diff.abs() < 1
                             ? cs.onSurfaceVariant
-                            : (diff < 0 ? Pal.of(context).mintText : const Color(0xFFDC2626)),
+                            : (diff < 0 ? Pal.of(context).mintText : Pal.of(context).bad),
                       ),
                     ),
                   ),

@@ -122,7 +122,7 @@ class GoalEditor extends StatelessWidget {
                           Icon(Icons.edit_rounded, size: 12, color: PaceColors.mintBright.withValues(alpha: 0.9)),
                           const SizedBox(width: 4),
                           Text('toque para digitar',
-                              style: TextStyle(fontSize: 10.5, color: PaceColors.mintBright.withValues(alpha: 0.9), fontWeight: FontWeight.w700)),
+                              style: TextStyle(fontSize: 11.5, color: PaceColors.mintBright.withValues(alpha: 0.9), fontWeight: FontWeight.w700)),
                         ],
                       ),
                     ],
@@ -278,7 +278,11 @@ class GoalModePicker<T> extends StatelessWidget {
         children: [
           for (final (v, label, icon) in options)
             Expanded(
-              child: GestureDetector(
+              child: Semantics(
+                button: true,
+                selected: v == value,
+                child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
                 onTap: () {
                   if (v != value) HapticFeedback.selectionClick();
                   onChanged(v);
@@ -286,7 +290,9 @@ class GoalModePicker<T> extends StatelessWidget {
                 child: AnimatedContainer(
                   duration: const Duration(milliseconds: 200),
                   curve: Curves.easeOut,
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  constraints: const BoxConstraints(minHeight: 44),
+                  alignment: Alignment.center,
+                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(12),
                     gradient: v == value
@@ -301,15 +307,21 @@ class GoalModePicker<T> extends StatelessWidget {
                     children: [
                       Icon(icon, size: 17, color: v == value ? PaceColors.ink : Colors.white70),
                       const SizedBox(width: 6),
-                      Text(label,
-                          style: TextStyle(
-                            fontWeight: FontWeight.w800,
-                            fontSize: 14,
-                            color: v == value ? PaceColors.ink : Colors.white.withValues(alpha: 0.85),
-                          )),
+                      Flexible(
+                        child: Text(label,
+                            maxLines: 2,
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontWeight: FontWeight.w800,
+                              fontSize: 14,
+                              height: 1.15,
+                              color: v == value ? PaceColors.ink : Colors.white.withValues(alpha: 0.85),
+                            )),
+                      ),
                     ],
                   ),
                 ),
+              ),
               ),
             ),
         ],

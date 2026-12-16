@@ -48,7 +48,7 @@ class KmBarChart extends StatelessWidget {
                 interval: top / 4,
                 getTitlesWidget: (v, meta) => SideTitleWidget(
                   meta: meta,
-                  child: Text(_fmtAxis(v), style: TextStyle(fontSize: 10, color: muted)),
+                  child: Text(_fmtAxis(v), style: TextStyle(fontSize: 11, color: muted)),
                 ),
               ),
             ),
@@ -65,7 +65,7 @@ class KmBarChart extends StatelessWidget {
                   if (!show) return const SizedBox.shrink();
                   return SideTitleWidget(
                     meta: meta,
-                    child: Text(data[i].label, style: TextStyle(fontSize: 10, color: muted)),
+                    child: Text(data[i].label, style: TextStyle(fontSize: 11, color: muted)),
                   );
                 },
               ),
@@ -93,7 +93,7 @@ class KmBarChart extends StatelessWidget {
                         ? Colors.transparent
                         : (highlightIndex == null || i == highlightIndex)
                             ? pal.mint
-                            : pal.mintMid,
+                            : pal.mintBar,
                     borderRadius: BorderRadius.circular(barW / 2.4),
                   ),
                 ],
@@ -181,7 +181,7 @@ class DistanceLineChart extends StatelessWidget {
                   if (v == meta.min || v == meta.max) return const SizedBox.shrink();
                   return SideTitleWidget(
                     meta: meta,
-                    child: Text(formatY(invert ? -v : v), style: TextStyle(fontSize: 10, color: muted)),
+                    child: Text(formatY(invert ? -v : v), style: TextStyle(fontSize: 11, color: muted)),
                   );
                 },
               ),
@@ -195,7 +195,7 @@ class DistanceLineChart extends StatelessWidget {
                   if (v == meta.max && v % _xInterval(maxX) != 0) return const SizedBox.shrink();
                   return SideTitleWidget(
                     meta: meta,
-                    child: Text('${v.round()} km', style: TextStyle(fontSize: 10, color: muted)),
+                    child: Text('${v.round()} km', style: TextStyle(fontSize: 11, color: muted)),
                   );
                 },
               ),

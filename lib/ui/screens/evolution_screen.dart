@@ -399,7 +399,7 @@ class _Shortcuts extends StatelessWidget {
                   alignment: Alignment.centerLeft,
                   child: Text(value, style: numStyle(18, color: Colors.white)),
                 ),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 11, color: const Pal(true).muted)),
+                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: const Pal(true).muted)),
               ],
             ),
           ),

@@ -703,7 +703,8 @@ class _PrimaryButton extends StatelessWidget {
         style: FilledButton.styleFrom(
           backgroundColor: PaceColors.mint,
           disabledBackgroundColor: PaceColors.mint.withValues(alpha: 0.3),
-          foregroundColor: Colors.white,
+          // Texto escuro sobre a menta: 7:1 de contraste (branco ficava em 2,5:1).
+          foregroundColor: PaceColors.ink,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
           // Usa a fonte do app (sem família definida o texto cai na fonte do sistema).
           textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
