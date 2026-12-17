@@ -44,7 +44,7 @@ class KmBarChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 30,
+                reservedSize: MediaQuery.textScalerOf(context).scale(32),
                 interval: top / 4,
                 getTitlesWidget: (v, meta) => SideTitleWidget(
                   meta: meta,
@@ -55,7 +55,7 @@ class KmBarChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 22,
+                reservedSize: MediaQuery.textScalerOf(context).scale(22),
                 getTitlesWidget: (v, meta) {
                   final i = v.toInt();
                   if (i < 0 || i >= data.length) return const SizedBox.shrink();
@@ -175,13 +175,13 @@ class DistanceLineChart extends StatelessWidget {
             leftTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 40,
+                reservedSize: MediaQuery.textScalerOf(context).scale(48),
                 interval: (hi - lo) / 3,
                 getTitlesWidget: (v, meta) {
                   if (v == meta.min || v == meta.max) return const SizedBox.shrink();
                   return SideTitleWidget(
                     meta: meta,
-                    child: Text(formatY(invert ? -v : v), style: TextStyle(fontSize: 11, color: muted)),
+                    child: Text(formatY(invert ? -v : v), maxLines: 1, softWrap: false, style: TextStyle(fontSize: 11, color: muted)),
                   );
                 },
               ),
@@ -189,7 +189,7 @@ class DistanceLineChart extends StatelessWidget {
             bottomTitles: AxisTitles(
               sideTitles: SideTitles(
                 showTitles: true,
-                reservedSize: 22,
+                reservedSize: MediaQuery.textScalerOf(context).scale(22),
                 interval: _xInterval(maxX),
                 getTitlesWidget: (v, meta) {
                   if (v == meta.max && v % _xInterval(maxX) != 0) return const SizedBox.shrink();
