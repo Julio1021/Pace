@@ -41,6 +41,11 @@ class RunConfig {
   /// Adversário: treino anterior ou ritmo-alvo (nulo = sem fantasma).
   final Ghost? ghost;
 
+  /// Contexto para as frases do Guará: clima, semanas seguidas e maior distância já feita.
+  final CoachWeather weather;
+  final int streakWeeks;
+  final double longestM;
+
   const RunConfig({
     this.goalType = GoalType.none,
     this.goalValue = 0,
@@ -52,6 +57,9 @@ class RunConfig {
     this.voiceEveryKm = 1,
     this.sport = Sport.run,
     this.ghost,
+    this.weather = CoachWeather.none,
+    this.streakWeeks = 0,
+    this.longestM = 0,
   });
 }
 
@@ -301,7 +309,16 @@ class Recorder extends ChangeNotifier {
     state = RecState.running;
     _clock = DateTime.now();
     _nextLap = cfg.autoLapM;
-    _coach = Coach(style: cfg.coachStyle, hasGoal: cfg.goalType != GoalType.none, isRace: cfg.type == 'Prova');
+    _coach = Coach(
+      style: cfg.coachStyle,
+      hasGoal: cfg.goalType != GoalType.none,
+      isRace: cfg.type == 'Prova',
+      startedAt: DateTime.now(),
+      weather: cfg.weather,
+      streakWeeks: cfg.streakWeeks,
+      longestM: cfg.longestM,
+      recent: await _loadRecentPhrases(),
+    );
     await _initTts();
     _notify(force: true);
     await _listen();
@@ -405,6 +422,7 @@ class Recorder extends ChangeNotifier {
       await finalizeActivity(_db(), id, weightKg: _weightKg(), extraLaps: laps, endTime: DateTime.now().toUtc());
       state = RecState.finished;
       final bye = _coach.onFinish(moving);
+      await _saveRecentPhrases();
       _say([isBike ? 'Pedal encerrado.' : 'Corrida encerrada.', ...Speech.distance(distance), bye]);
       notifyListeners();
       return id;
@@ -785,6 +803,11 @@ class Recorder extends ChangeNotifier {
       _checkSplits();
       _checkAutoLap();
       _checkGoal();
+      final rec = _coach.onDistance(distance, moving);
+      if (rec != null) {
+        _say([rec]);
+        _showCoach(rec);
+      }
       final gp = goalProgress;
       if (gp != null && gp < 1) {
         final msg = _coach.onProgress(gp, moving);
@@ -821,7 +844,9 @@ class Recorder extends ChangeNotifier {
       final avgPrev = prev.isEmpty ? null : prev.fold<double>(0, (t, x) => t + x.sec) / prev.length;
       final every = config.voiceEveryKm < 1 ? 1 : config.voiceEveryKm;
       final announce = km % every == 0;
-      final msg = announce ? _coach.onKm(km, moving, splitSec: sec, avgPrevSec: avgPrev, every: every) : null;
+      final msg = announce
+          ? _coach.onKm(km, moving, splitSec: sec, avgPrevSec: avgPrev, every: every, splits: [for (final x in splits) x.sec])
+          : null;
       if (config.voice && announce && isBike) {
         _say([
           Speech.kmCount(km),
@@ -928,6 +953,36 @@ class Recorder extends ChangeNotifier {
   // ---------------- Voz ----------------
 
   Future<void> _initTts() => _speaker.init(VoiceService.natural);
+
+  // ---------------- Frases recentes (para variar entre corridas) ----------------
+
+  static const _recentKey = 'coach_recent';
+  static const _recentMax = 90;
+
+  Future<Set<String>> _loadRecentPhrases() async {
+    try {
+      final raw = await _db().getKv(_recentKey);
+      if (raw == null) return {};
+      return {for (final e in jsonDecode(raw) as List) '$e'};
+    } catch (_) {
+      return {};
+    }
+  }
+
+  /// Guarda as frases desta corrida no fim da lista das recentes (as mais antigas saem).
+  Future<void> _saveRecentPhrases() async {
+    final used = _coach.used;
+    if (used.isEmpty) return;
+    try {
+      final raw = await _db().getKv(_recentKey);
+      final list = raw == null ? <String>[] : [for (final e in jsonDecode(raw) as List) '$e'];
+      list
+        ..removeWhere(used.contains)
+        ..addAll(used);
+      final keep = list.length > _recentMax ? list.sublist(list.length - _recentMax) : list;
+      await _db().setKv(_recentKey, jsonEncode(keep));
+    } catch (_) {}
+  }
 
   void _say(List<String?> parts, {bool force = false}) {
     if (!config.voice && !force) return;

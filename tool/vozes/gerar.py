@@ -7,6 +7,8 @@ import asyncio, os, re, subprocess, sys, unicodedata
 import edge_tts
 
 VOZ = "pt-BR-FranciscaNeural"
+# Um pouco mais devagar que o padrão (0,95×): mais fácil de entender no meio do esforço.
+RITMO = "-5%"
 RAIZ = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -88,7 +90,7 @@ async def gravar(out, k, falado, sem):
     async with sem:
         for tentativa in range(5):
             try:
-                await edge_tts.Communicate(falado, VOZ).save(bruto)
+                await edge_tts.Communicate(falado, VOZ, rate=RITMO).save(bruto)
                 if os.path.getsize(bruto) > 0:
                     break
             except Exception as e:

@@ -34,7 +34,7 @@ void main() {
   });
 
   test('todas as falas possíveis estão gravadas', () {
-    for (final m in [CoachPhrases.energetic, CoachPhrases.gentle]) {
+    for (final m in CoachPhrases.all) {
       for (final list in m.values) {
         covered(list);
       }

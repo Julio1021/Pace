@@ -13,6 +13,7 @@ import '../../core/theme.dart';
 import '../../domain/calc.dart';
 import '../../domain/coach.dart';
 import '../../domain/ghost.dart';
+import '../../domain/home_widget_data.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
 import '../../services/recorder.dart';
@@ -323,6 +324,15 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         ],
       ),
     );
+  }
+
+  /// Clima para as frases do Guará (só se a leitura for recente).
+  static CoachWeather _coachWeather(WeatherNow? w) {
+    if (w == null || DateTime.now().difference(w.fetchedAt).inMinutes > 90) return CoachWeather.none;
+    if (w.wet) return CoachWeather.rain;
+    if (w.tempC >= 29) return CoachWeather.hot;
+    if (w.tempC <= 13) return CoachWeather.cold;
+    return CoachWeather.none;
   }
 
   /// Monta o fantasma escolhido (lendo o trajeto do treino anterior).
@@ -897,6 +907,9 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         type: _type,
         sport: _sport,
         coachStyle: context.read<AppState>().coachStyle,
+        weather: _coachWeather(context.read<AppState>().weather),
+        streakWeeks: _sport == Sport.run ? HomeWidgetData.streakWeeks(context.read<AppState>().activities, DateTime.now()) : 0,
+        longestM: context.read<AppState>().listFor(_sport).fold<double>(0, (m, a) => a.distanceM > m ? a.distanceM : m),
         voiceEveryKm: _sport == Sport.bike ? context.read<AppState>().bikeVoiceEveryKm : context.read<AppState>().voiceEveryKm,
       );
       context.read<AppState>().clearPreset();
