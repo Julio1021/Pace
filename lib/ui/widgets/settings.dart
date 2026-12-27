@@ -177,7 +177,10 @@ class SheetBody extends StatelessWidget {
   /// Fica preso no alto, fora da rolagem (abas, busca).
   final Widget? header;
   final double maxHeight;
-  const SheetBody({super.key, this.title, this.subtitle, required this.child, this.header, this.footer, this.maxHeight = 0.88});
+
+  /// Puxador no alto da folha.
+  final bool handle;
+  const SheetBody({super.key, this.title, this.subtitle, required this.child, this.header, this.footer, this.maxHeight = 0.88, this.handle = true});
 
   @override
   Widget build(BuildContext context) {
@@ -191,7 +194,7 @@ class SheetBody extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Center(
+            if (handle) Center(
               child: Container(
                 margin: const EdgeInsets.only(top: 10, bottom: 14),
                 width: 40,

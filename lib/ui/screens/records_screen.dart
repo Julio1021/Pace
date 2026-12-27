@@ -231,6 +231,7 @@ class _Board extends StatelessWidget {
         child: Material(
           type: MaterialType.transparency,
           child: Column(
+            mainAxisSize: MainAxisSize.min,
             children: [
               for (final (i, e) in EffortDistance.all.indexed) _line(context, i, e, records.byKey('effort_${e.meters}')),
             ],

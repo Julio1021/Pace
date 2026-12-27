@@ -102,11 +102,9 @@ class _BarsPainter extends CustomPainter {
       } else {
         g.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cx - w / 2, base - 3, w, 3), const Radius.circular(1.5)), Paint()..color = p.dark ? const Color(0xFF29493D) : const Color(0xFFD3DFDA));
       }
-      // Rótulos espaçados por igual; o último só se não colar no anterior.
+      // Rótulos espaçados por igual, a partir do mais recente.
       final last = data.length - 1;
-      final show = i == sel ||
-          (sel == null || (i - sel!).abs() >= every) &&
-              (i % every == 0 ? (every == 1 || i == last || last - i >= every ~/ 2 + 1) : (i == last && last % every >= (every / 2).ceil()));
+      final show = i == sel || ((sel == null || (i - sel!).abs() >= every) && (last - i) % every == 0);
       if (show) {
         final t = text(data[i].label, TextStyle(fontFamily: kTextFont, fontSize: 13 * k, height: 1, fontWeight: i == sel ? FontWeight.w700 : FontWeight.w500, color: i == sel ? p.ink : p.muted));
         if (every > 1 || t.width <= slot + 4 || i == sel) t.paint(g, Offset((cx - t.width / 2).clamp(0.0, s.width - t.width), base + 9));

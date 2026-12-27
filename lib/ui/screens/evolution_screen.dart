@@ -180,7 +180,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           km: b.km,
         ),
     ];
-    final every = data.length <= 13 ? 1 : (data.length / 6).ceil();
+    final every = bucket == Bucket.year ? (data.length > 8 ? 2 : 1) : (data.length <= 13 ? 1 : (data.length / 6).ceil());
     final before = switch (_p) {
       EvoPeriod.all => null,
       EvoPeriod.year => _year == now.year ? 'Em ${_year - 1}, até o mesmo dia, foram' : 'Em ${_year - 1} foram',

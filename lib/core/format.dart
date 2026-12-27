@@ -35,6 +35,8 @@ class Fmt {
     final h = s ~/ 3600;
     final m = (s % 3600) ~/ 60;
     if (h == 0) return '$m min';
+    // Em centenas de horas, os minutos só atrapalham.
+    if (h >= 100) return '${integer(s / 3600)} h';
     return '$h h ${m.toString().padLeft(2, '0')} min';
   }
 

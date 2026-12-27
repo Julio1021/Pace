@@ -216,7 +216,7 @@ void main() {
     await tester.tap(find.text('Continuar'));
     await _settle(tester);
     await _shot(tester, '01c-cadastro-voce');
-    await tester.tap(find.text('Continuar'));
+    await tester.tap(find.text('Pular por enquanto'));
     await _settle(tester);
     await tester.tap(find.text('Intermediário'));
     await _settle(tester);
@@ -499,6 +499,8 @@ void main() {
     await tester.tap(find.text('10 corridas').first);
     await _settle(tester);
     await _shot(tester, '21-medalha', height: 844);
+    Navigator.of(tester.element(find.byType(AchievementsScreen, skipOffstage: false))).pop();
+    await _settle(tester);
     await tester.pumpWidget(_wrap(env, const HomeShell(key: ValueKey('plano'))));
     await _settle(tester);
     await _shot(tester, '25-inicio-com-plano', height: 1300);

@@ -8,7 +8,6 @@ import '../world/sky.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
 import 'guara.dart';
-import 'pace_ui.dart';
 
 /// O backup é uma nuvem de verdade: o estado vem escrito nela, e o Guará
 /// dorme em cima quando está tudo guardado.
@@ -54,9 +53,9 @@ class CloudScene extends StatelessWidget {
                     children: [
                       Positioned(left: 12, right: 12, top: top, height: ch, child: CustomPaint(painter: _CloudPainter(sky.look))),
                       Positioned(
-                        left: w * 0.45,
-                        top: top - 128 * 170 / 160 + 30,
-                        child: Guara(pose: busy ? GuaraPose.run : (safe ? GuaraPose.sleep : GuaraPose.wave), size: 128, shadow: false),
+                        left: w * (safe && !busy ? 0.45 : 0.50),
+                        top: top - (safe && !busy ? 128 : 92) * 170 / 160 + (safe && !busy ? 30 : 25),
+                        child: Guara(pose: busy ? GuaraPose.run : (safe ? GuaraPose.sleep : GuaraPose.wave), size: safe && !busy ? 128 : 92, shadow: false),
                       ),
                       Positioned(
                         left: 46,

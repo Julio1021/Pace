@@ -128,3 +128,22 @@ class _SceneScrollState extends State<SceneScroll> {
     );
   }
 }
+
+/// Põe a folha no pé da tela e sobe a cena o quanto ela ocupar: na cena, o
+/// papel sempre começa na altura [anchor]. Filhos: 'scene' e 'sheet'.
+class SceneOverSheet extends MultiChildLayoutDelegate {
+  final double anchor;
+  SceneOverSheet(this.anchor);
+
+  @override
+  void performLayout(Size size) {
+    final sheet = layoutChild('sheet', BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: size.height));
+    final top = size.height - sheet.height;
+    positionChild('sheet', Offset(0, top));
+    layoutChild('scene', BoxConstraints.tight(size));
+    positionChild('scene', Offset(0, (top - anchor).clamp(-size.height, 0.0)));
+  }
+
+  @override
+  bool shouldRelayout(SceneOverSheet o) => o.anchor != anchor;
+}

@@ -247,9 +247,11 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 KeyedSubtree(key: _stageKey, child: _stage(b)),
-                ColoredBox(
-                  color: PaceColors.bgDark,
-                  child: PaperSheet(padding: const EdgeInsets.fromLTRB(20, 24, 20, 48), child: _sheet(b)),
+                Stack(
+                  children: [
+                    const Positioned(top: 0, left: 0, right: 0, height: 40, child: ColoredBox(color: PaceColors.bgDark)),
+                    PaperSheet(padding: const EdgeInsets.fromLTRB(20, 24, 20, 48), child: _sheet(b)),
+                  ],
                 ),
               ],
             ),

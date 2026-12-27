@@ -112,7 +112,7 @@ class _SubPageState extends State<SubPage> {
               ),
             ),
             if (widget.footer != null)
-              Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + pad.bottom), child: widget.footer),
+              Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + pad.bottom), child: SizedBox(width: double.infinity, child: widget.footer)),
           ],
         ),
       ),

@@ -328,7 +328,10 @@ class LaneBar extends StatelessWidget {
 
   /// Marca de "onde deveria estar hoje" (0..1).
   final double? pacer;
-  const LaneBar({super.key, required this.progress, this.height = 14, this.color, this.track, this.pacer});
+
+  /// Enche ao aparecer (desligue quando o próprio valor já é animado).
+  final bool animate;
+  const LaneBar({super.key, required this.progress, this.height = 14, this.color, this.track, this.pacer, this.animate = true});
 
   @override
   Widget build(BuildContext context) {
@@ -338,7 +341,7 @@ class LaneBar extends StatelessWidget {
           size: Size.fromHeight(height),
           painter: _LaneBarPainter(v, color ?? p.mint, track ?? p.faint, pacer, p.ink),
         );
-    if (!motionOn(context)) return bar(v);
+    if (!animate || !motionOn(context)) return bar(v);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: v),
       duration: const Duration(milliseconds: 900),

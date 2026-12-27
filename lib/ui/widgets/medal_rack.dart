@@ -117,7 +117,7 @@ class _MedalRailState extends State<MedalRail> with SingleTickerProviderStateMix
               children: [
                 Expanded(
                   child: Baseline(
-                    baseline: line,
+                    baseline: line - 1.6,
                     baselineType: TextBaseline.alphabetic,
                     child: Text(widget.title, maxLines: 1, overflow: TextOverflow.visible, softWrap: false, style: wideStyle(21, color: p.ink, height: 1)),
                   ),

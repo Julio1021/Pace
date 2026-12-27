@@ -75,12 +75,20 @@ class AchievementsScreen extends StatelessWidget {
           ),
         ),
         for (final g in BadgeGroup.values) ...[
-          const SizedBox(height: 34),
-          MedalRail(title: g.label, items: [for (final b in all) if (b.group == g) b], onTap: (b) => _details(context, b)),
+          const SizedBox(height: 22),
+          MedalRail(title: _names[g]!, items: [for (final b in all) if (b.group == g) b], onTap: (b) => _details(context, b)),
         ],
       ],
     );
   }
+
+  static const _names = {
+    BadgeGroup.firsts: 'Primeiros passos',
+    BadgeGroup.distance: 'Distâncias',
+    BadgeGroup.volume: 'Quilometragem',
+    BadgeGroup.habit: 'Constância',
+    BadgeGroup.speed: 'Velocidade',
+  };
 
   static void _details(BuildContext context, Achievement b) {
     final app = context.read<AppState>();
@@ -91,6 +99,7 @@ class AchievementsScreen extends StatelessWidget {
       builder: (ctx) {
         final p = Pal.of(ctx);
         return SheetBody(
+          handle: false,
           footer: b.unlocked && run != null
               ? FilledButton(
                   onPressed: () {

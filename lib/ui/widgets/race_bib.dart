@@ -25,7 +25,7 @@ class BibLayout {
   Rect get rect => Rect.fromLTWH(side, top, width - side * 2, height);
 
   /// Quanto da cabeça do Guará aparece acima do papel.
-  static const peek = 74.0;
+  static const peek = 92.0;
 }
 
 /// Número de peito: o seu total de corridas, como numa prova.
@@ -234,7 +234,7 @@ class _HolderPainter extends CustomPainter {
     final flick = smooth(0.62, 0.66, (t / 6.3) % 1.0) * (1 - smooth(0.66, 0.74, (t / 6.3) % 1.0));
     g.save();
     g.clipRect(Rect.fromLTRB(0, 0, s.width, l.top + 1));
-    g.translate(head.dx, l.top + 24 + down * 104 + math.sin(t * 1.7) * 0.8);
+    g.translate(head.dx, l.top + 9 + down * 112 + math.sin(t * 1.7) * 0.8);
     g.scale(1.42);
     g.rotate(-0.03 + 0.02 * math.sin(t * 0.9));
     g.translate(-11, -50);
@@ -264,14 +264,14 @@ class _PawPainter extends CustomPainter {
     final cx = l.rect.right - 104;
     for (final d in const [-1.0, 1.0]) {
       final x = cx + d * 66;
-      final paw = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, 5), width: 31, height: 25), const Radius.circular(11));
+      final paw = RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(x, -3), width: 32, height: 25), const Radius.circular(11));
       g.drawRRect(paw, Paint()..color = const Color(0xFF1F1A17));
       final line = Paint()
         ..color = const Color(0xFF4A3E37)
         ..strokeWidth = 1.8
         ..strokeCap = StrokeCap.round;
       for (final k in const [-1, 1]) {
-        g.drawLine(Offset(x + k * 5.2, 7), Offset(x + k * 5.2, 14), line);
+        g.drawLine(Offset(x + k * 5.4, 0), Offset(x + k * 5.4, 6), line);
       }
     }
   }

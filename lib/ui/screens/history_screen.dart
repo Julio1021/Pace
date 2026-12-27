@@ -551,7 +551,6 @@ class _Total extends StatelessWidget {
     final effort = runs.isEmpty
         ? 'média de ${Fmt.kmh(b.movingSec > 0 ? b.distanceM / b.movingSec * 3.6 : null)} km/h'
         : 'ritmo médio ${Fmt.pace(PeriodStats.of(runs).avgPace)}';
-    final time = total.movingSec >= 360000 ? '${Fmt.integer(total.movingSec / 3600)} h' : Fmt.durationLong(total.movingSec);
     final what = bikes.isEmpty
         ? (total.count == 1 ? 'corrida' : 'corridas')
         : runs.isEmpty
@@ -574,7 +573,7 @@ class _Total extends StatelessWidget {
           ),
         ),
         Text(
-          total.count == 0 ? 'Nenhum treino' : '${Fmt.integer(total.count)} $what em $time, $effort',
+          total.count == 0 ? 'Nenhum treino' : '${Fmt.integer(total.count)} $what em ${Fmt.durationLong(total.movingSec)}, $effort',
           style: TextStyle(fontSize: 15, height: 1.4, color: p.muted),
         ),
       ],

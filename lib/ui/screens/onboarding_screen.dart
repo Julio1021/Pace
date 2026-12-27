@@ -13,10 +13,14 @@ import '../widgets/common.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/scene_scroll.dart';
+import '../widgets/settings.dart';
+import '../world/journey.dart';
+import '../world/sky_now.dart';
 
-/// Primeira abertura: boas-vindas com o Guará e cadastro em passos curtos
-/// (nome → sobre você → experiência → meta → pronto). Também permite restaurar
-/// um backup (pCloud ou arquivo) para quem está trocando de celular.
+/// Primeira abertura: o cadastro é a primeira corrida. O Guará larga na tela
+/// de boas-vindas, passa por uma placa a cada resposta e chega no fim. Também
+/// permite restaurar um backup (pCloud ou arquivo) para quem troca de celular.
 class OnboardingScreen extends StatefulWidget {
   const OnboardingScreen({super.key});
 
@@ -24,24 +28,15 @@ class OnboardingScreen extends StatefulWidget {
   State<OnboardingScreen> createState() => _OnboardingScreenState();
 }
 
-class _Level {
-  final String name;
-  final String desc;
-  final IconData icon;
-  final double goal;
-  const _Level(this.name, this.desc, this.icon, this.goal);
-}
-
 const _levels = [
-  _Level('Iniciante', 'Estou começando ou voltando a correr', Icons.directions_walk_rounded, 10),
-  _Level('Intermediário', 'Corro com frequência, até uns 10 km', Icons.directions_run_rounded, 20),
-  _Level('Avançado', 'Treino forte e faço provas de 21 km ou mais', Icons.bolt_rounded, 35),
+  (name: 'Iniciante', desc: 'Estou começando ou voltando a correr', goal: 10.0),
+  (name: 'Intermediário', desc: 'Corro com frequência, até uns 10 km', goal: 20.0),
+  (name: 'Avançado', desc: 'Treino forte e faço provas de 21 km ou mais', goal: 35.0),
 ];
 
 class _OnboardingScreenState extends State<OnboardingScreen> {
-  final _pages = PageController();
-  int _page = 0;
-  static const _steps = 5; // 0 boas-vindas · 1 nome · 2 você · 3 experiência · 4 meta · 5 pronto
+  int _page = 0; // 0 boas-vindas, 1 nome, 2 você, 3 experiência, 4 meta, 5 pronto
+  static const _last = 5;
 
   final _name = TextEditingController();
   final _nameFocus = FocusNode();
@@ -64,7 +59,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   @override
   void dispose() {
-    _pages.dispose();
     _name.dispose();
     _nameFocus.dispose();
     super.dispose();
@@ -74,9 +68,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     FocusScope.of(context).unfocus();
     HapticFeedback.selectionClick();
     setState(() => _page = p);
-    _pages.animateToPage(p, duration: const Duration(milliseconds: 420), curve: Curves.easeOutCubic);
     if (p == 1) {
-      Future<void>.delayed(const Duration(milliseconds: 450), () {
+      // O teclado sobe quando o Guará chega à placa.
+      Future<void>.delayed(const Duration(milliseconds: 1050), () {
         if (mounted && _page == 1) _nameFocus.requestFocus();
       });
     }
@@ -102,33 +96,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   Future<void> _restoreSheet() async {
     final choice = await showModalBottomSheet<int>(
       context: context,
-      showDragHandle: true,
-      backgroundColor: PaceColors.bgLight,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text('Trazer meus treinos', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: PaceColors.ink)),
-              ),
-              if (PCloudService.configured)
-                ListTile(
-                  leading: const Icon(Icons.cloud_download_outlined, color: PaceColors.mint),
-                  title: const Text('Do pCloud', style: TextStyle(fontWeight: FontWeight.w700)),
-                  subtitle: const Text('Conecta e restaura o backup mais recente'),
-                  onTap: () => Navigator.pop(ctx, 0),
-                ),
-              ListTile(
-                leading: const Icon(Icons.folder_zip_outlined, color: PaceColors.mint),
-                title: const Text('De um arquivo de backup', style: TextStyle(fontWeight: FontWeight.w700)),
-                subtitle: const Text('O .zip exportado pelo PACE'),
-                onTap: () => Navigator.pop(ctx, 1),
-              ),
-            ],
-          ),
+      isScrollControlled: true,
+      builder: (ctx) => SheetBody(
+        title: 'Trazer meus treinos',
+        child: SettingGroup(
+          children: [
+            if (PCloudService.configured)
+              SettingRow(title: 'Do pCloud', subtitle: 'Conecta e restaura a cópia mais recente', opens: true, onTap: () => Navigator.pop(ctx, 0)),
+            SettingRow(title: 'De um arquivo de backup', subtitle: 'O .zip exportado pelo PACE', opens: true, onTap: () => Navigator.pop(ctx, 1)),
+          ],
         ),
       ),
     );
@@ -161,196 +137,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  // ---------------- Interface ----------------
-
-  @override
-  Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
-    return PopScope(
-      canPop: _page == 0,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop && _page > 0 && _page < 5) _go(_page - 1);
-      },
-      child: Scaffold(
-        backgroundColor: PaceColors.bgLight,
-        body: Stack(
-          children: [
-            const Positioned(top: 0, left: 0, right: 0, child: MeshBackground(height: 760)),
-            Column(
-              children: [
-                SizedBox(height: pad.top),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  child: _page == 0 || _page == 5
-                      ? const SizedBox(height: 8)
-                      : _TopBar(step: _page, total: _steps - 1, onBack: () => _go(_page - 1)),
-                ),
-                Expanded(
-                  child: PageView(
-                    controller: _pages,
-                    physics: const NeverScrollableScrollPhysics(),
-                    children: [
-                      _welcome(),
-                      _nameStep(),
-                      _aboutStep(),
-                      _levelStep(),
-                      _goalStep(),
-                      _doneStep(),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            if (_busy)
-              const Positioned.fill(
-                child: ColoredBox(color: Color(0x33000000), child: Center(child: CircularProgressIndicator())),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _scaffold({
-    required GuaraPose pose,
-    required String title,
-    String? subtitle,
-    required Widget child,
-    required Widget bottom,
-    double guara = 104,
-  }) {
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(22, 4, 22, 16 + MediaQuery.paddingOf(context).bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight - 20 - MediaQuery.paddingOf(context).bottom),
-          child: IntrinsicHeight(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Guara(pose: pose, size: guara, waves: pose == GuaraPose.wave ? 2 : 0),
-                    const SizedBox(width: 8),
-                    Expanded(child: _SpeechBubble(title: title, subtitle: subtitle)),
-                  ],
-                ),
-                const SizedBox(height: 22),
-                child,
-                const Spacer(),
-                const SizedBox(height: 20),
-                bottom,
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _welcome() {
-    final t = Theme.of(context).textTheme;
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.paddingOf(context).bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight - 16 - MediaQuery.paddingOf(context).bottom),
-          child: IntrinsicHeight(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const SizedBox(height: 18),
-                const Appear(child: Center(child: _Bobbing(child: Guara(pose: GuaraPose.wave, size: 190, waves: 3)))),
-                const SizedBox(height: 6),
-                Appear(
-                  delayMs: 120,
-                  child: Text('PACE',
-                      textAlign: TextAlign.center,
-                      style: numStyle(44, color: PaceColors.mint).copyWith(letterSpacing: 10, height: 1)),
-                ),
-                const SizedBox(height: 10),
-                Appear(
-                  delayMs: 200,
-                  child: Text(
-                    'Seu parceiro de corrida',
-                    textAlign: TextAlign.center,
-                    style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w800, color: PaceColors.ink),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                const Appear(
-                  delayMs: 260,
-                  child: Text(
-                    'Eu sou o Guará e vou correr do seu lado: gravo, incentivo e comemoro cada quilômetro com você.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 15, height: 1.45, color: PaceColors.muted),
-                  ),
-                ),
-                const SizedBox(height: 24),
-                const Appear(
-                  delayMs: 340,
-                  child: _Features(items: [
-                    (Icons.my_location_rounded, 'GPS preciso', 'Mapa, parciais e pace em tempo real'),
-                    (Icons.record_voice_over_rounded, 'Voz que motiva', 'Avisos sem pausar sua música'),
-                    (Icons.emoji_events_rounded, 'Recordes e medalhas', 'Veja sua evolução semana a semana'),
-                    (Icons.lock_outline_rounded, 'Seus dados são seus', 'Tudo no celular, backup se quiser'),
-                  ]),
-                ),
-                const Spacer(),
-                const SizedBox(height: 24),
-                Appear(
-                  delayMs: 420,
-                  child: _PrimaryButton(label: 'Vamos começar', icon: Icons.arrow_forward_rounded, onTap: () => _go(1)),
-                ),
-                const SizedBox(height: 6),
-                Center(
-                  child: TextButton.icon(
-                    onPressed: _busy ? null : _restoreSheet,
-                    icon: const Icon(Icons.restore_rounded, size: 18),
-                    label: const Text('Já uso o PACE · restaurar backup'),
-                    style: TextButton.styleFrom(
-                      foregroundColor: PaceColors.mintDark,
-                      textStyle: Theme.of(context).textTheme.labelLarge?.copyWith(fontWeight: FontWeight.w700),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _nameStep() {
-    final ok = _name.text.trim().isNotEmpty;
-    return _scaffold(
-      pose: GuaraPose.wave,
-      title: 'Como posso te chamar?',
-      subtitle: 'É assim que vou falar com você nos treinos.',
-      child: _Field(
-        child: TextField(
-          controller: _name,
-          focusNode: _nameFocus,
-          textCapitalization: TextCapitalization.words,
-          textInputAction: TextInputAction.next,
-          onSubmitted: (_) => ok ? _go(2) : null,
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: PaceColors.ink),
-          decoration: const InputDecoration(
-            hintText: 'Seu nome',
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-            prefixIcon: Icon(Icons.person_outline_rounded, color: PaceColors.mint),
-          ),
-        ),
-      ),
-      bottom: _PrimaryButton(label: 'Continuar', onTap: ok ? () => _go(2) : null),
-    );
   }
 
   Future<void> _pickBirth() async {
@@ -402,523 +188,270 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     if (v != null) onOk(v);
   }
 
+  // ---------------- Interface ----------------
+
+  static GuaraPose _pose(int stop) => switch (stop) {
+        0 => GuaraPose.wave,
+        1 => GuaraPose.idle,
+        2 => GuaraPose.wave,
+        3 => GuaraPose.stretch,
+        4 => GuaraPose.ready,
+        _ => GuaraPose.celebrate,
+      };
+
+  @override
+  Widget build(BuildContext context) {
+    final app = context.watch<AppState>();
+    final pad = MediaQuery.paddingOf(context);
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+    final sky = skyNow(app, DateTime.now()).sky;
+    final move = motionOn(context) ? const Duration(milliseconds: 420) : Duration.zero;
+    return PopScope(
+      canPop: _page == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop && _page > 0 && _page < _last) _go(_page - 1);
+      },
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: PaceColors.bgLight),
+        child: Scaffold(
+          resizeToAvoidBottomInset: false,
+          backgroundColor: PaceColors.bgLight,
+          body: LayoutBuilder(builder: (context, c) {
+            // A pista termina onde o papel começa; se o papel cresce (ou o
+            // teclado sobe), a paisagem sobe junto.
+            final anchor = c.maxHeight - 190;
+            return Stack(
+              children: [
+                Positioned.fill(
+                  child: CustomMultiChildLayout(
+                    delegate: SceneOverSheet(anchor),
+                    children: [
+                      LayoutId(
+                        id: 'scene',
+                        child: JourneyScene(sky: sky, stop: _page, stops: _last, pose: _pose, anchor: anchor),
+                      ),
+                      LayoutId(
+                        id: 'sheet',
+                        child: AnimatedPadding(
+                          duration: const Duration(milliseconds: 180),
+                          curve: Curves.easeOut,
+                          padding: EdgeInsets.only(bottom: keyboard),
+                          child: PaperSheet(
+                            padding: EdgeInsets.zero,
+                            child: AnimatedSize(
+                              duration: move,
+                              curve: Curves.easeInOutCubic,
+                              alignment: Alignment.topCenter,
+                              child: ConstrainedBox(
+                                constraints: BoxConstraints(maxHeight: (c.maxHeight - keyboard) * 0.72),
+                                child: SingleChildScrollView(
+                                  key: ValueKey(_page),
+                                  padding: EdgeInsets.fromLTRB(20, 24, 20, 16 + (keyboard > 0 ? 0 : pad.bottom)),
+                                  child: _step(),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                _sceneText(pad.top),
+                if (_busy) const Positioned.fill(child: ColoredBox(color: Color(0x5907140F), child: Center(child: CircularProgressIndicator(color: Colors.white)))),
+              ],
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  /// O que vai escrito no céu: o nome do app na largada, a volta nas paradas.
+  Widget _sceneText(double top) {
+    if (_page > 0 && _page < _last) {
+      return Positioned(
+        top: top + 6,
+        left: 6,
+        child: IconButton(tooltip: 'Voltar', onPressed: () => _go(_page - 1), icon: const Icon(Icons.arrow_back_rounded, color: Colors.white)),
+      );
+    }
+    if (_page == _last) return const SizedBox();
+    return Positioned(
+      top: top + 34,
+      left: 20,
+      right: 20,
+      child: IgnorePointer(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            FittedBox(child: Text('PACE', style: wideStyle(84, color: Colors.white, height: 1))),
+            const SizedBox(height: 6),
+            const Text('Cada corrida, bem guardada.', style: TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _step() => switch (_page) {
+        0 => _welcome(),
+        1 => _nameStep(),
+        2 => _aboutStep(),
+        3 => _levelStep(),
+        4 => _goalStep(),
+        _ => _doneStep(),
+      };
+
+  Widget _layout({required String title, String? text, List<Widget> children = const [], required List<Widget> actions}) {
+    final p = Pal.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Semantics(header: true, child: Text(title, style: wideStyle(24, color: p.ink))),
+        if (text != null) ...[
+          const SizedBox(height: 6),
+          Text(text, style: TextStyle(fontSize: 16, height: 1.42, color: p.muted)),
+        ],
+        const SizedBox(height: 18),
+        ...children,
+        if (children.isNotEmpty) const SizedBox(height: 18),
+        ...actions,
+      ],
+    );
+  }
+
+  Widget _welcome() => _layout(
+        title: 'Oi! Eu sou o Guará.',
+        text: 'Corro do seu lado: marco o caminho, aviso o ritmo e comemoro cada quilômetro. Vamos nos conhecer em quatro paradas?',
+        actions: [
+          FilledButton(onPressed: () => _go(1), child: const Text('Vamos começar')),
+          const SizedBox(height: 4),
+          TextButton(onPressed: _busy ? null : _restoreSheet, child: const Text('Já uso o PACE: trazer meus treinos')),
+        ],
+      );
+
+  Widget _nameStep() {
+    final ok = _name.text.trim().isNotEmpty;
+    return _layout(
+      title: 'Como posso te chamar?',
+      children: [
+        TextField(
+          controller: _name,
+          focusNode: _nameFocus,
+          textCapitalization: TextCapitalization.words,
+          textInputAction: TextInputAction.next,
+          onSubmitted: (_) => ok ? _go(2) : null,
+          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: PaceColors.ink),
+          decoration: const InputDecoration(hintText: 'Seu nome'),
+        ),
+      ],
+      actions: [FilledButton(onPressed: ok ? () => _go(2) : null, child: const Text('Continuar'))],
+    );
+  }
+
   Widget _aboutStep() {
-    final hello = _first.isEmpty ? 'Prazer!' : 'Prazer, $_first!';
+    final p = Pal.of(context);
     String num(double v) => (v % 1 == 0 ? v.round().toString() : v.toStringAsFixed(1)).replaceAll('.', ',');
-    return _scaffold(
-      pose: GuaraPose.celebrate,
-      title: hello,
-      subtitle: 'Me conta um pouco de você. Uso só para estimar as calorias, e dá para pular.',
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _Tile(
-            icon: Icons.cake_outlined,
-            label: 'Nascimento',
-            value: _birth == null ? null : Fmt.date(_birth!),
-            onTap: _pickBirth,
-          ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: _Tile(
-                  icon: Icons.height_rounded,
-                  label: 'Altura',
-                  value: _height == null ? null : '${_height!.round()} cm',
-                  onTap: () => _typeNumber(
-                      title: 'Altura', unit: 'cm', value: _height, min: 100, max: 250, onOk: (v) => setState(() => _height = v)),
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: _Tile(
-                  icon: Icons.monitor_weight_outlined,
-                  label: 'Peso',
-                  value: _weight == null ? null : '${num(_weight!)} kg',
-                  onTap: () => _typeNumber(
-                      title: 'Peso', unit: 'kg', value: _weight, min: 25, max: 250, onOk: (v) => setState(() => _weight = v)),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          const Text('Sexo (opcional)', style: TextStyle(fontWeight: FontWeight.w800, color: PaceColors.ink)),
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              for (final (v, l) in const [('Feminino', 'Feminino'), ('Masculino', 'Masculino'), (null, 'Prefiro não dizer')])
-                _Choice(label: l, selected: _sex == v, onTap: () => setState(() => _sex = v)),
-            ],
-          ),
-        ],
-      ),
-      bottom: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _PrimaryButton(label: 'Continuar', onTap: () => _go(3)),
-          if (_birth == null && _height == null && _weight == null)
-            TextButton(
-              onPressed: () => _go(3),
-              style: TextButton.styleFrom(foregroundColor: PaceColors.muted),
-              child: const Text('Pular por enquanto'),
+    Widget value(String? v, String unit) => v == null
+        ? Text('Informar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.mintText))
+        : Text.rich(numSpan('$v$unit', 24, color: p.ink, unit: 0.6));
+    final empty = _birth == null && _height == null && _weight == null;
+    return _layout(
+      title: _first.isEmpty ? 'Prazer!' : 'Prazer, $_first!',
+      text: 'Isto entra só na conta das calorias. Se preferir, deixe para depois.',
+      children: [
+        SettingGroup(
+          children: [
+            SettingRow(title: 'Nascimento', onTap: _pickBirth, trailing: value(_birth == null ? null : Fmt.date(_birth!), '')),
+            SettingRow(
+              title: 'Altura',
+              trailing: value(_height == null ? null : '${_height!.round()}', ' cm'),
+              onTap: () => _typeNumber(title: 'Altura', unit: 'cm', value: _height, min: 100, max: 250, onOk: (v) => setState(() => _height = v)),
             ),
-        ],
-      ),
+            SettingRow(
+              title: 'Peso',
+              trailing: value(_weight == null ? null : num(_weight!), ' kg'),
+              onTap: () => _typeNumber(title: 'Peso', unit: 'kg', value: _weight, min: 25, max: 250, onOk: (v) => setState(() => _weight = v)),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            for (final (v, l) in const [('Feminino', 'Feminino'), ('Masculino', 'Masculino'), (null, 'Prefiro não dizer')])
+              PickPill(text: l, selected: _sex == v, onTap: () => setState(() => _sex = v)),
+          ],
+        ),
+      ],
+      actions: [FilledButton(onPressed: () => _go(3), child: Text(empty ? 'Pular por enquanto' : 'Continuar'))],
     );
   }
 
   Widget _levelStep() {
-    return _scaffold(
-      pose: GuaraPose.run,
+    final p = Pal.of(context);
+    return _layout(
       title: 'Como estão suas corridas?',
-      subtitle: 'Assim eu sugiro uma meta do seu tamanho.',
-      child: Column(
-        children: [
-          for (final l in _levels) ...[
-            _LevelCard(
-              level: l,
-              selected: _level == l.name,
-              onTap: () => setState(() {
-                _level = l.name;
-                if (!_goalTouched) _goal = l.goal;
-              }),
-            ),
-            const SizedBox(height: 10),
+      children: [
+        SettingGroup(
+          children: [
+            for (final l in _levels)
+              Semantics(
+                selected: _level == l.name,
+                child: SettingRow(
+                  title: l.name,
+                  subtitle: l.desc,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    setState(() {
+                      _level = l.name;
+                      if (!_goalTouched) _goal = l.goal;
+                    });
+                  },
+                  trailing: _level == l.name ? Icon(Icons.check_circle_rounded, color: p.mintBar, size: 27) : const Icon(Icons.circle_outlined, color: Color(0xFFA9BDB4), size: 27),
+                ),
+              ),
           ],
-        ],
-      ),
-      bottom: _PrimaryButton(label: 'Continuar', onTap: () => _go(4)),
+        ),
+      ],
+      actions: [FilledButton(onPressed: () => _go(4), child: const Text('Continuar'))],
     );
   }
 
   Widget _goalStep() {
+    final p = Pal.of(context);
     final runs = _goal <= 10 ? 2 : (_goal <= 25 ? 3 : 4);
     final each = _goal / runs;
-    return _scaffold(
-      pose: GuaraPose.run,
-      title: 'Qual a sua meta por semana?',
-      subtitle: 'Ela aparece no Início e no botão de correr. Dá para mudar quando quiser.',
-      child: Theme(
-        data: glassTheme,
-        child: GlassCard(
-          padding: const EdgeInsets.fromLTRB(14, 18, 14, 14),
-          child: Column(
-            children: [
-              GoalEditor(
-                byTime: false,
-                value: _goal,
-                onChanged: (v) => setState(() {
-                  _goal = v;
-                  _goalTouched = true;
-                }),
-              ),
-              const SizedBox(height: 12),
-              Text(
-                'Por exemplo: $runs corridas de ${Fmt.km(each * 1000, decimals: each % 1 == 0 ? 0 : 1)} km',
-                textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFFB8C1D1), fontWeight: FontWeight.w600),
-              ),
-            ],
-          ),
+    return _layout(
+      title: 'Quanto quer correr por semana?',
+      children: [
+        GoalEditor(
+          byTime: false,
+          value: _goal,
+          onChanged: (v) => setState(() {
+            _goal = v;
+            _goalTouched = true;
+          }),
         ),
-      ),
-      bottom: _PrimaryButton(label: 'Concluir', onTap: () => _go(5)),
+        const SizedBox(height: 14),
+        Text(
+          'Por exemplo, ${Fmt.countWord(runs)} corridas de ${Fmt.km(each * 1000, decimals: each % 1 == 0 ? 0 : 1)} km. Dá para mudar quando quiser.',
+          textAlign: TextAlign.center,
+          style: TextStyle(fontSize: 15.5, height: 1.4, color: p.muted),
+        ),
+      ],
+      actions: [FilledButton(onPressed: () => _go(_last), child: const Text('Concluir'))],
     );
   }
 
   Widget _doneStep() {
-    final t = Theme.of(context).textTheme;
     final g = Fmt.km(_goal * 1000, decimals: _goal % 1 == 0 ? 0 : 1);
-    return LayoutBuilder(
-      builder: (context, c) => SingleChildScrollView(
-        padding: EdgeInsets.fromLTRB(24, 0, 24, 16 + MediaQuery.paddingOf(context).bottom),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(minHeight: c.maxHeight - 16 - MediaQuery.paddingOf(context).bottom),
-          child: IntrinsicHeight(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Spacer(),
-                if (_page == 5) const Center(child: _Bobbing(child: Guara(pose: GuaraPose.celebrate, size: 200))),
-                const SizedBox(height: 14),
-                Text(
-                  _first.isEmpty ? 'Tudo pronto!' : 'Tudo pronto, $_first!',
-                  textAlign: TextAlign.center,
-                  style: t.headlineSmall?.copyWith(fontWeight: FontWeight.w900, color: PaceColors.ink),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  'Meta de $g km por semana. Eu vou estar do seu lado em cada treino.',
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(fontSize: 15, height: 1.45, color: PaceColors.muted),
-                ),
-                const SizedBox(height: 18),
-                const _Features(items: [
-                  (Icons.ios_share_rounded, 'Já corre com outro app?', 'Traga seu histórico em Perfil › Importar histórico'),
-                  (Icons.directions_bike_rounded, 'Também pedala?', 'Troque para Pedal na tela de treino'),
-                ]),
-                const Spacer(),
-                const SizedBox(height: 20),
-                _PrimaryButton(label: 'Bora correr!', icon: Icons.directions_run_rounded, onTap: _busy ? null : _finish),
-              ],
-            ),
-          ),
-        ),
-      ),
+    return _layout(
+      title: _first.isEmpty ? 'Tudo pronto!' : 'Tudo pronto, $_first!',
+      text: 'Sua meta é de $g km por semana. Se você já corre com outro app, traga o histórico em Perfil, Importar histórico.',
+      actions: [FilledButton(onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
     );
   }
-}
-
-// ---------------- Peças ----------------
-
-class _TopBar extends StatelessWidget {
-  final int step; // 1..total
-  final int total;
-  final VoidCallback onBack;
-  const _TopBar({required this.step, required this.total, required this.onBack});
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(6, 4, 20, 4),
-      child: Row(
-        children: [
-          IconButton(onPressed: onBack, icon: const Icon(Icons.arrow_back_rounded, color: PaceColors.ink), tooltip: 'Voltar'),
-          const SizedBox(width: 4),
-          for (var i = 1; i <= total; i++) ...[
-            Expanded(
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 300),
-                height: 6,
-                decoration: BoxDecoration(
-                  color: i <= step ? PaceColors.mint : PaceColors.ink.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(3),
-                ),
-              ),
-            ),
-            if (i < total) const SizedBox(width: 6),
-          ],
-          const SizedBox(width: 12),
-          Text('$step de $total', style: const TextStyle(fontWeight: FontWeight.w700, color: PaceColors.muted, fontSize: 12.5)),
-        ],
-      ),
-    );
-  }
-}
-
-class _SpeechBubble extends StatelessWidget {
-  final String title;
-  final String? subtitle;
-  const _SpeechBubble({required this.title, this.subtitle});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 22),
-      padding: const EdgeInsets.fromLTRB(16, 13, 16, 13),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          topRight: Radius.circular(20),
-          bottomRight: Radius.circular(20),
-          bottomLeft: Radius.circular(6),
-        ),
-        boxShadow: [BoxShadow(color: PaceColors.ink.withValues(alpha: 0.08), blurRadius: 18, offset: const Offset(0, 6))],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title, style: const TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: PaceColors.ink, height: 1.2)),
-          if (subtitle != null) ...[
-            const SizedBox(height: 4),
-            Text(subtitle!, style: const TextStyle(fontSize: 13.5, height: 1.4, color: PaceColors.muted)),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _Features extends StatelessWidget {
-  final List<(IconData, String, String)> items;
-  const _Features({required this.items});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(22),
-        border: Border.all(color: Colors.white),
-      ),
-      child: Column(
-        children: [
-          for (final (icon, title, sub) in items)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              child: Row(
-                children: [
-                  Container(
-                    width: 40,
-                    height: 40,
-                    decoration: BoxDecoration(color: PaceColors.mintSoft, borderRadius: BorderRadius.circular(12)),
-                    child: Icon(icon, color: PaceColors.mintDark, size: 21),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(title, style: const TextStyle(fontWeight: FontWeight.w800, color: PaceColors.ink, fontSize: 14.5)),
-                        Text(sub, style: const TextStyle(color: PaceColors.muted, fontSize: 12.8)),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _PrimaryButton extends StatelessWidget {
-  final String label;
-  final IconData? icon;
-  final VoidCallback? onTap;
-  const _PrimaryButton({required this.label, this.icon, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 58,
-      child: FilledButton(
-        onPressed: onTap,
-        style: FilledButton.styleFrom(
-          backgroundColor: PaceColors.mint,
-          disabledBackgroundColor: PaceColors.mint.withValues(alpha: 0.3),
-          // Texto escuro sobre a menta: 7:1 de contraste (branco ficava em 2,5:1).
-          foregroundColor: PaceColors.ink,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          // Usa a fonte do app (sem família definida o texto cai na fonte do sistema).
-          textStyle: Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 17, fontWeight: FontWeight.w800),
-          elevation: onTap == null ? 0 : 3,
-          shadowColor: PaceColors.mint.withValues(alpha: 0.5),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(label),
-            if (icon != null) ...[const SizedBox(width: 8), Icon(icon, size: 22)],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Field extends StatelessWidget {
-  final Widget child;
-  const _Field({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: PaceColors.mint.withValues(alpha: 0.5), width: 1.5),
-      ),
-      child: child,
-    );
-  }
-}
-
-class _Tile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final String? value;
-  final VoidCallback onTap;
-  const _Tile({required this.icon, required this.label, required this.value, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = value != null;
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
-          padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: filled ? PaceColors.mint : PaceColors.ink.withValues(alpha: 0.08), width: 1.4),
-          ),
-          child: Row(
-            children: [
-              Icon(icon, color: filled ? PaceColors.mint : PaceColors.muted),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(label, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: PaceColors.muted)),
-                    Text(
-                      value ?? 'Tocar para informar',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: filled ? 17 : 14,
-                        fontWeight: filled ? FontWeight.w800 : FontWeight.w600,
-                        color: filled ? PaceColors.ink : PaceColors.muted.withValues(alpha: 0.8),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _Choice extends StatelessWidget {
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  const _Choice({required this.label, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: () {
-        HapticFeedback.selectionClick();
-        onTap();
-      },
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        decoration: BoxDecoration(
-          color: selected ? PaceColors.mint : Colors.white,
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: selected ? PaceColors.mint : PaceColors.ink.withValues(alpha: 0.1)),
-        ),
-        child: Text(label,
-            style: TextStyle(fontWeight: FontWeight.w800, color: selected ? Colors.white : PaceColors.ink)),
-      ),
-    );
-  }
-}
-
-class _LevelCard extends StatelessWidget {
-  final _Level level;
-  final bool selected;
-  final VoidCallback onTap;
-  const _LevelCard({required this.level, required this.selected, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      selected: selected,
-      button: true,
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            color: selected ? PaceColors.cardDark : Colors.white,
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: selected ? PaceColors.mintBright : PaceColors.ink.withValues(alpha: 0.08), width: 1.6),
-            boxShadow: selected
-                ? [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.25), blurRadius: 18, offset: const Offset(0, 6))]
-                : null,
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 46,
-                height: 46,
-                decoration: BoxDecoration(
-                  color: selected ? PaceColors.mintBright.withValues(alpha: 0.18) : PaceColors.mintSoft,
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: Icon(level.icon, color: selected ? PaceColors.mintBright : PaceColors.mintDark),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(level.name,
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w900, color: selected ? Colors.white : PaceColors.ink)),
-                    const SizedBox(height: 2),
-                    Text(level.desc,
-                        style: TextStyle(fontSize: 13, color: selected ? const Color(0xFFB8C1D1) : PaceColors.muted)),
-                  ],
-                ),
-              ),
-              AnimatedOpacity(
-                duration: const Duration(milliseconds: 200),
-                opacity: selected ? 1 : 0,
-                child: const Icon(Icons.check_circle_rounded, color: PaceColors.mintBright),
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// Sobe e desce devagar (Guará "respirando").
-class _Bobbing extends StatefulWidget {
-  final Widget child;
-  const _Bobbing({required this.child});
-
-  @override
-  State<_Bobbing> createState() => _BobbingState();
-}
-
-class _BobbingState extends State<_Bobbing> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2200));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (motionOn(context)) {
-      _c.repeat(reverse: true);
-    } else {
-      _c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        child: widget.child,
-        builder: (context, child) =>
-            Transform.translate(offset: Offset(0, -6 * Curves.easeInOut.transform(_c.value)), child: child),
-      );
 }

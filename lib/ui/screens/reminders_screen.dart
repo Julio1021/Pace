@@ -8,7 +8,6 @@ import '../../domain/reminders.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/guara.dart';
-import '../widgets/pace_ui.dart';
 import '../widgets/settings.dart';
 import '../widgets/sub_page.dart';
 

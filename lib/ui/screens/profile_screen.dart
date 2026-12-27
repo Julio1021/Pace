@@ -136,7 +136,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   child: StillScene(
                     sceneKey: (skyKey(sky), horizon.round()),
                     paint: (g, s) {
-                      paintSky(g, s, horizon, sky, body: Offset(s.width * 0.50, top + 46));
+                      paintSky(g, s, horizon, sky, body: Offset(s.width * 0.44, top + 62));
                       paintSerra(g, s, horizon, sky);
                       paintField(g, s, horizon, sky.look);
                     },
@@ -147,7 +147,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
             ),
           ),
-          header: Stack(
+          header: SizedBox(
+            width: c.maxWidth,
+            child: Stack(
             clipBehavior: Clip.none,
             children: [
               Positioned(left: 20, top: top + 14, child: Text('Perfil', style: wideStyle(25, color: Colors.white))),
@@ -157,7 +159,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               Positioned(left: 0, top: bib.top, child: BibPaws(layout: bib)),
             ],
-          ),
+          )),
           sheet: _sheet(app),
         );
       }),
@@ -190,7 +192,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         FigureGrid(
           children: [
             Figure(value: Fmt.integer(life.distanceM / 1000), label: 'km corridos'),
-            Figure(value: life.movingSec >= 360000 ? '${Fmt.integer(life.movingSec / 3600)} h' : Fmt.durationLong(life.movingSec), label: 'correndo'),
+            Figure(value: Fmt.durationLong(life.movingSec), label: 'correndo'),
             Figure(value: Fmt.integer(life.activeDays), label: 'dias de corrida'),
             Figure(value: Fmt.km(life.longestM, decimals: 1), label: 'km na mais longa'),
             Figure(value: Fmt.pace(life.bestPace), label: 'por km, na melhor'),

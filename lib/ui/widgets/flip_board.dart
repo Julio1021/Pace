@@ -15,7 +15,7 @@ class FlipText extends StatefulWidget {
 
   /// Placas vazias (distância ainda sem marca).
   final bool blank;
-  const FlipText(this.text, {super.key, this.height = 40, this.color = PaceColors.gold, this.tile = const Color(0xFF17342B), this.delayMs = 0, this.blank = false});
+  const FlipText(this.text, {super.key, this.height = 40, this.color = PaceColors.gold, this.tile = const Color(0xFF030B08), this.delayMs = 0, this.blank = false});
 
   /// Largura que o texto ocupa.
   static double widthFor(String text, double height) {
@@ -126,7 +126,7 @@ class _FlipPainter extends CustomPainter {
         g.restore();
       }
       // Dobradiça.
-      g.drawRect(Rect.fromLTWH(r.left, mid - 0.7, tw, 1.4), Paint()..color = const Color(0xFF07140F));
+      g.drawRect(Rect.fromLTWH(r.left, mid - 0.7, tw, 1.4), Paint()..color = const Color(0xFF173B2F));
       x += tw + 2;
     }
   }
@@ -136,7 +136,7 @@ class _FlipPainter extends CustomPainter {
     final rad = Radius.circular(r.height * 0.11);
     g.save();
     g.clipRect(clip);
-    g.drawRRect(RRect.fromRectAndRadius(r, rad), Paint()..color = top ? w.tile : Color.lerp(w.tile, Colors.black, 0.22)!);
+    g.drawRRect(RRect.fromRectAndRadius(r, rad), Paint()..color = top ? Color.lerp(w.tile, const Color(0xFF2B5143), 0.20)! : w.tile);
     if (c != ' ') {
       final p = _glyph(c);
       p.paint(g, Offset(r.center.dx - p.width / 2, r.center.dy - p.height / 2));
