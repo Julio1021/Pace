@@ -6,9 +6,19 @@ import 'package:flutter/services.dart';
 /// marcar "você, agora": posição na pista, dia de hoje, pausa.
 class PaceColors {
   static const mint = Color(0xFF12B886);
-  static const mintDark = Color(0xFF0B7A57);
+
+  /// Links e textos em menta sobre o papel (≥ 4,5:1).
+  static const mintDark = Color(0xFF007C52);
   static const mintBright = Color(0xFF3DE0AE);
-  static const mintSoft = Color(0xFFDDF3EA);
+  static const mintSoft = Color(0xFFCDF4E5);
+
+  /// Botões: o que é para tocar brilha. Menta viva nas ações em geral; o laranja
+  /// do Guará só no que é correr (Correr, Iniciar, Fazer este treino, pausar).
+  /// Sobre os dois, texto da cor da noite (≥ 7:1).
+  static const vivid = Color(0xFF17D79C);
+  static const go = Color(0xFFFF7A1F);
+  static const goDeep = Color(0xFFD9560B);
+  static const onVivid = bgDark;
 
   /// Menta para gráficos e ícones sobre o papel (≥ 3:1).
   static const mintDeep = Color(0xFF0E9F73);
@@ -149,15 +159,15 @@ SystemUiOverlayStyle systemBars({required bool lightStatus, required Color nav})
 ThemeData buildTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final pal = Pal(dark);
-  final action = dark ? PaceColors.mintBright : PaceColors.mintInk;
-  final onAction = dark ? PaceColors.bgDark : Colors.white;
+  final action = dark ? PaceColors.mintBright : PaceColors.vivid;
+  final onPrimary = dark ? PaceColors.bgDark : Colors.white;
   final scheme = ColorScheme.fromSeed(seedColor: PaceColors.mint, brightness: b).copyWith(
     primary: dark ? PaceColors.mintBright : PaceColors.mintDark,
-    onPrimary: onAction,
+    onPrimary: onPrimary,
     primaryContainer: pal.mintSoft,
     onPrimaryContainer: pal.mintText,
     secondary: pal.mintText,
-    onSecondary: onAction,
+    onSecondary: onPrimary,
     secondaryContainer: pal.mintSoft,
     onSecondaryContainer: pal.mintText,
     tertiary: pal.youText,
@@ -230,7 +240,7 @@ ThemeData buildTheme(Brightness b) {
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
         backgroundColor: action,
-        foregroundColor: onAction,
+        foregroundColor: PaceColors.onVivid,
         disabledBackgroundColor: pal.faint,
         disabledForegroundColor: pal.muted,
         minimumSize: const Size(64, 54),
@@ -240,11 +250,14 @@ ThemeData buildTheme(Brightness b) {
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
+      // Ação de apoio: a mesma menta, clarinha, sem contorno.
       style: OutlinedButton.styleFrom(
+        backgroundColor: dark ? null : pal.mintSoft,
+        disabledBackgroundColor: dark ? null : pal.faint,
         foregroundColor: pal.ink,
         minimumSize: const Size(64, 50),
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        side: BorderSide(color: dark ? const Color(0xFF48695D) : const Color(0xFFB9C9C3), width: 1.3),
+        side: dark ? const BorderSide(color: Color(0xFF48695D), width: 1.3) : BorderSide.none,
         shape: const StadiumBorder(),
         textStyle: body(15, w: FontWeight.w600, h: 1.15),
       ),
@@ -281,9 +294,9 @@ ThemeData buildTheme(Brightness b) {
       showCheckmark: false,
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) && dark ? PaceColors.bgDark : Colors.white),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? PaceColors.onVivid : Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? (dark ? PaceColors.mintBright : PaceColors.mintDeep) : (dark ? const Color(0xFF3A5A4E) : const Color(0xFFAEBFB8))),
+          (s) => s.contains(WidgetState.selected) ? (dark ? PaceColors.mintBright : PaceColors.vivid) : (dark ? const Color(0xFF3A5A4E) : const Color(0xFFAEBFB8))),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       thumbIcon: WidgetStateProperty.all(const Icon(Icons.circle, color: Colors.transparent)),
     ),

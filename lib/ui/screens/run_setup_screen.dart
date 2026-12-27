@@ -590,7 +590,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(pending == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
+              FilledButton(style: goStyle, onPressed: () => Navigator.pop(ctx, true), child: Text(pending == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
               TextButton(
                 onPressed: () async {
                   final again = await run();
@@ -880,6 +880,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
               ),
               const SizedBox(height: 14),
               FilledButton(
+                style: goStyle,
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
                 child: Text(rec.isBike ? 'Abrir pedal' : 'Abrir corrida'),
               ),

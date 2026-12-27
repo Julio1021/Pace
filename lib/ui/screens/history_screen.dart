@@ -284,7 +284,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
             title: 'Nenhum treino ainda',
             message: 'As corridas gravadas e importadas aparecem aqui, organizadas por mês.',
             actions: [
-              FilledButton(onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
+              FilledButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
               OutlinedButton(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
                 child: const Text('Importar .tcx ou .gpx'),
@@ -591,9 +591,9 @@ class _Drop extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final ink = active ? Colors.white : p.ink;
+    final ink = active ? PaceColors.onVivid : p.ink;
     return Material(
-      color: active ? PaceColors.mintInk : p.card,
+      color: active ? PaceColors.vivid : p.card,
       shape: const StadiumBorder(),
       clipBehavior: Clip.antiAlias,
       child: InkWell(

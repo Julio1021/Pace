@@ -119,7 +119,7 @@ class RaceBib extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          const Icon(Icons.edit_rounded, size: 21, color: PaceColors.mintInk),
+                          const Icon(Icons.edit_rounded, size: 21, color: PaceColors.mintDark),
                         ],
                       ),
                     ),

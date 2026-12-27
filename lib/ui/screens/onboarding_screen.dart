@@ -455,7 +455,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _layout(
       title: _first.isEmpty ? 'Tudo pronto!' : 'Tudo pronto, $_first!',
       text: 'Sua meta é de $g km por semana. Se você já corre com outro app, traga o histórico em Perfil, Importar histórico.',
-      actions: [FilledButton(onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
+      actions: [FilledButton(style: goStyle, onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
     );
   }
 }

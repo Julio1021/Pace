@@ -254,13 +254,13 @@ class PaceNavBar extends StatelessWidget {
                                     alignment: Alignment.center,
                                     padding: const EdgeInsets.symmetric(horizontal: 10),
                                     decoration: BoxDecoration(
-                                      color: PaceColors.mintInk,
+                                      color: PaceColors.go,
                                       borderRadius: BorderRadius.circular(25),
-                                      border: Border.all(color: index == 2 ? PaceColors.mint : PaceColors.mintInk, width: 3),
+                                      border: Border.all(color: index == 2 ? PaceColors.goDeep : PaceColors.go, width: 3),
                                     ),
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown,
-                                      child: Text(sport.verb, maxLines: 1, style: wideStyle(14.5, color: Colors.white, height: 1)),
+                                      child: Text(sport.verb, maxLines: 1, style: wideStyle(14.5, color: PaceColors.onVivid, height: 1)),
                                     ),
                                   ),
                                 ),
@@ -286,7 +286,7 @@ class PaceNavBar extends StatelessWidget {
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
                                     const SizedBox(height: 3),
-                                    PaceGlyph(it.$1, color: index == i ? p.mintText : p.muted, solid: index == i),
+                                    PaceGlyph(it.$1, color: index == i ? p.mintBar : p.muted, solid: index == i),
                                     const SizedBox(height: 4),
                                     FittedBox(
                                       fit: BoxFit.scaleDown,

@@ -208,7 +208,7 @@ class _FirstRun extends StatelessWidget {
           style: TextStyle(fontSize: 16, height: 1.4, color: p.muted),
         ),
         const SizedBox(height: 22),
-        FilledButton(onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
+        FilledButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
         const SizedBox(height: 10),
         OutlinedButton(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),

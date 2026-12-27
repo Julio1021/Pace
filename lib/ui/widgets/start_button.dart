@@ -79,14 +79,14 @@ class _StartButtonState extends State<StartButton> with SingleTickerProviderStat
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar', style: wideStyle(23, color: Colors.white, height: 1.1))),
+                            FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar', style: wideStyle(23, color: PaceColors.onVivid, height: 1.1))),
                             if (widget.caption.isNotEmpty) ...[
                               const SizedBox(height: 3),
                               SizedBox(
                                 width: 88,
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
-                                  child: Text(widget.caption, maxLines: 1, style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w600, color: Colors.white)),
+                                  child: Text(widget.caption, maxLines: 1, style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w700, color: PaceColors.onVivid)),
                                 ),
                               ),
                             ],
@@ -157,7 +157,7 @@ class _DiscPainter extends CustomPainter {
           ..color = Colors.white,
       );
     }
-    g.drawCircle(c, r - 28, Paint()..color = PaceColors.mintInk);
+    g.drawCircle(c, r - 28, Paint()..color = PaceColors.go);
   }
 
   @override

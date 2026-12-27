@@ -128,7 +128,7 @@ class PlanProgressCard extends StatelessWidget {
             ],
             if (showStart) ...[
               const SizedBox(height: 16),
-              FilledButton(onPressed: () => startSession(context, next!), child: const Text('Fazer este treino')),
+              FilledButton(style: goStyle, onPressed: () => startSession(context, next!), child: const Text('Fazer este treino')),
             ],
           ],
         ],
@@ -299,7 +299,7 @@ class _Session extends StatelessWidget {
                   if (onStart != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 10, bottom: 4),
-                      child: FilledButton(onPressed: onStart, child: const Text('Fazer este treino')),
+                      child: FilledButton(style: goStyle, onPressed: onStart, child: const Text('Fazer este treino')),
                     ),
                 ],
               ),
