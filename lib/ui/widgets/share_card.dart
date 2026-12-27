@@ -151,8 +151,9 @@ class ShareCard extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: _story ? 104 : 30,
-            height: _story ? 356 : 296,
+            // Com a etiqueta de recorde, a maquete desce para as placas não encostarem nela.
+            top: _story ? 104 : (highlight == null ? 30 : 43),
+            height: _story ? 356 : (highlight == null ? 296 : 290),
             child: p == null
                 ? Center(child: showGuara ? Guara(pose: GuaraPose.run, size: _story ? 230 : 190) : const SizedBox())
                 : RouteSculpture(profile: p, cursor: _end, running: _still, celebrate: showGuara, guara: showGuara),
