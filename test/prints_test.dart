@@ -80,7 +80,7 @@ class _Env {
   _Env(this.app, this.rec);
 }
 
-Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfile = true}) async {
+Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfile = true, bool years = false}) async {
   late _Env env;
   await tester.runAsync(() async {
     final db = await openTestDb();
@@ -115,10 +115,15 @@ Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfi
       ];
       for (final p in plan) {
         final start = DateTime.utc(now.year, now.month, now.day, 9, 15).subtract(Duration(days: p.days));
-        items.add(ImportItem('ex_${p.days}.gpx',
-            utf8.encode(syntheticGpx(startUtc: start, distanceM: p.km * 1000, baseSpeed: p.v))));
+        // Quase todas de rua; uma em voltas, como na pista.
+        items.add(ImportItem(
+            'ex_${p.days}.gpx',
+            utf8.encode(p.days == 3
+                ? syntheticGpx(startUtc: start, distanceM: p.km * 1000, baseSpeed: p.v)
+                : streetGpx(startUtc: start, distanceM: p.km * 1000, baseSpeed: p.v, seed: p.days + 2))));
       }
       await ImportService.run(db, items, weightKg: 74);
+      if (years) await seedYears(db, DateTime.now());
     }
     final app = AppState()..autoBackground = false;
     await app.init(database: db);
@@ -266,11 +271,17 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('04 histórico', (tester) async {
-    final env = await _makeEnv(tester);
+    final env = await _makeEnv(tester, years: true);
     await tester.pumpWidget(_wrap(env, const HomeShell()));
     await _settle(tester);
     await _tab(tester, 'Histórico');
     await _shot(tester, '04-historico', height: 1300);
+    await tester.tap(find.text('Mural'));
+    await _settle(tester);
+    await _shot(tester, '04-historico-mural', height: 1300);
+    await tester.tap(find.text('Filtros'));
+    await _settle(tester);
+    await _shot(tester, '04-historico-filtros', height: 844);
   }, skip: !_enabled);
 
   testWidgets('05 correr', (tester) async {
@@ -340,11 +351,21 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('06 evolução', (tester) async {
-    final env = await _makeEnv(tester);
+    final env = await _makeEnv(tester, years: true);
     await tester.pumpWidget(_wrap(env, const HomeShell()));
     await _settle(tester);
     await _tab(tester, 'Evolução');
-    await _shot(tester, '06-evolucao', height: 1500);
+    await _shot(tester, '06-evolucao', height: 1900);
+    // Toca na encosta de um ano antigo.
+    await tester.tapAt(const Offset(150, 330));
+    await _settle(tester);
+    await _shot(tester, '06-evolucao-ano', height: 844);
+    // Poucos treinos: a serra ainda baixa.
+    final novo = await _makeEnv(tester);
+    await tester.pumpWidget(_wrap(novo, const HomeShell(key: ValueKey('novo'))));
+    await _settle(tester);
+    await _tab(tester, 'Evolução');
+    await _shot(tester, '06-evolucao-novo', height: 844);
   }, skip: !_enabled);
 
   testWidgets('07 perfil', (tester) async {
@@ -460,7 +481,7 @@ void main() {
     await _tab(tester, 'Evolução');
     await _shot(tester, '26-evolucao-metas', height: 1300);
     await _tab(tester, 'Histórico');
-    await tester.tap(find.byTooltip('Ver calendário'));
+    await tester.tap(find.text('Calendário'));
     await _settle(tester);
     await _shot(tester, '27-calendario', height: 1100);
     await _tab(tester, 'Perfil');
@@ -510,7 +531,7 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('30 compartilhar e anos', (tester) async {
-    final env = await _makeEnv(tester);
+    final env = await _makeEnv(tester, years: true);
     final a = env.app.activities.firstWhere((x) => x.previewPoints.length > 5);
     for (final st in ShareStyle.values) {
       await tester.pumpWidget(_wrap(env, ShareRunScreen(activity: a, highlight: 'Novo recorde: 5 km')));
@@ -524,7 +545,8 @@ void main() {
     await tester.pumpWidget(_wrap(env, const HomeShell()));
     await _settle(tester);
     await _tab(tester, 'Evolução');
-    await tester.scrollUntilVisible(find.text('Tudo'), 200, scrollable: find.byType(Scrollable).first);
+    await tester.ensureVisible(find.text('Tudo'));
+    await _settle(tester);
     await tester.tap(find.text('Tudo'));
     await _settle(tester);
     await _shot(tester, '31-evolucao-tudo', height: 1500);
