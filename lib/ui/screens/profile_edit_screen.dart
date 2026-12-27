@@ -3,14 +3,15 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../domain/models.dart';
 import '../../state/app_state.dart';
-import '../widgets/guara.dart';
+import '../widgets/settings.dart';
+import '../widgets/sub_page.dart';
 
-/// Criação e edição do perfil do corredor. Na primeira abertura funciona como boas-vindas.
+/// Edição do perfil do corredor.
 class ProfileEditScreen extends StatefulWidget {
-  final bool onboarding;
-  const ProfileEditScreen({super.key, this.onboarding = false});
+  const ProfileEditScreen({super.key});
 
   @override
   State<ProfileEditScreen> createState() => _ProfileEditScreenState();
@@ -73,6 +74,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
     final app = context.read<AppState>();
     final h = _parse(_height.text);
     final w = _parse(_weight.text);
+    final old = app.profile;
     final p = UserProfile(
       name: _name.text.trim(),
       birthDate: _birth,
@@ -81,128 +83,128 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
       sex: _sex,
       level: _level,
       weeklyGoalKm: _parse(_goal.text) ?? 15,
+      // As metas do mês e do ano são editadas em Metas; aqui só passam adiante.
+      monthlyGoalKm: old.monthlyGoalKm,
+      yearlyGoalKm: old.yearlyGoalKm,
     );
     await app.saveProfile(p);
-    if (!mounted) return;
-    if (!widget.onboarding) Navigator.pop(context);
+    if (mounted) Navigator.pop(context);
   }
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final t = Theme.of(context).textTheme;
+    final p = Pal.of(context);
     final numFmt = [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))];
-    return Scaffold(
-      appBar: widget.onboarding ? null : AppBar(title: const Text('Meu perfil')),
-      body: SafeArea(
-        child: Form(
-          key: _form,
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+    Widget field(String label, Widget child) => Padding(
+          padding: const EdgeInsets.only(bottom: 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (widget.onboarding) ...[
-                const SizedBox(height: 8),
-                const Center(child: Guara(pose: GuaraPose.wave, size: 170)),
-                const SizedBox(height: 8),
-                Center(child: Text('PACE', style: t.headlineMedium?.copyWith(letterSpacing: 4, color: cs.primary))),
-                const SizedBox(height: 16),
-                Text('Oi! Eu sou o Guará. Vamos criar seu perfil de corredor?', style: t.titleLarge),
-                const SizedBox(height: 6),
-                Text(
-                  'O peso é usado para estimar calorias e a meta semanal aparece no início. '
-                  'Tudo fica salvo só no seu celular.',
-                  style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant),
-                ),
-                const SizedBox(height: 24),
-              ],
-              TextFormField(
-                controller: _name,
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(labelText: 'Nome *', prefixIcon: Icon(Icons.person_outline)),
-                validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe seu nome' : null,
+              Padding(
+                padding: const EdgeInsets.only(bottom: 7),
+                child: Text(label, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: p.ink)),
               ),
-              const SizedBox(height: 12),
-              InkWell(
-                borderRadius: BorderRadius.circular(14),
+              child,
+            ],
+          ),
+        );
+    Widget pills<T>(List<(T, String)> all, T value, ValueChanged<T> set) => Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final (v, l) in all) PickPill(text: l, selected: v == value, onTap: () => setState(() => set(v)))],
+        );
+    return Form(
+      key: _form,
+      child: SubPage(
+        title: 'Meu perfil',
+        footer: FilledButton(onPressed: _saving ? null : _save, child: const Text('Salvar')),
+        children: [
+          const SizedBox(height: 22),
+          field(
+            'Nome',
+            TextFormField(
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
+              style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: p.ink),
+              decoration: const InputDecoration(hintText: 'Seu nome'),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Informe seu nome' : null,
+            ),
+          ),
+          field(
+            'Nascimento',
+            Semantics(
+              button: true,
+              child: InkWell(
+                borderRadius: BorderRadius.circular(Radii.tile),
                 onTap: _pickBirth,
                 child: InputDecorator(
-                  decoration: const InputDecoration(labelText: 'Data de nascimento', prefixIcon: Icon(Icons.cake_outlined)),
-                  child: Text(_birth == null ? 'Não informada' : Fmt.date(_birth!)),
+                  decoration: const InputDecoration(suffixIcon: Icon(Icons.edit_calendar_rounded)),
+                  child: Text(_birth == null ? 'Escolher a data' : Fmt.date(_birth!), style: TextStyle(fontSize: 17, height: 1.3, color: _birth == null ? p.muted : p.ink)),
                 ),
               ),
-              const SizedBox(height: 12),
-              Row(
-                children: [
-                  Expanded(
-                    child: TextFormField(
-                      controller: _height,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: numFmt,
-                      decoration: const InputDecoration(labelText: 'Altura', suffixText: 'cm'),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        final h = _parse(v);
-                        return (h == null || h < 100 || h > 250) ? 'Entre 100 e 250' : null;
-                      },
-                    ),
+            ),
+          ),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: field(
+                  'Altura',
+                  TextFormField(
+                    controller: _height,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: numFmt,
+                    decoration: const InputDecoration(suffixText: 'cm'),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return null;
+                      final h = _parse(v);
+                      return (h == null || h < 100 || h > 250) ? 'Entre 100 e 250' : null;
+                    },
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: TextFormField(
-                      controller: _weight,
-                      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                      inputFormatters: numFmt,
-                      decoration: const InputDecoration(labelText: 'Peso', suffixText: 'kg'),
-                      validator: (v) {
-                        if (v == null || v.trim().isEmpty) return null;
-                        final w = _parse(v);
-                        return (w == null || w < 25 || w > 250) ? 'Entre 25 e 250' : null;
-                      },
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String?>(
-                initialValue: _sex,
-                decoration: const InputDecoration(labelText: 'Sexo (opcional)'),
-                items: const [
-                  DropdownMenuItem(value: null, child: Text('Prefiro não informar')),
-                  DropdownMenuItem(value: 'Feminino', child: Text('Feminino')),
-                  DropdownMenuItem(value: 'Masculino', child: Text('Masculino')),
-                ],
-                onChanged: (v) => setState(() => _sex = v),
-              ),
-              const SizedBox(height: 12),
-              DropdownButtonFormField<String>(
-                initialValue: _level,
-                decoration: const InputDecoration(labelText: 'Nível de experiência'),
-                items: levels.map((l) => DropdownMenuItem(value: l, child: Text(l))).toList(),
-                onChanged: (v) => setState(() => _level = v ?? _level),
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _goal,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                inputFormatters: numFmt,
-                decoration: const InputDecoration(
-                  labelText: 'Meta semanal',
-                  suffixText: 'km',
-                  prefixIcon: Icon(Icons.flag_outlined),
                 ),
-                validator: (v) {
-                  final g = _parse(v ?? '');
-                  return (g == null || g <= 0 || g > 500) ? 'Informe uma meta entre 1 e 500 km' : null;
-                },
               ),
-              const SizedBox(height: 28),
-              FilledButton(
-                onPressed: _saving ? null : _save,
-                child: Text(widget.onboarding ? 'Começar' : 'Salvar'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: field(
+                  'Peso',
+                  TextFormField(
+                    controller: _weight,
+                    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                    inputFormatters: numFmt,
+                    decoration: const InputDecoration(suffixText: 'kg'),
+                    validator: (v) {
+                      if (v == null || v.trim().isEmpty) return null;
+                      final w = _parse(v);
+                      return (w == null || w < 25 || w > 250) ? 'Entre 25 e 250' : null;
+                    },
+                  ),
+                ),
               ),
             ],
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.only(bottom: 20),
+            child: Text('O peso entra só na conta das calorias.', style: TextStyle(fontSize: 14, height: 1.3, color: p.muted)),
+          ),
+          field(
+            'Sexo',
+            pills<String?>(const [('Feminino', 'Feminino'), ('Masculino', 'Masculino'), (null, 'Prefiro não informar')], _sex, (v) => _sex = v),
+          ),
+          field('Experiência', pills<String>([for (final l in levels) (l, l)], _level, (v) => _level = v)),
+          field(
+            'Meta por semana',
+            TextFormField(
+              controller: _goal,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              inputFormatters: numFmt,
+              decoration: const InputDecoration(suffixText: 'km'),
+              validator: (v) {
+                final g = _parse(v ?? '');
+                return (g == null || g <= 0 || g > 500) ? 'Informe uma meta entre 1 e 500 km' : null;
+              },
+            ),
+          ),
+        ],
       ),
     );
   }

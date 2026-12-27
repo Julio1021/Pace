@@ -56,15 +56,15 @@ class HomeWidgetData {
       final l = a.start.toLocal();
       return l.year == now.year && l.month == now.month && l.day == now.day;
     });
-    final streakTxt = streak >= 2 ? '🔥 $streak semanas seguidas' : null;
+    final streakTxt = streak >= 2 ? '$streak semanas seguidas' : null;
 
     if (goalKm <= 0) {
       return HomeWidgetData(
         title: 'Esta semana',
         value: Fmt.km(week.distanceM, decimals: 1),
-        sub: week.count == 1 ? 'km · 1 corrida' : 'km · ${week.count} corridas',
-        foot: streakTxt ?? (ranToday ? 'Treino de hoje feito ✓' : 'Bora correr?'),
-        button: 'Correr  ▶',
+        sub: week.count == 1 ? 'km, 1 corrida' : 'km, ${week.count} corridas',
+        foot: streakTxt ?? (ranToday ? 'Treino de hoje feito' : 'Bora correr?'),
+        button: 'Correr',
         progress: -1,
       );
     }
@@ -72,21 +72,21 @@ class HomeWidgetData {
     final pct = (km / goalKm * 100).clamp(0, 100).round();
     final String foot;
     if (left <= 0.005) {
-      foot = streakTxt != null ? 'Meta batida! · $streakTxt' : 'Meta batida! Cada km agora é bônus';
+      foot = streakTxt != null ? 'Meta batida! $streakTxt' : 'Meta batida! Cada km agora é bônus';
     } else if (ranToday) {
-      foot = 'Treino de hoje feito ✓ · faltam ${Fmt.km(left * 1000, decimals: 1)} km';
+      foot = 'Treino de hoje feito, faltam ${Fmt.km(left * 1000, decimals: 1)} km';
     } else {
       final perDay = left / daysLeft;
       foot = daysLeft <= 1
           ? 'Último dia: faltam ${Fmt.km(left * 1000, decimals: 1)} km'
-          : 'Faltam ${Fmt.km(left * 1000, decimals: 1)} km · ≈ ${Fmt.km(perDay * 1000, decimals: 1)} km/dia';
+          : 'Faltam ${Fmt.km(left * 1000, decimals: 1)} km, uns ${Fmt.km(perDay * 1000, decimals: 1)} km/dia';
     }
     return HomeWidgetData(
       title: 'Meta da semana',
       value: Fmt.km(week.distanceM, decimals: 1),
       sub: 'de ${Fmt.km(goalKm * 1000, decimals: goalKm % 1 == 0 ? 0 : 1)} km',
       foot: foot,
-      button: 'Correr  ▶',
+      button: 'Correr',
       progress: pct,
     );
   }
@@ -103,9 +103,9 @@ class HomeWidgetData {
     return HomeWidgetData(
       title: paused ? 'Pausada' : (bike ? 'Pedalando agora' : 'Correndo agora'),
       value: Fmt.km(distanceM),
-      sub: 'km · ${Fmt.duration(movingSec)}',
+      sub: 'km em ${Fmt.duration(movingSec)}',
       foot: detail ?? (paused ? 'Toque para retomar' : 'Gravando no PACE'),
-      button: 'Abrir  ▶',
+      button: 'Abrir',
       progress: goalProgress == null ? -1 : (goalProgress.clamp(0.0, 1.0) * 100).round(),
     );
   }

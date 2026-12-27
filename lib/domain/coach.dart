@@ -18,7 +18,7 @@ extension CoachStyleX on CoachStyle {
         CoachStyle.gentle => 'Frases calmas, no seu ritmo',
         CoachStyle.trainer => 'Incentivo com dicas de postura, respiração e passada',
         CoachStyle.mixed => 'Mistura energético, acolhedor e treinador a cada frase',
-        CoachStyle.discreet => 'Só tempo, distância e pace',
+        CoachStyle.discreet => 'Só tempo, distância e ritmo',
         CoachStyle.off => 'Nenhuma frase',
       };
   bool get speaksPhrases =>

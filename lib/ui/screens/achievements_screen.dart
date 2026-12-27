@@ -4,150 +4,144 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/achievements.dart';
+import '../../domain/models.dart';
 import '../../state/app_state.dart';
 import '../widgets/achievement_widgets.dart';
-import '../widgets/common.dart';
-import '../widgets/guara.dart';
+import '../widgets/medal_rack.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/settings.dart';
+import '../widgets/sub_page.dart';
 import 'activity_detail_screen.dart';
 
-/// Conquistas: medalhas por grupo, com progresso das que faltam.
+/// Medalhas: um porta-medalhas por grupo, com o lugar vazio das que faltam.
 class AchievementsScreen extends StatelessWidget {
   const AchievementsScreen({super.key});
 
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final p = Pal.of(context);
     final all = app.badges;
     final got = all.where((b) => b.unlocked).length;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Conquistas')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: [
-          GlassCard(
-            child: Row(
-              children: [
-                ProgressRing(
-                  progress: all.isEmpty ? 0 : got / all.length,
-                  size: 76,
-                  stroke: 8,
-                  color: PaceColors.mintBright,
-                  track: Colors.white.withValues(alpha: 0.12),
-                  center: Text('$got', style: numStyle(24, color: Colors.white)),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('$got de ${all.length} medalhas', style: numStyle(20, color: Colors.white)),
-                      const SizedBox(height: 4),
-                      Text(
-                        got == all.length ? 'Coleção completa. Lenda!' : 'Toque numa medalha para ver o que falta.',
-                        style: TextStyle(color: const Pal(true).muted),
-                      ),
-                    ],
-                  ),
-                ),
-                const Guara(pose: GuaraPose.celebrate, size: 64),
-              ],
-            ),
-          ),
-          for (final g in BadgeGroup.values) ...[
-            SectionTitle(g.label),
-            GlassCard(
-              padding: const EdgeInsets.fromLTRB(8, 14, 8, 6),
-              child: LayoutBuilder(builder: (context, c) {
-                final items = all.where((b) => b.group == g).toList();
-                final cols = c.maxWidth > 420 ? 4 : 3;
-                final w = c.maxWidth / cols;
-                return Wrap(
-                  children: [
-                    for (final b in items)
-                      SizedBox(
-                        width: w,
-                        child: InkWell(
-                          borderRadius: BorderRadius.circular(16),
-                          onTap: () => _details(context, b),
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(4, 4, 4, 10),
-                            child: Column(
-                              children: [
-                                BadgeMedal(badge: b, size: 70),
-                                const SizedBox(height: 6),
-                                Text(
-                                  b.title,
-                                  textAlign: TextAlign.center,
-                                  maxLines: 2,
-                                  style: TextStyle(
-                                    fontSize: 12,
-                                    height: 1.2,
-                                    fontWeight: FontWeight.w700,
-                                    color: b.unlocked ? Colors.white : const Pal(true).muted,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              }),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  static void _details(BuildContext context, Achievement b) {
-    showModalBottomSheet<void>(
-      context: context,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
+    // A mais perto de sair: a que tem mais caminho andado.
+    final next = ([for (final b in all) if (!b.unlocked && b.progress > 0) b]..sort((a, b) => b.progress.compareTo(a.progress))).firstOrNull;
+    return SubPage(
+      title: 'Medalhas',
+      side: 0,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
           child: Column(
-            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              BadgeMedal(badge: b, size: 118, shine: true),
-              const SizedBox(height: 12),
-              Text(b.title, style: Theme.of(ctx).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800)),
-              const SizedBox(height: 6),
-              Text(b.description, textAlign: TextAlign.center),
-              const SizedBox(height: 14),
-              if (b.unlocked)
-                Pill(
-                  text: 'Conquistada em ${Fmt.date(b.unlockedAt!)}',
-                  bg: PaceColors.mint.withValues(alpha: 0.14),
-                  fg: PaceColors.mintDark,
-                  icon: Icons.check_rounded,
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  CountUp(value: got.toDouble(), format: (v) => '${v.round()}', style: numStyle(84, color: p.ink, height: 1), ms: 900),
+                  const SizedBox(width: 9),
+                  Text('de ${all.length}', style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: p.muted)),
+                ],
+              ),
+              const SizedBox(height: 4),
+              if (got == all.length)
+                Text('Coleção completa. Não falta nenhuma.', style: TextStyle(fontSize: 16, height: 1.4, color: p.ink))
+              else if (next != null)
+                InkWell(
+                  borderRadius: BorderRadius.circular(Radii.small),
+                  onTap: () => _details(context, next),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text.rich(
+                          TextSpan(children: [
+                            const TextSpan(text: 'A mais perto de sair é '),
+                            TextSpan(text: next.title, style: const TextStyle(fontWeight: FontWeight.w700)),
+                            if (next.progressText != null) TextSpan(text: ': ${next.progressText!.replaceFirst('Seu melhor', 'seu melhor')}.', style: TextStyle(color: p.muted)),
+                          ]),
+                          style: TextStyle(fontSize: 16, height: 1.4, color: p.ink),
+                        ),
+                        const SizedBox(height: 9),
+                        LaneBar(progress: next.progress, height: 12),
+                      ],
+                    ),
+                  ),
                 )
-              else ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: LinearProgressIndicator(value: b.progress, minHeight: 8),
-                ),
-                const SizedBox(height: 6),
-                Text(b.progressText ?? 'Ainda não conquistada', style: TextStyle(color: Pal.of(ctx).muted)),
-              ],
-              if (b.unlocked && b.activityId != null) ...[
-                const SizedBox(height: 10),
-                TextButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: b.activityId!)));
-                  },
-                  icon: const Icon(Icons.directions_run),
-                  label: const Text('Ver a corrida'),
-                ),
-              ],
+              else
+                Text('Corra para pendurar a primeira.', style: TextStyle(fontSize: 16, height: 1.4, color: p.muted)),
             ],
           ),
         ),
-      ),
+        for (final g in BadgeGroup.values) ...[
+          const SizedBox(height: 22),
+          MedalRail(title: _names[g]!, items: [for (final b in all) if (b.group == g) b], onTap: (b) => _details(context, b)),
+        ],
+      ],
     );
+  }
+
+  static const _names = {
+    BadgeGroup.firsts: 'Primeiros passos',
+    BadgeGroup.distance: 'Distâncias',
+    BadgeGroup.volume: 'Quilometragem',
+    BadgeGroup.habit: 'Constância',
+    BadgeGroup.speed: 'Velocidade',
+  };
+
+  static void _details(BuildContext context, Achievement b) {
+    final app = context.read<AppState>();
+    final run = b.activityId == null ? null : app.allActivities.where((a) => a.id == b.activityId).firstOrNull;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) {
+        final p = Pal.of(ctx);
+        return SheetBody(
+          handle: false,
+          footer: b.unlocked && run != null
+              ? FilledButton(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: run.id!)));
+                  },
+                  child: const Text('Ver a corrida'),
+                )
+              : null,
+          child: Column(
+            children: [
+              MedalCoin(badge: b, back: _engraving(app.profile, b, run)),
+              const SizedBox(height: 18),
+              Text(b.title, textAlign: TextAlign.center, style: wideStyle(24, color: p.ink)),
+              const SizedBox(height: 6),
+              Text(b.description, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.4, color: p.ink)),
+              const SizedBox(height: 6),
+              if (b.unlocked)
+                Text('Conquistada em ${Fmt.date(b.unlockedAt!)}. Gire para ver as costas.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted))
+              else ...[
+                const SizedBox(height: 10),
+                LaneBar(progress: b.progress),
+                const SizedBox(height: 8),
+                Text(b.progressText ?? 'Ainda não conquistada', style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
+              ],
+              const SizedBox(height: 8),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  /// O que vai gravado nas costas.
+  static List<String> _engraving(UserProfile who, Achievement b, Activity? run) {
+    final d = b.unlockedAt?.toLocal();
+    if (d == null) return const [];
+    return [
+      who.name.trim().split(RegExp(r'\s+')).take(2).join(' '),
+      run == null ? '${d.year}' : '${Fmt.km(run.distanceM)} km',
+      if (run != null) Fmt.duration(run.movingSec),
+      '${d.day} ${Fmt.monthShort(d).toLowerCase()} ${d.year}',
+    ];
   }
 }

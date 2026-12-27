@@ -1,148 +1,24 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import 'pace_ui.dart';
 
-/// Cartão padrão com cantos arredondados e espaçamento interno.
-class PaceCard extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final VoidCallback? onTap;
-  final Color? color;
-
-  const PaceCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    final c = color;
-    if (c == null) {
-      // Padrão do app: vidro fumê.
-      return GlassCard(padding: padding, onTap: onTap, radius: 22, child: child);
-    }
-    final p = Pal.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), boxShadow: p.shadow),
-      child: Card(
-        color: c,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
-}
-
-/// Valor grande com rótulo pequeno embaixo.
-class StatTile extends StatelessWidget {
-  final String label;
-  final String value;
-  final String? unit;
-  final IconData? icon;
-  final Color? color;
-  final bool large;
-
-  const StatTile({
-    super.key,
-    required this.label,
-    required this.value,
-    this.unit,
-    this.icon,
-    this.color,
-    this.large = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final muted = Theme.of(context).colorScheme.onSurfaceVariant;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Flexible(
-              // Encolhe em vez de cortar com "…" (ex.: "8 h 36 min").
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  style: numStyle(large ? 30 : 22, color: color ?? Theme.of(context).colorScheme.onSurface),
-                ),
-              ),
-            ),
-            if (unit != null) ...[
-              const SizedBox(width: 3),
-              Text(unit!, style: t.bodySmall?.copyWith(color: muted, fontWeight: FontWeight.w600)),
-            ],
-          ],
-        ),
-        const SizedBox(height: 2),
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 14, color: muted),
-              const SizedBox(width: 4),
-            ],
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.bodySmall?.copyWith(color: muted)),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-/// Grade de [StatTile] em colunas.
-class StatGrid extends StatelessWidget {
-  final List<Widget> children;
-  final int columns;
-  final double spacing;
-
-  const StatGrid({super.key, required this.children, this.columns = 3, this.spacing = 16});
-
-  @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i += columns) {
-      final row = <Widget>[];
-      for (var j = 0; j < columns; j++) {
-        final k = i + j;
-        if (j > 0) row.add(const SizedBox(width: 10));
-        row.add(Expanded(child: k < children.length ? children[k] : const SizedBox()));
-      }
-      if (rows.isNotEmpty) rows.add(SizedBox(height: spacing));
-      rows.add(Row(crossAxisAlignment: CrossAxisAlignment.start, children: row));
-    }
-    return Column(children: rows);
-  }
-}
-
+/// Título de seção.
 class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;
 
-  const SectionTitle(this.text, {super.key, this.trailing});
+  /// Respiro acima do título.
+  final double top;
+
+  const SectionTitle(this.text, {super.key, this.trailing, this.top = 30});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: EdgeInsets.fromLTRB(0, top, 0, 12),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: numStyle(18, color: Theme.of(context).colorScheme.onSurface))),
+          Expanded(child: Text(text, style: wideStyle(19, weight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface))),
           if (trailing != null) trailing!,
         ],
       ),
@@ -224,17 +100,17 @@ class ChangeBadge extends StatelessWidget {
     final good = higherIsBetter ? v > 0 : v < 0;
     final neutral = v == 0;
     final cs = Theme.of(context).colorScheme;
-    final color = neutral ? cs.onSurfaceVariant : (good ? Pal.of(context).mintText : const Color(0xFFDC2626));
-    final icon = neutral ? Icons.remove : (v > 0 ? Icons.arrow_upward : Icons.arrow_downward);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+    final color = neutral ? cs.onSurfaceVariant : (good ? Pal.of(context).mintText : Pal.of(context).bad);
+    final icon = neutral ? Icons.remove_rounded : (v > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded);
+    return Semantics(
+      label: neutral ? 'sem variação' : '${v > 0 ? 'subiu' : 'caiu'} ${_label(r, v)}$suffix',
+      excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: color),
+          Icon(icon, size: 15, color: color),
           const SizedBox(width: 2),
-          Text(_label(r, v) + suffix, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+          Text(_label(r, v) + suffix, style: numStyle(17, color: color, height: 1.1)),
         ],
       ),
     );
@@ -256,7 +132,7 @@ Future<bool> confirmDialog(
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
         FilledButton(
-          style: destructive ? FilledButton.styleFrom(backgroundColor: const Color(0xFFE5484D)) : null,
+          style: destructive ? FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E), foregroundColor: Colors.white) : null,
           onPressed: () => Navigator.pop(c, true),
           child: Text(confirm),
         ),

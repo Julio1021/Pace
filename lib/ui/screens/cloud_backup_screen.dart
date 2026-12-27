@@ -1,16 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../services/pcloud.dart';
 import '../../state/app_state.dart';
+import '../widgets/cloud_scene.dart';
 import '../widgets/common.dart';
-import '../widgets/guara.dart';
-import '../widgets/pace_ui.dart';
+import '../widgets/scene_scroll.dart';
+import '../widgets/settings.dart';
+import '../world/sky_now.dart';
 
 const _months = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
-/// "hoje às 16:28", "ontem às 07:12" ou "20 nov · 07:12".
+/// "hoje às 16:28", "ontem às 07:12" ou "20 nov, 07:12".
 String cloudWhen(DateTime local, {DateTime? now, bool sentence = false}) {
   final n = now ?? DateTime.now();
   String two(int v) => v.toString().padLeft(2, '0');
@@ -19,7 +22,7 @@ String cloudWhen(DateTime local, {DateTime? now, bool sentence = false}) {
   if (days == 0) return 'hoje às $hm';
   if (days == 1) return 'ontem às $hm';
   final y = local.year == n.year ? '' : ' ${local.year}';
-  return '${local.day} ${_months[local.month - 1]}$y${sentence ? ' às ' : ' · '}$hm';
+  return '${local.day} ${_months[local.month - 1]}$y${sentence ? ' às ' : ', '}$hm';
 }
 
 String cloudSize(int bytes) {
@@ -105,241 +108,161 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final mut = Pal.of(context).muted;
     final key = app.pcloudConnected ? app.lastCloudBackup : null;
     if (key != _seen && !app.cloudBusy) {
       _seen = key;
       if (app.pcloudConnected) WidgetsBinding.instance.addPostFrameCallback((_) => _refresh());
     }
-    const white = Colors.white;
-    final dim = Colors.white.withValues(alpha: 0.62);
+    final sky = skyNow(app, DateTime.now()).sky;
+    final k = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final on = app.pcloudConnected;
+    final last = app.lastCloudBackup;
+    final (title, detail) = !PCloudService.configured
+        ? ('Ainda não disponível', 'Aguardando a pCloud aprovar o app')
+        : !on
+            ? (app.cloudBusy ? 'Esperando você entrar' : 'Só neste celular', app.cloudBusy ? 'Termine o login no navegador' : 'Nada foi guardado na nuvem ainda')
+            : app.cloudBusy
+                ? ('Enviando', '${_countRuns(app)} a caminho')
+                : app.cloudWaitingWifi
+                    ? ('Falta o Wi-Fi', 'O treino novo sobe quando houver Wi-Fi')
+                    : last == null
+                        ? ('Conectado', 'Nenhum backup enviado ainda')
+                        : ('Tudo guardado', '${cloudWhen(last, sentence: true).replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase())}\n${_countRuns(app)}${app.lastCloudSize == null ? '' : ', ${cloudSize(app.lastCloudSize!)}'}');
+    final top = MediaQuery.paddingOf(context).top;
+    final sheetTop = CloudScene.cloudTop(top) + CloudScene.cloudHeight(k) + 34;
     return Scaffold(
-      appBar: AppBar(title: const Text('Backup no pCloud')),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 4, 16, 40),
-        children: [
-          Row(
-            children: [
-              Guara(pose: app.pcloudConnected ? GuaraPose.celebrate : GuaraPose.wave, size: 64),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  'Suas corridas guardadas no seu pCloud, na pasta “PACE Backups”.',
-                  style: TextStyle(color: mut, height: 1.35),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (!PCloudService.configured)
-            GlassCard(
-              child: Text('Aguardando a pCloud aprovar o app PACE.', style: TextStyle(color: dim)),
-            )
-          else if (!app.pcloudConnected) ...[
-            FilledButton.icon(
-              onPressed: app.cloudBusy ? null : () => context.read<AppState>().connectPCloud(),
-              icon: const Icon(Icons.cloud_outlined),
-              label: Text(app.cloudBusy ? 'Aguardando o login no navegador…' : 'Conectar pCloud'),
-            ),
-            if (app.cloudBusy) TextButton(onPressed: PCloudService.cancelLogin, child: const Text('Cancelar')),
-            const SizedBox(height: 8),
-            Text(
-              'Abre a página da pCloud para você entrar e autorizar. O PACE não vê sua senha e só mexe na pasta “PACE Backups”.',
-              style: TextStyle(fontSize: 12.5, color: mut),
-            ),
-          ] else ...[
-            // Status
-            GlassCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.cloud_done_rounded, color: PaceColors.mintBright, size: 28),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            const Text('pCloud conectado',
-                                style: TextStyle(fontWeight: FontWeight.w800, color: white, fontSize: 16)),
-                            if (app.pcloudEmail?.isNotEmpty == true)
-                              Text(app.pcloudEmail!,
-                                  maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: dim, fontSize: 13)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    app.cloudBusy
-                        ? 'Enviando backup…'
-                        : app.cloudWaitingWifi
-                            ? 'Corrida nova aguardando Wi-Fi para o backup.'
-                            : app.lastCloudBackup == null
-                                ? 'Nenhum backup enviado ainda.'
-                                : 'Último backup ${cloudWhen(app.lastCloudBackup!, sentence: true)}'
-                                    '${app.lastCloudSize == null ? '' : ' · ${cloudSize(app.lastCloudSize!)}'}',
-                    style: TextStyle(color: app.cloudWaitingWifi && !app.cloudBusy ? PaceColors.mintBright : dim),
-                  ),
-                  if (app.cloudBusy) ...[
-                    const SizedBox(height: 10),
-                    const LinearProgressIndicator(minHeight: 3),
-                  ],
-                  const SizedBox(height: 12),
-                  SizedBox(
-                    width: double.infinity,
-                    child: FilledButton.icon(
-                      onPressed: app.cloudBusy
-                          ? null
-                          : () async {
-                              final ok = await context.read<AppState>().backupToCloud();
-                              if (context.mounted) {
-                                showSnack(context, ok ? 'Backup enviado para o pCloud.' : 'Não foi possível enviar.');
-                              }
-                            },
-                      icon: const Icon(Icons.cloud_upload_rounded),
-                      label: const Text('Fazer backup agora'),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Opções
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: Column(
-                children: [
-                  SwitchListTile(
-                    value: app.cloudAuto,
-                    onChanged: (v) => context.read<AppState>().setCloudOptions(auto: v),
-                    title: const Text('Backup automático', style: TextStyle(color: white, fontWeight: FontWeight.w600)),
-                    subtitle: Text('Depois de cada corrida e uma vez por semana', style: TextStyle(color: dim)),
-                  ),
-                  Divider(height: 1, color: Colors.white.withValues(alpha: 0.1)),
-                  SwitchListTile(
-                    value: app.cloudWifiOnly,
-                    onChanged: app.cloudAuto ? (v) => context.read<AppState>().setCloudOptions(wifiOnly: v) : null,
-                    title: const Text('Só no Wi-Fi', style: TextStyle(color: white, fontWeight: FontWeight.w600)),
-                    subtitle: Text('Não usa seus dados móveis', style: TextStyle(color: dim)),
-                  ),
-                ],
-              ),
-            ),
-            SectionTitle('Backups guardados',
-                trailing: Text('3 mais recentes', style: TextStyle(color: mut, fontSize: 12.5))),
-            GlassCard(
-              padding: const EdgeInsets.symmetric(vertical: 4),
-              child: _loadingList && _list == null
-                  ? const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
-                  : _listError != null
-                      ? ListTile(
-                          title: Text(_listError!, style: const TextStyle(color: white)),
-                          trailing: IconButton(tooltip: 'Tentar de novo', onPressed: _refresh, icon: const Icon(Icons.refresh, color: white)),
-                        )
-                      : (_list == null || _list!.isEmpty)
-                          ? Padding(
-                              padding: const EdgeInsets.all(16),
-                              child: Text('Nenhum backup no pCloud ainda.', style: TextStyle(color: dim)),
-                            )
-                          : Column(
-                              children: [
-                                for (final (i, b) in _list!.indexed) ...[
-                                  if (i > 0) Divider(height: 1, color: Colors.white.withValues(alpha: 0.1)),
-                                  _BackupRow(
-                                    b: b,
-                                    latest: i == 0,
-                                    busy: app.cloudBusy,
-                                    onRestore: () => _restore(b),
-                                    onDelete: () => _delete(b),
-                                  ),
-                                ],
-                              ],
-                            ),
-            ),
-            const SizedBox(height: 18),
-            Center(
-              child: TextButton.icon(
-                onPressed: app.cloudBusy ? null : _disconnect,
-                icon: const Icon(Icons.link_off_rounded, size: 18),
-                label: const Text('Desconectar'),
-                style: TextButton.styleFrom(foregroundColor: PaceColors.orange),
+      body: SceneScroll(
+        sceneHeight: sheetTop + 46,
+        sheetTop: sheetTop,
+        bar: (context, paper) => Row(
+          children: [
+            IconButton(tooltip: 'Voltar', onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back_rounded, color: paper ? Pal.of(context).ink : Colors.white)),
+            const SizedBox(width: 2),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('Backup no pCloud', style: wideStyle(paper ? 18 : 23, color: paper ? Pal.of(context).ink : Colors.white)),
               ),
             ),
           ],
-          if (app.cloudError != null) ...[
-            const SizedBox(height: 12),
-            Text(app.cloudError!, style: const TextStyle(color: PaceColors.orange, fontWeight: FontWeight.w600)),
-          ],
-        ],
+        ),
+        scene: CloudScene(sky: sky, height: sheetTop + 46, topPad: top, title: title, detail: detail, safe: on && last != null && !app.cloudWaitingWifi, busy: on && app.cloudBusy),
+        header: const SizedBox(),
+        sheet: _sheet(app),
       ),
     );
   }
-}
 
-class _BackupRow extends StatelessWidget {
-  final CloudBackup b;
-  final bool latest;
-  final bool busy;
-  final VoidCallback onRestore;
-  final VoidCallback onDelete;
-  const _BackupRow({required this.b, required this.latest, required this.busy, required this.onRestore, required this.onDelete});
+  static String _countRuns(AppState app) {
+    final n = app.allActivities.length;
+    return '${Fmt.integer(n)} ${n == 1 ? 'treino' : 'treinos'}';
+  }
 
-  @override
-  Widget build(BuildContext context) {
-    final dim = Colors.white.withValues(alpha: 0.62);
-    final runs = b.runs;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 8, 4, 8),
-      child: Row(
-        children: [
-          Icon(Icons.inventory_2_outlined, color: dim, size: 22),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+  Widget _sheet(AppState app) {
+    final p = Pal.of(context);
+    final small = TextStyle(fontSize: 14.5, height: 1.42, color: p.muted);
+    final list = _list;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (app.cloudError != null) ...[
+          Text(app.cloudError!, style: TextStyle(fontSize: 15.5, height: 1.4, fontWeight: FontWeight.w600, color: p.bad)),
+          const SizedBox(height: 16),
+        ],
+        if (!PCloudService.configured)
+          Text('Quando a pCloud liberar, dá para conectar a sua conta por aqui. Enquanto isso, use Perfil, Exportar backup.', style: TextStyle(fontSize: 16, height: 1.45, color: p.ink))
+        else if (!app.pcloudConnected) ...[
+          Text(
+            'Conecte a sua conta e cada treino passa a ter uma cópia fora do celular, na pasta “PACE Backups”.',
+            style: TextStyle(fontSize: 16.5, height: 1.45, color: p.ink),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            onPressed: app.cloudBusy ? null : () => context.read<AppState>().connectPCloud(),
+            child: Text(app.cloudBusy ? 'Aguardando o navegador' : 'Conectar o pCloud'),
+          ),
+          if (app.cloudBusy) TextButton(onPressed: PCloudService.cancelLogin, child: const Text('Cancelar')),
+          const SizedBox(height: 14),
+          Text('Você entra na página da própria pCloud. O PACE não vê a sua senha e só mexe na pasta dele.', style: small),
+        ] else ...[
+          FilledButton(
+            onPressed: app.cloudBusy
+                ? null
+                : () async {
+                    final ok = await context.read<AppState>().backupToCloud();
+                    if (mounted) showSnack(context, ok ? 'Backup enviado para o pCloud' : 'Não foi possível enviar');
+                  },
+            child: Text(app.cloudBusy ? 'Enviando' : 'Fazer backup agora'),
+          ),
+          if (app.cloudBusy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 5)),
+          const SizedBox(height: 22),
+          SettingGroup(
+            children: [
+              SettingSwitch(
+                title: 'Backup automático',
+                subtitle: 'Depois de cada treino e uma vez por semana',
+                value: app.cloudAuto,
+                onChanged: (v) => context.read<AppState>().setCloudOptions(auto: v),
+              ),
+              SettingSwitch(
+                title: 'Só no Wi-Fi',
+                subtitle: 'Não gasta os seus dados móveis',
+                value: app.cloudWifiOnly,
+                onChanged: app.cloudAuto ? (v) => context.read<AppState>().setCloudOptions(wifiOnly: v) : null,
+              ),
+            ],
+          ),
+          const SectionTitle('Cópias guardadas'),
+          if (_loadingList && list == null)
+            const Padding(padding: EdgeInsets.all(20), child: Center(child: CircularProgressIndicator()))
+          else if (_listError != null)
+            SettingGroup(
               children: [
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(cloudWhen(b.created),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 15)),
-                    ),
-                    if (latest) ...[
-                      const SizedBox(width: 8),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        decoration: BoxDecoration(
-                          color: PaceColors.mintBright.withValues(alpha: 0.18),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Text('Mais recente',
-                            style: TextStyle(color: PaceColors.mintBright, fontSize: 12, fontWeight: FontWeight.w700)),
-                      ),
-                    ],
-                  ],
+                SettingRow(
+                  title: 'Não foi possível ver as cópias',
+                  subtitle: _listError,
+                  trailing: IconButton(tooltip: 'Tentar de novo', onPressed: _refresh, icon: const Icon(Icons.refresh_rounded)),
                 ),
-                const SizedBox(height: 2),
-                Text('${cloudSize(b.size)}${runs == null ? '' : ' · $runs ${runs == 1 ? 'corrida' : 'corridas'}'}',
-                    style: TextStyle(color: dim, fontSize: 12.5)),
+              ],
+            )
+          else if (list == null || list.isEmpty)
+            Text('Nenhuma cópia no pCloud ainda.', style: small)
+          else
+            SettingGroup(
+              children: [
+                for (final (i, b) in list.indexed)
+                  SettingRow(
+                    title: cloudWhen(b.created, sentence: true).replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase()),
+                    subtitle: [
+                      if (b.runs != null) '${Fmt.integer(b.runs!)} ${b.runs == 1 ? 'treino' : 'treinos'}',
+                      cloudSize(b.size),
+                      if (i == 0) 'a mais recente',
+                    ].join(', '),
+                    trailing: PopupMenuButton<int>(
+                      tooltip: 'Opções desta cópia',
+                      enabled: !app.cloudBusy,
+                      icon: Icon(Icons.more_vert_rounded, color: p.muted),
+                      onSelected: (v) => v == 0 ? _restore(b) : _delete(b),
+                      itemBuilder: (_) => [
+                        const PopupMenuItem(value: 0, child: Text('Restaurar')),
+                        PopupMenuItem(value: 1, child: Text('Excluir', style: TextStyle(color: p.bad))),
+                      ],
+                    ),
+                  ),
               ],
             ),
-          ),
-          PopupMenuButton<int>(
-            enabled: !busy,
-            icon: Icon(Icons.more_vert_rounded, color: dim),
-            onSelected: (v) => v == 0 ? onRestore() : onDelete(),
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 0, child: ListTile(leading: Icon(Icons.restore_rounded), title: Text('Restaurar'))),
-              PopupMenuItem(value: 1, child: ListTile(leading: Icon(Icons.delete_outline_rounded), title: Text('Excluir'))),
+          const SizedBox(height: 12),
+          Text('Ficam sempre as 3 cópias mais recentes.', style: small),
+          const SectionTitle('Conta'),
+          SettingGroup(
+            children: [
+              SettingRow(title: 'pCloud', subtitle: app.pcloudEmail?.isNotEmpty == true ? app.pcloudEmail : 'Conectado'),
+              SettingRow(title: 'Desconectar', color: p.bad, onTap: app.cloudBusy ? null : _disconnect),
             ],
           ),
         ],
-      ),
+      ],
     );
   }
 }

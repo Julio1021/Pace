@@ -1,3 +1,4 @@
+import '../core/format.dart';
 import 'models.dart';
 import 'plans.dart';
 import 'stats.dart';
@@ -161,13 +162,13 @@ List<ScheduledNote> planReminders({
         text = 'Semana sem corridas. Semana que vem a gente volta com tudo!';
       } else {
         final pace = week.avgPace;
-        final p = pace == null ? '' : ' · pace ${pace ~/ 60}:${(pace % 60).round().toString().padLeft(2, '0')}/km';
+        final p = pace == null ? '' : ', ritmo ${Fmt.pace(pace)} por km';
         final goal = weeklyGoalKm <= 0
             ? ''
             : km >= weeklyGoalKm
                 ? ' Meta batida!'
                 : ' Meta: ${(km / weeklyGoalKm * 100).round()}%.';
-        text = '${week.count} ${week.count == 1 ? 'corrida' : 'corridas'} · ${_km(km)} km$p.$goal';
+        text = '${week.count} ${week.count == 1 ? 'corrida' : 'corridas'}, ${_km(km)} km$p.$goal';
       }
       out.add(ScheduledNote(300, at, 'Resumo da semana', text));
     }

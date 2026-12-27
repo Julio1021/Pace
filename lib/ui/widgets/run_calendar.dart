@@ -1,16 +1,19 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../domain/home_widget_data.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
 import '../screens/activity_detail_screen.dart';
 import 'activity_tile.dart';
 import 'pace_ui.dart';
 
-/// Calendário mensal: cada dia com corrida ganha um círculo do tamanho da distância.
+/// Calendário do mês: cada dia com treino ganha um disco do tamanho da
+/// distância; hoje tem um anel laranja.
 class RunCalendar extends StatefulWidget {
   final List<Activity> activities;
   const RunCalendar({super.key, required this.activities});
@@ -23,165 +26,126 @@ class _RunCalendarState extends State<RunCalendar> {
   late DateTime _month = Periods.monthStart(DateTime.now());
   DateTime? _day;
 
-  static const _wd = ['S', 'T', 'Q', 'Q', 'S', 'S', 'D'];
+  static const _wd = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
-  Map<DateTime, List<Activity>> _byDay() {
-    final m = <DateTime, List<Activity>>{};
-    for (final a in widget.activities) {
-      final l = a.start.toLocal();
-      m.putIfAbsent(DateTime(l.year, l.month, l.day), () => []).add(a);
-    }
-    return m;
-  }
-
-  /// Semanas seguidas (até a atual ou a anterior) com pelo menos uma corrida.
-  int _streak(DateTime now) {
-    final weeks = {for (final a in widget.activities) Periods.weekStart(a.start.toLocal())};
-    var w = Periods.weekStart(now);
-    if (!weeks.contains(w)) w = DateTime(w.year, w.month, w.day - 7);
-    var n = 0;
-    while (weeks.contains(w)) {
-      n++;
-      w = DateTime(w.year, w.month, w.day - 7);
-    }
-    return n;
+  void _go(DateTime m) {
+    HapticFeedback.selectionClick();
+    setState(() {
+      _month = m;
+      _day = null;
+    });
   }
 
   @override
   Widget build(BuildContext context) {
+    final p = Pal.of(context);
     final now = DateTime.now();
-    final byDay = _byDay();
+    final next = DateTime(_month.year, _month.month + 1);
+    final acts = Periods.between(widget.activities, _month, next).toList();
+    final byDay = <int, List<Activity>>{};
+    for (final a in acts) {
+      byDay.putIfAbsent(a.start.toLocal().day, () => []).add(a);
+    }
+    double kmOf(int d) => (byDay[d] ?? const []).fold(0.0, (s, a) => s + a.km);
     final first = widget.activities.isEmpty ? now : widget.activities.last.start.toLocal();
     final canBack = _month.isAfter(Periods.monthStart(first));
     final canFwd = _month.isBefore(Periods.monthStart(now));
-    final next = DateTime(_month.year, _month.month + 1);
-    final monthActs = Periods.between(widget.activities, _month, next).toList();
-    final st = PeriodStats.of(monthActs);
-    final maxKm = math.max(
-      5.0,
-      byDay.entries.where((e) => !e.key.isBefore(_month) && e.key.isBefore(next)).fold<double>(
-          0, (v, e) => math.max(v, e.value.fold<double>(0, (s, a) => s + a.km))),
-    );
+    final st = PeriodStats.of(acts);
+    final maxKm = math.max(5.0, byDay.keys.fold<double>(0, (v, d) => math.max(v, kmOf(d))));
     final lead = _month.weekday - 1; // segunda = 0
     final days = DateTime(_month.year, _month.month + 1, 0).day;
-    final cells = lead + days;
-    final rows = (cells / 7).ceil();
-    final selected = _day == null ? const <Activity>[] : (byDay[_day] ?? const <Activity>[]);
-    final streak = _streak(now);
-    const p = Pal(true);
+    final rows = ((lead + days) / 7).ceil();
+    final sel = _day?.day;
+    final picked = sel == null ? const <Activity>[] : (byDay[sel] ?? const <Activity>[]);
+    final streak = HomeWidgetData.streakWeeks([for (final a in widget.activities) if (!a.isBike) a], now);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        GlassCard(
-          padding: const EdgeInsets.fromLTRB(10, 8, 10, 14),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 4, 10, 8),
+          child: Row(
+            children: [
+              Expanded(child: Text(Fmt.monthYear(_month), style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
+              IconButton(tooltip: 'Mês anterior', onPressed: canBack ? () => _go(DateTime(_month.year, _month.month - 1)) : null, icon: const Icon(Icons.chevron_left_rounded, size: 30)),
+              IconButton(tooltip: 'Próximo mês', onPressed: canFwd ? () => _go(next) : null, icon: const Icon(Icons.chevron_right_rounded, size: 30)),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
           child: Column(
             children: [
               Row(
                 children: [
-                  IconButton(
-                    tooltip: 'Mês anterior',
-                    onPressed: canBack ? () => setState(() {
-                              _month = DateTime(_month.year, _month.month - 1);
-                              _day = null;
-                            }) : null,
-                    icon: const Icon(Icons.chevron_left_rounded),
-                  ),
-                  Expanded(
-                    child: Column(
-                      children: [
-                        Text(Fmt.monthYear(_month), style: numStyle(18, color: Colors.white)),
-                        Text(
-                          st.count == 0
-                              ? 'Nenhuma corrida'
-                              : '${st.count} ${st.count == 1 ? 'corrida' : 'corridas'} · ${Fmt.kmUnit(st.distanceM, decimals: 1)} · ${st.activeDays} dias ativos',
-                          style: TextStyle(fontSize: 12, color: p.muted),
-                        ),
-                      ],
+                  for (final w in _wd)
+                    Expanded(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(w, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: p.muted)),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    tooltip: 'Próximo mês',
-                    onPressed: canFwd ? () => setState(() {
-                              _month = next;
-                              _day = null;
-                            }) : null,
-                    icon: const Icon(Icons.chevron_right_rounded),
-                  ),
                 ],
               ),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  for (final w in _wd)
-                    Expanded(
-                      child: Center(child: Text(w, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: p.muted))),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 4),
               for (var r = 0; r < rows; r++)
                 Row(
                   children: [
                     for (var c = 0; c < 7; c++)
                       Expanded(
                         child: AspectRatio(
-                          aspectRatio: 1,
-                          child: () {
-                            final idx = r * 7 + c - lead;
-                            if (idx < 0 || idx >= days) return const SizedBox();
-                            final d = DateTime(_month.year, _month.month, idx + 1);
-                            final acts = byDay[d] ?? const <Activity>[];
-                            final km = acts.fold<double>(0, (s, a) => s + a.km);
-                            final isToday = d.year == now.year && d.month == now.month && d.day == now.day;
-                            final sel = _day == d;
-                            final frac = km <= 0 ? 0.0 : (0.45 + 0.55 * math.sqrt(km / maxKm)).clamp(0.45, 1.0);
+                          aspectRatio: 0.98,
+                          child: Builder(builder: (context) {
+                            final d = r * 7 + c - lead + 1;
+                            if (d < 1 || d > days) return const SizedBox();
+                            final km = kmOf(d);
+                            final date = DateTime(_month.year, _month.month, d);
+                            final today = date == DateTime(now.year, now.month, now.day);
+                            final on = sel == d;
+                            final frac = km <= 0 ? 0.0 : (0.50 + 0.50 * math.sqrt(km / maxKm)).clamp(0.5, 1.0);
                             return Semantics(
-                              button: acts.isNotEmpty,
-                              label: '${idx + 1}${km > 0 ? ', ${Fmt.kmUnit(km * 1000, decimals: 1)}' : ''}',
+                              button: km > 0,
+                              selected: on,
+                              label: '$d${km > 0 ? ', ${Fmt.kmShort(km * 1000)} km' : ''}${today ? ', hoje' : ''}',
+                              excludeSemantics: true,
                               child: InkWell(
                                 customBorder: const CircleBorder(),
-                                onTap: acts.isEmpty ? null : () => setState(() => _day = sel ? null : d),
+                                onTap: km <= 0
+                                    ? null
+                                    : () {
+                                        HapticFeedback.selectionClick();
+                                        setState(() => _day = on ? null : date);
+                                      },
                                 child: Stack(
                                   alignment: Alignment.center,
                                   children: [
                                     if (km > 0)
                                       FractionallySizedBox(
-                                        widthFactor: frac * 0.92,
-                                        heightFactor: frac * 0.92,
+                                        widthFactor: frac * 0.94,
+                                        heightFactor: frac * 0.94,
                                         child: DecoratedBox(
                                           decoration: BoxDecoration(
                                             shape: BoxShape.circle,
-                                            color: Color.lerp(PaceColors.mint, PaceColors.mintBright, frac)!
-                                                .withValues(alpha: 0.35 + 0.6 * frac),
-                                            border: sel ? Border.all(color: Colors.white, width: 2) : null,
+                                            color: on ? PaceColors.mintInk : Color.lerp(const Color(0xFFBFE6D6), PaceColors.mint, ((frac - 0.5) * 2).clamp(0.0, 1.0)),
                                           ),
                                         ),
                                       ),
-                                    if (isToday && km <= 0)
+                                    if (today)
                                       FractionallySizedBox(
-                                        widthFactor: 0.7,
-                                        heightFactor: 0.7,
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            border: Border.all(color: PaceColors.mintBright.withValues(alpha: 0.7), width: 1.5),
-                                          ),
-                                        ),
+                                        widthFactor: math.max(0.72, frac * 0.94),
+                                        heightFactor: math.max(0.72, frac * 0.94),
+                                        child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: PaceColors.you, width: 2.4))),
                                       ),
                                     Text(
-                                      '${idx + 1}',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: km > 0 || isToday ? FontWeight.w800 : FontWeight.w500,
-                                        color: km > 0 ? Colors.white : p.muted,
-                                      ),
+                                      '$d',
+                                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                                      style: numStyle(18, color: on ? Colors.white : (km > 0 ? p.ink : p.muted), weight: km > 0 || today ? FontWeight.w700 : FontWeight.w500, height: 1),
                                     ),
                                   ],
                                 ),
                               ),
                             );
-                          }(),
+                          }),
                         ),
                       ),
                   ],
@@ -189,78 +153,40 @@ class _RunCalendarState extends State<RunCalendar> {
             ],
           ),
         ),
-        const SizedBox(height: 10),
-        Row(
-          children: [
-            Expanded(
-              child: _Mini(
-                icon: Icons.local_fire_department_rounded,
-                color: const Color(0xFFFF9D5C),
-                value: '$streak',
-                label: streak == 1 ? 'semana seguida' : 'semanas seguidas',
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: _Mini(
-                icon: Icons.straighten_rounded,
-                color: PaceColors.mintBright,
-                value: st.count == 0 ? '—' : Fmt.km(st.distanceM / math.max(1, st.count), decimals: 1),
-                label: 'km/corrida no mês',
-              ),
-            ),
-          ],
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: FigureRow(
+            children: [
+              Figure(value: Fmt.kmShort(st.distanceM), label: 'km no mês'),
+              Figure(value: '${st.activeDays}', label: st.activeDays == 1 ? 'dia de treino' : 'dias de treino'),
+              Figure(value: '$streak', label: streak == 1 ? 'semana correndo' : 'semanas seguidas'),
+            ],
+          ),
         ),
-        if (selected.isNotEmpty) ...[
-          const SizedBox(height: 14),
-          Text(Fmt.weekdayDate(selected.first.start), style: TextStyle(fontWeight: FontWeight.w800, color: Pal.of(context).ink)),
-          const SizedBox(height: 6),
-          for (final a in selected)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 8),
-              child: ActivityCard(
-                activity: a,
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!))),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  st.count == 0
+                      ? 'Nenhum treino neste mês'
+                      : picked.isEmpty
+                          ? 'Treinos de ${Fmt.month(_month)}'
+                          : 'Dia $sel de ${Fmt.month(_month)}',
+                  style: wideStyle(19, color: p.ink, weight: FontWeight.w600),
+                ),
               ),
-            ),
-        ] else
-          Padding(
-            padding: const EdgeInsets.only(top: 12),
-            child: Text('Toque num dia marcado para ver a corrida.',
-                textAlign: TextAlign.center, style: TextStyle(fontSize: 12, color: Pal.of(context).muted)),
+              if (picked.isNotEmpty) TextButton(onPressed: () => setState(() => _day = null), child: const Text('Ver o mês')),
+            ],
           ),
-      ],
-    );
-  }
-}
-
-class _Mini extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String value;
-  final String label;
-  const _Mini({required this.icon, required this.color, required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    return GlassCard(
-      radius: 18,
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(value, style: numStyle(20, color: Colors.white)),
-                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: const Pal(true).muted)),
-              ],
-            ),
-          ),
+        ),
+        for (final (i, a) in (picked.isEmpty ? acts : picked).indexed) ...[
+          if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
+          RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)))),
         ],
-      ),
+      ],
     );
   }
 }

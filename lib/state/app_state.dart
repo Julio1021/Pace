@@ -519,7 +519,7 @@ class AppState extends ChangeNotifier {
       type: s.type,
       byTime: s.byTime,
       value: s.value,
-      label: 'Semana ${s.week} · Treino ${s.n}',
+      label: 'Semana ${s.week}, treino ${s.n}',
     );
     notifyListeners();
   }

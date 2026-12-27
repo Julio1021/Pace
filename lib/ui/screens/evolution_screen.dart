@@ -4,22 +4,31 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/models.dart';
-import '../../domain/year_review.dart';
-import 'year_review_screen.dart';
 import '../../domain/stats.dart';
+import '../../domain/year_review.dart';
 import '../../state/app_state.dart';
+import '../shell.dart';
 import '../widgets/achievement_widgets.dart';
 import '../widgets/charts.dart';
 import '../widgets/common.dart';
 import '../widgets/goals_card.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/scene_scroll.dart';
+import '../widgets/settings.dart';
+import '../world/sky_now.dart';
+import '../world/world_paint.dart';
+import '../world/world_scene.dart';
+import '../world/year_range.dart';
 import 'achievements_screen.dart';
 import 'plans_screen.dart';
 import 'records_screen.dart';
+import 'year_review_screen.dart';
 
 enum EvoPeriod { d7, d30, d90, m12, year, all }
 
+/// Evolução: tudo o que você já correu vira uma serra, um ano por cadeia de
+/// montanhas; na folha, o período escolhido em números.
 class EvolutionScreen extends StatefulWidget {
   const EvolutionScreen({super.key});
 
@@ -32,6 +41,10 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
   int _year = DateTime.now().year;
   Sport _sport = Sport.run;
 
+  final _range = GlobalKey<YearRangeState>();
+  YearRidges? _ridges;
+  Object? _ridgesKey;
+
   static const _labels = {
     EvoPeriod.d7: '7 dias',
     EvoPeriod.d30: '30 dias',
@@ -41,6 +54,16 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
     EvoPeriod.all: 'Tudo',
   };
 
+  /// Só refaz a serra quando os treinos mudam.
+  YearRidges _ridgesFor(List<Activity> acts, DateTime now) {
+    final key = (_sport, acts.length, acts.isEmpty ? 0 : acts.first.id, acts.fold<double>(0, (s, a) => s + a.distanceM).round(), now.year);
+    if (_ridges == null || _ridgesKey != key) {
+      _ridgesKey = key;
+      _ridges = YearRidges.of(acts, now);
+    }
+    return _ridges!;
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -48,9 +71,61 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
     final bike = _sport == Sport.bike;
     final acts = app.listFor(_sport);
     final life = PeriodStats.of(acts);
-    final cs = glassTheme.colorScheme;
-    final t = glassTheme.textTheme;
     final now = DateTime.now();
+    final sky = skyNow(app, now).sky;
+    final ridges = _ridgesFor(acts, now);
+    final selected = switch (_p) { EvoPeriod.year => _year, EvoPeriod.all => 0, _ => now.year };
+
+    return Scaffold(
+      body: LayoutBuilder(builder: (context, c) {
+        final k = MediaQuery.textScalerOf(context).scale(10) / 10;
+        final layout = YearRangeLayout(
+          width: c.maxWidth,
+          topPad: MediaQuery.paddingOf(context).top,
+          years: ridges.years.length,
+          text: 14 + 33 * k + 6 + 92 + 4 + 22 * k,
+        );
+        return SceneScroll(
+          sceneHeight: layout.height,
+          sheetTop: layout.sheetTop,
+          onRefresh: app.reload,
+          onTapScene: (at) => _range.currentState?.pick(at),
+          scene: SizedBox(
+            height: layout.height,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: StillScene(sceneKey: (skyKey(sky), layout.horizon.round()), paint: (g, s) => paintSky(g, s, layout.horizon, sky, body: Offset(s.width * 0.84, layout.topPad + 104 * layout.k))),
+                ),
+                Positioned.fill(child: LivingSky(info: sky, horizon: layout.horizon)),
+                Positioned.fill(
+                  child: YearRange(
+                    key: _range,
+                    data: ridges,
+                    layout: layout,
+                    sky: sky,
+                    selected: selected,
+                    onSelect: (y) => setState(() {
+                      _p = EvoPeriod.year;
+                      _year = y;
+                    }),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          header: Padding(
+            padding: EdgeInsets.fromLTRB(20, layout.topPad + 14, 20, 0),
+            child: _Header(life: life, since: acts.isEmpty ? null : acts.last.start.toLocal(), sport: _sport, both: app.rides.isNotEmpty, onSport: (s) => setState(() => _sport = s)),
+          ),
+          sheet: app.allActivities.isEmpty ? const _Empty() : _sheet(app, acts, now, bike),
+        );
+      }),
+    );
+  }
+
+  Widget _sheet(AppState app, List<Activity> acts, DateTime now, bool bike) {
+    final p = Pal.of(context);
     final today = DateTime(now.year, now.month, now.day);
     final end = today.add(const Duration(days: 1));
 
@@ -79,7 +154,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
         bucket = Bucket.month;
       case EvoPeriod.all:
         final first = acts.isEmpty ? today : acts.last.start.toLocal();
-        // Muitos anos: um ponto por ano; senão, por mês.
+        // Muitos anos: uma barra por ano; senão, por mês.
         final months = (now.year - first.year) * 12 + now.month - first.month + 1;
         bucket = months > 30 ? Bucket.year : Bucket.month;
         start = bucket == Bucket.year ? DateTime(first.year) : DateTime(first.year, first.month);
@@ -90,235 +165,158 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
         ? null
         : _p == EvoPeriod.year
             // Ano anterior até o mesmo dia (comparação justa no ano em curso).
-            ? PeriodStats.of(Periods.between(acts, prevStart!, DateTime(_year - 1, stop.month, stop.day)))
+            ? PeriodStats.of(Periods.between(acts, prevStart!, _year == now.year ? DateTime(_year - 1, stop.month, stop.day) : DateTime(_year)))
             : PeriodStats.of(Periods.between(acts, start.subtract(span), start));
     final buckets = kmBuckets(acts, start, bucket == Bucket.month && _p == EvoPeriod.year ? DateTime(_year + 1) : stop, bucket);
-    final chartData = [
+    final data = [
       for (final b in buckets)
         (
           label: switch (bucket) {
-            Bucket.day => Fmt.weekdayShort(b.start),
+            Bucket.day => Fmt.weekdayShort(b.start).toLowerCase(),
             Bucket.week => Fmt.dayMonth(b.start),
-            Bucket.month => buckets.length > 14 ? '${Fmt.monthShort(b.start)}/${b.start.year % 100}' : Fmt.monthShort(b.start),
+            Bucket.month => buckets.length > 14 ? '${Fmt.monthShort(b.start).toLowerCase()} ${b.start.year % 100}' : Fmt.monthShort(b.start).toLowerCase(),
             Bucket.year => '${b.start.year}',
           },
           km: b.km,
         ),
     ];
-    final labelEvery = chartData.length <= 8 ? 1 : (chartData.length / 6).ceil();
+    final every = bucket == Bucket.year ? (data.length > 8 ? 2 : 1) : (data.length <= 13 ? 1 : (data.length / 6).ceil());
+    final before = switch (_p) {
+      EvoPeriod.all => null,
+      EvoPeriod.year => _year == now.year ? 'Em ${_year - 1}, até o mesmo dia, foram' : 'Em ${_year - 1} foram',
+      EvoPeriod.m12 => 'Nos 12 meses anteriores foram',
+      _ => 'Nos ${_labels[_p]} anteriores foram',
+    };
+    final years = {now.year, for (final a in acts) a.start.toLocal().year}.toList()..sort((a, b) => b.compareTo(a));
+    final review = YearReview.years(app.allActivities);
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned(top: 0, left: 0, right: 0, child: MeshBackground(height: 560)),
-          SafeArea(
-            bottom: false,
-            child: app.allActivities.isEmpty
-          ? const Center(
-              child: EmptyState(
-                icon: Icons.insights,
-                art: Guara(pose: GuaraPose.sleep, size: 150),
-                title: 'Sem dados ainda',
-                message: 'Grave ou importe corridas para acompanhar sua evolução.',
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        PillRow(
+          items: [
+            for (final e in _labels.entries)
+              (
+                text: e.key == EvoPeriod.year && _p == EvoPeriod.year ? '$_year' : e.value,
+                selected: _p == e.key,
+                onTap: () => e.key == EvoPeriod.year ? _pickYear(years) : setState(() => _p = e.key),
               ),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(16, 14, 16, 130),
-              children: [
-                const Appear(child: ScreenTitle('Evolução')),
-                const SizedBox(height: 14),
-                Appear(delayMs: 60, child: _Shortcuts(app: app)),
-                if (YearReview.years(app.allActivities) case final ys when ys.isNotEmpty) ...[
-                  const SizedBox(height: 12),
-                  Appear(
-                    delayMs: 90,
-                    child: Builder(builder: (context) {
-                      final y = defaultReviewYear(DateTime.now(), ys);
-                      return YearReviewBanner(year: y, otherYears: [for (final o in ys) if (o != y) o]);
-                    }),
-                  ),
-                ],
-                const SectionTitle('Metas'),
-                const Appear(delayMs: 120, child: GoalsCard()),
-                SectionTitle(
-                  'Seus números',
-                  trailing: app.rides.isEmpty
-                      ? null
-                      : SegmentedButton<Sport>(
-                          showSelectedIcon: false,
-                          style: const ButtonStyle(visualDensity: VisualDensity.compact),
-                          segments: const [
-                            ButtonSegment(value: Sport.run, icon: Icon(Icons.directions_run_rounded, size: 18), label: Text('Corrida')),
-                            ButtonSegment(value: Sport.bike, icon: Icon(Icons.directions_bike_rounded, size: 18), label: Text('Pedal')),
-                          ],
-                          selected: {_sport},
-                          onSelectionChanged: (v) => setState(() => _sport = v.first),
-                        ),
+          ],
+        ),
+        const SizedBox(height: 18),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.bottomLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(Fmt.km(cur.distanceM, decimals: cur.distanceM >= 1000000 ? 0 : 1), style: numStyle(66, color: p.ink, height: 1)),
+                    const SizedBox(width: 7),
+                    Text('km', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.muted)),
+                  ],
                 ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      for (final e in _labels.entries)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 8),
-                          child: e.key == EvoPeriod.year
-                              ? _YearChip(
-                                  years: _years(acts),
-                                  selected: _p == EvoPeriod.year,
-                                  year: _year,
-                                  onPick: (y) => setState(() {
-                                    _p = EvoPeriod.year;
-                                    _year = y;
-                                  }),
-                                )
-                              : ChoiceChip(
-                                  label: Text(e.value),
-                                  selected: _p == e.key,
-                                  onSelected: (_) => setState(() => _p = e.key),
-                                ),
-                        ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 12),
-                PaceCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text('Distância total', style: t.bodyMedium?.copyWith(color: cs.onSurfaceVariant)),
-                          ),
-                          if (prev != null) ChangeBadge(ratio: Periods.change(cur.distanceM, prev.distanceM)),
-                        ],
-                      ),
-                      FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: Text.rich(TextSpan(children: [
-                          TextSpan(
-                            text: Fmt.km(cur.distanceM, decimals: cur.distanceM >= 1000000 ? 0 : 1),
-                            style: numStyle(40, color: cs.onSurface),
-                          ),
-                          TextSpan(text: ' km', style: numStyle(22, color: cs.onSurfaceVariant)),
-                        ])),
-                      ),
-                      if (prev != null)
-                        Text(
-                          'Período anterior equivalente: ${Fmt.kmUnit(prev.distanceM, decimals: 1)}',
-                          style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      const SizedBox(height: 16),
-                      KmBarChart(data: chartData, labelEvery: labelEvery, height: 170),
-                      const SizedBox(height: 4),
-                      Center(
-                        child: Text(
-                          switch (bucket) {
-                            Bucket.day => 'km por dia',
-                            Bucket.week => 'km por semana (início na segunda)',
-                            Bucket.month => 'km por mês',
-                            Bucket.year => 'km por ano',
-                          },
-                          style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                SectionTitle(bike ? 'Seu ano no pedal' : 'Seu ano em corridas'),
-                PaceCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      YearMosaic(kmByDay: _kmByDay(acts), today: now, weeks: 26),
-                      const SizedBox(height: 10),
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text('Últimos 6 meses · cada quadrado é um dia',
-                                style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                          ),
-                          Text('menos ', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                          for (final c in [const Pal(true).faint, const Pal(true).mintMid, const Pal(true).mint])
-                            Container(
-                              width: 10,
-                              height: 10,
-                              margin: const EdgeInsets.only(left: 3),
-                              decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(3)),
-                            ),
-                          Text(' mais', style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-                const SectionTitle('Resumo do período'),
-                PaceCard(
-                  child: StatGrid(columns: 2, spacing: 18, children: bike
-                      ? [
-                          _Cmp(label: 'Pedais', value: '${cur.count}', ratio: _ch(cur.count, prev?.count)),
-                          _Cmp(label: 'Tempo pedalando', value: Fmt.durationLong(cur.movingSec), ratio: _ch(cur.movingSec, prev?.movingSec)),
-                          _Cmp(
-                            label: 'Velocidade média',
-                            value: '${Fmt.speed(cur.avgSpeed)} km/h',
-                            ratio: (cur.avgSpeed != null && prev?.avgSpeed != null) ? Periods.change(cur.avgSpeed!, prev!.avgSpeed!) : null,
-                          ),
-                          _Cmp(label: 'Melhor média', value: cur.bestPace == null ? '—' : '${Fmt.kmh(3600 / cur.bestPace!)} km/h'),
-                          _Cmp(label: 'Maior distância', value: Fmt.kmUnit(cur.longestM)),
-                          _Cmp(label: 'Maior duração', value: Fmt.duration(cur.longestSec)),
-                          _Cmp(label: 'Dias ativos', value: '${cur.activeDays}'),
-                          _Cmp(label: 'Elevação acumulada', value: '${Fmt.integer(cur.elevGain)} m'),
-                          _Cmp(label: 'Calorias (estim.)', value: '${Fmt.integer(cur.calories)} kcal'),
-                        ]
-                      : [
-                    _Cmp(label: 'Corridas', value: '${cur.count}', ratio: _ch(cur.count, prev?.count)),
-                    _Cmp(label: 'Tempo correndo', value: Fmt.durationLong(cur.movingSec), ratio: _ch(cur.movingSec, prev?.movingSec)),
-                    _Cmp(
-                      label: 'Pace médio',
-                      value: Fmt.paceUnit(cur.avgPace),
-                      ratio: (cur.avgPace != null && prev?.avgPace != null) ? Periods.change(cur.avgPace!, prev!.avgPace!) : null,
-                      higherIsBetter: false,
-                    ),
-                    _Cmp(label: 'Velocidade média', value: '${Fmt.speed(cur.avgSpeed)} km/h'),
-                    _Cmp(label: 'Maior distância', value: Fmt.kmUnit(cur.longestM)),
-                    _Cmp(label: 'Maior duração', value: Fmt.duration(cur.longestSec)),
-                    _Cmp(label: 'Melhor pace médio', value: Fmt.paceUnit(cur.bestPace)),
-                    _Cmp(label: 'Dias ativos', value: '${cur.activeDays}'),
-                    _Cmp(label: 'Elevação acumulada', value: '${Fmt.integer(cur.elevGain)} m'),
-                    _Cmp(label: 'Calorias (estim.)', value: '${Fmt.integer(cur.calories)} kcal'),
-                  ]),
-                ),
-                if (prev != null) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    _p == EvoPeriod.year
-                        ? 'Comparação com ${_year - 1}${stop.year == _year ? ' até o mesmo dia' : ''}.'
-                        : 'Comparação com os ${_labels[_p]} anteriores (${Fmt.dayMonth(start.subtract(span))} a '
-                            '${Fmt.dayMonth(start.subtract(const Duration(days: 1)))}).',
-                    style: const TextStyle(fontSize: 12, color: PaceColors.muted),
-                  ),
-                ],
-                const SectionTitle('Desde o início'),
-                PaceCard(
-                  child: StatGrid(columns: 3, children: [
-                    StatTile(label: bike ? 'Pedais' : 'Corridas', value: Fmt.integer(life.count)),
-                    StatTile(label: 'Distância', value: Fmt.integer(life.distanceM / 1000), unit: 'km'),
-                    StatTile(label: 'Tempo', value: Fmt.durationLong(life.movingSec)),
-                  ]),
-                ),
-              ],
+              ),
             ),
-          ),
+            if (prev != null) ...[
+              const SizedBox(width: 14),
+              Padding(padding: const EdgeInsets.only(bottom: 11), child: ChangeBadge(ratio: Periods.change(cur.distanceM, prev.distanceM))),
+            ],
+          ],
+        ),
+        if (before != null)
+          Text('$before ${Fmt.kmShort(prev!.distanceM)} km.', style: TextStyle(fontSize: 15, height: 1.4, color: p.muted)),
+        const SizedBox(height: 14),
+        KmBars(data: data, labelEvery: every),
+        const SizedBox(height: 6),
+        Text(
+          switch (bucket) {
+            Bucket.day => 'Quilômetros por dia',
+            Bucket.week => 'Quilômetros por semana, de segunda a domingo',
+            Bucket.month => 'Quilômetros por mês',
+            Bucket.year => 'Quilômetros por ano',
+          },
+          style: TextStyle(fontSize: 13.5, height: 1.3, color: p.muted),
+        ),
+        const SectionTitle('No período'),
+        _CmpGrid(rows: _compare(cur, prev, bike)),
+        const SectionTitle('Marcas e planos'),
+        _Doors(app: app),
+        const SectionTitle('Metas'),
+        const GoalsCard(),
+        if (review.isNotEmpty) ...[
+          const SizedBox(height: 26),
+          Builder(builder: (context) {
+            final y = defaultReviewYear(now, review);
+            return YearReviewBanner(year: y, otherYears: [for (final o in review) if (o != y) o]);
+          }),
         ],
-      ),
+        SectionTitle(bike ? 'Seis meses de pedal' : 'Seis meses de corrida'),
+        YearMosaic(kmByDay: _kmByDay(acts), today: now, weeks: 26),
+        const SizedBox(height: 10),
+        Row(
+          children: [
+            Expanded(child: Text('Cada quadrado é um dia', style: TextStyle(fontSize: 13.5, color: p.muted))),
+            Text('menos', style: TextStyle(fontSize: 13.5, color: p.muted)),
+            for (final c in [p.faint, p.mintMid, const Color(0xFF5ED0A5), p.mint])
+              Container(
+                width: 13,
+                height: 13,
+                margin: const EdgeInsets.only(left: 5),
+                decoration: BoxDecoration(color: c, borderRadius: BorderRadius.circular(4)),
+              ),
+            const SizedBox(width: 6),
+            Text('mais', style: TextStyle(fontSize: 13.5, color: p.muted)),
+          ],
+        ),
+      ],
     );
   }
 
-  static List<int> _years(List<Activity> acts) {
-    final s = {DateTime.now().year, for (final a in acts) a.start.toLocal().year}.toList()..sort((a, b) => b.compareTo(a));
-    return s;
+  Future<void> _pickYear(List<int> years) async {
+    final v = await pickChoice<int>(
+      context,
+      title: 'Escolha o ano',
+      value: _year,
+      options: [for (final y in years) (value: y, label: '$y', hint: null)],
+    );
+    if (v == null || !mounted) return;
+    setState(() {
+      _p = EvoPeriod.year;
+      _year = v.value;
+    });
+  }
+
+  static List<_Cmp> _compare(PeriodStats cur, PeriodStats? prev, bool bike) {
+    double? ch(num a, num? b) => b == null ? null : Periods.change(a.toDouble(), b.toDouble());
+    double? of(double? a, double? b) => a == null || b == null ? null : Periods.change(a, b);
+    return bike
+        ? [
+            _Cmp('pedais', Fmt.integer(cur.count), ch(cur.count, prev?.count)),
+            _Cmp('pedalando', Fmt.durationLong(cur.movingSec), ch(cur.movingSec, prev?.movingSec)),
+            _Cmp('km/h de média', Fmt.speed(cur.avgSpeed), of(cur.avgSpeed, prev?.avgSpeed)),
+            _Cmp('km/h na melhor média', cur.bestPace == null ? '–' : Fmt.kmh(3600 / cur.bestPace!)),
+            _Cmp('km no mais longo', Fmt.km(cur.longestM)),
+            _Cmp('no mais demorado', Fmt.duration(cur.longestSec)),
+            _Cmp('dias de pedal', Fmt.integer(cur.activeDays)),
+            _Cmp('m de subida', Fmt.integer(cur.elevGain)),
+            _Cmp('kcal, estimadas', Fmt.integer(cur.calories)),
+          ]
+        : [
+            _Cmp('corridas', Fmt.integer(cur.count), ch(cur.count, prev?.count)),
+            _Cmp('correndo', Fmt.durationLong(cur.movingSec), ch(cur.movingSec, prev?.movingSec)),
+            _Cmp('por km, em média', Fmt.pace(cur.avgPace), of(cur.avgPace, prev?.avgPace), false),
+            _Cmp('por km, na melhor', Fmt.pace(cur.bestPace)),
+            _Cmp('km na mais longa', Fmt.km(cur.longestM)),
+            _Cmp('na mais demorada', Fmt.duration(cur.longestSec)),
+            _Cmp('dias de corrida', Fmt.integer(cur.activeDays)),
+            _Cmp('m de subida', Fmt.integer(cur.elevGain)),
+            _Cmp('kcal, estimadas', Fmt.integer(cur.calories)),
+          ];
   }
 
   static Map<DateTime, double> _kmByDay(List<Activity> acts) {
@@ -330,143 +328,171 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
     }
     return m;
   }
-
-  static double? _ch(num cur, num? prev) => prev == null ? null : Periods.change(cur.toDouble(), prev.toDouble());
 }
 
-class _Cmp extends StatelessWidget {
-  final String label;
-  final String value;
-  final double? ratio;
-  final bool higherIsBetter;
-
-  const _Cmp({required this.label, required this.value, this.ratio, this.higherIsBetter = true});
+/// Título, total da vida e desde quando, sobre o céu.
+class _Header extends StatelessWidget {
+  final PeriodStats life;
+  final DateTime? since;
+  final Sport sport;
+  final bool both;
+  final ValueChanged<Sport> onSport;
+  const _Header({required this.life, required this.since, required this.sport, required this.both, required this.onSport});
 
   @override
   Widget build(BuildContext context) {
-    final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
+    final s = since;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label, style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-        const SizedBox(height: 2),
         Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Flexible(
-              child: Text(value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-            ),
-            if (ratio != null) ...[
-              const SizedBox(width: 6),
-              ChangeBadge(ratio: ratio, higherIsBetter: higherIsBetter),
-            ],
+            Expanded(child: Text('Evolução', style: wideStyle(25, color: Colors.white))),
+            if (both)
+              SizedBox(
+                width: 104,
+                height: 40,
+                child: LaneSwitch<Sport>(
+                  onScene: true,
+                  iconsOnly: true,
+                  height: 40,
+                  options: const [
+                    (value: Sport.run, label: 'Corrida', icon: Icons.directions_run_rounded),
+                    (value: Sport.bike, label: 'Pedal', icon: Icons.directions_bike_rounded),
+                  ],
+                  value: sport,
+                  onChanged: onSport,
+                ),
+              ),
           ],
+        ),
+        const SizedBox(height: 2),
+        SizedBox(
+          height: 92,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: CountUp(
+              value: life.distanceM / 1000,
+              format: (v) => life.distanceM < 100000 ? Fmt.km(v * 1000, decimals: 1) : Fmt.integer(v),
+              style: numStyle(96, color: Colors.white, height: 0.96),
+              ms: 1500,
+            ),
+          ),
+        ),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            s == null ? 'quilômetros' : 'quilômetros desde ${Fmt.month(s)} de ${s.year}',
+            style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
         ),
       ],
     );
   }
 }
 
-/// Atalhos para Recordes, Conquistas e Planos.
-class _Shortcuts extends StatelessWidget {
-  final AppState app;
-  const _Shortcuts({required this.app});
+class _Empty extends StatelessWidget {
+  const _Empty();
+
+  @override
+  Widget build(BuildContext context) => EmptyState(
+        icon: Icons.insights,
+        art: const Guara(pose: GuaraPose.stretch, size: 160),
+        title: 'A serra começa vazia',
+        message: 'Cada semana de corrida ergue um pedaço dela. Grave ou importe treinos para ver a sua.',
+        actions: [FilledButton(onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora'))],
+      );
+}
+
+/// Número do período com a variação sobre o anterior.
+class _Cmp {
+  final String label, value;
+  final double? ratio;
+  final bool higherIsBetter;
+  const _Cmp(this.label, this.value, [this.ratio, this.higherIsBetter = true]);
+}
+
+class _CmpGrid extends StatelessWidget {
+  final List<_Cmp> rows;
+  const _CmpGrid({required this.rows});
 
   @override
   Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    Widget cell(_Cmp c, {bool big = false}) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: (big ? 41 : 31) * MediaQuery.textScalerOf(context).scale(10) / 10,
+              child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Row(
+                children: [
+                  Text.rich(numSpan(c.value, big ? 38 : 29, color: p.ink)),
+                  if (c.ratio != null) ...[const SizedBox(width: 8), ChangeBadge(ratio: c.ratio, higherIsBetter: c.higherIsBetter)],
+                ],
+              ),
+            )),
+            const SizedBox(height: 1),
+            Text(c.label, style: TextStyle(fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500, color: p.muted)),
+          ],
+        );
+    // As comparáveis vêm primeiro, maiores, duas por linha; o resto em três.
+    return Column(
+      children: [
+        FigureRow(children: [cell(rows[0], big: true), cell(rows[1], big: true)]),
+        const Divider(height: 28),
+        FigureRow(children: [cell(rows[2], big: true), cell(rows[3], big: true)]),
+        const Divider(height: 28),
+        FigureRow(children: [for (final r in rows.sublist(4, 6)) cell(r)]),
+        const Divider(height: 28),
+        FigureRow(children: [for (final r in rows.sublist(6)) cell(r)]),
+      ],
+    );
+  }
+}
+
+/// Portas para Recordes, Medalhas e Planos, já com o número que interessa.
+class _Doors extends StatelessWidget {
+  final AppState app;
+  const _Doors({required this.app});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
     final r5 = app.records.byKey('effort_5000');
     final badges = app.badges;
     final got = badges.where((b) => b.unlocked).length;
     final plan = app.plan;
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
-    Widget tile(IconData icon, Color c, String title, String value, String sub, Widget page) => Expanded(
-          child: GlassCard(
-            radius: 20,
-            padding: const EdgeInsets.fromLTRB(12, 12, 10, 12),
-            onTap: () => open(page),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(icon, color: c, size: 22),
-                const SizedBox(height: 8),
-                Text(title, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: const Pal(true).muted)),
-                const SizedBox(height: 2),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(value, style: numStyle(18, color: Colors.white)),
-                ),
-                Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: const Pal(true).muted)),
-              ],
-            ),
-          ),
-        );
-    final items = [
-      (Icons.emoji_events_rounded, const Color(0xFFFFC53D), 'Recordes', r5 == null ? '—' : recordValue(r5), 'Melhor 5 km',
-          const RecordsScreen() as Widget),
-      (Icons.military_tech_rounded, const Color(0xFFB794F6), 'Conquistas', '$got/${badges.length}', 'medalhas',
-          const AchievementsScreen() as Widget),
-      (Icons.event_note_rounded, PaceColors.mintBright, 'Plano de treino',
-          plan?.plan == null ? 'Escolher' : '${plan!.done.length}/${plan.plan!.sessions.length}',
-          plan?.plan == null ? 'comece um plano' : plan!.plan!.name, const PlansScreen() as Widget),
-    ];
-    // Fonte grande do sistema: três colunas ficam apertadas (quebrava "Conquista/s");
-    // vira uma lista, um atalho por linha.
-    if (MediaQuery.textScalerOf(context).scale(10) > 11.5) {
-      return GlassCard(
-        padding: EdgeInsets.zero,
-        child: Column(
-          children: [
-            for (final (icon, c, title, value, sub, page) in items)
-              ListTile(
-                onTap: () => open(page),
-                leading: Icon(icon, color: c),
-                title: Text(title, style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white)),
-                subtitle: Text(sub, style: TextStyle(color: const Pal(true).muted)),
-                trailing: Text(value, style: numStyle(17, color: Colors.white)),
-              ),
-          ],
-        ),
-      );
-    }
-    return Row(
+    Widget value(String v) => Text(v, style: numStyle(24, color: p.ink, height: 1));
+    return SettingGroup(
       children: [
-        for (var i = 0; i < items.length; i++) ...[
-          if (i > 0) const SizedBox(width: 10),
-          tile(items[i].$1, items[i].$2, items[i].$3, items[i].$4, items[i].$5, items[i].$6),
-        ],
-      ],
-    );
-  }
-}
-
-/// Chip "Ano" que abre a lista de anos com corridas.
-class _YearChip extends StatelessWidget {
-  final List<int> years;
-  final bool selected;
-  final int year;
-  final ValueChanged<int> onPick;
-  const _YearChip({required this.years, required this.selected, required this.year, required this.onPick});
-
-  @override
-  Widget build(BuildContext context) {
-    return PopupMenuButton<int>(
-      tooltip: 'Escolher ano',
-      onSelected: onPick,
-      itemBuilder: (_) => [for (final y in years) CheckedPopupMenuItem(value: y, checked: selected && y == year, child: Text('$y'))],
-      child: IgnorePointer(
-        child: ChoiceChip(
-          label: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [Text(selected ? '$year' : 'Ano'), const Icon(Icons.arrow_drop_down, size: 18)],
-          ),
-          selected: selected,
-          onSelected: (_) {},
+        SettingRow(
+          title: 'Recordes',
+          subtitle: r5 == null ? 'Suas melhores marcas' : 'Melhor tempo nos 5 km',
+          trailing: r5 == null ? null : value(recordValue(r5)),
+          opens: true,
+          onTap: () => open(const RecordsScreen()),
         ),
-      ),
+        SettingRow(
+          title: 'Medalhas',
+          subtitle: 'De ${badges.length} possíveis',
+          trailing: value('$got'),
+          opens: true,
+          onTap: () => open(const AchievementsScreen()),
+        ),
+        SettingRow(
+          title: 'Plano de treino',
+          subtitle: plan?.plan == null ? 'Escolha um objetivo' : plan!.plan!.name,
+          trailing: plan?.plan == null ? null : value('${plan!.done.length} de ${plan.plan!.sessions.length}'),
+          opens: true,
+          onTap: () => open(const PlansScreen()),
+        ),
+      ],
     );
   }
 }

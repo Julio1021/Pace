@@ -7,14 +7,18 @@ import 'package:provider/provider.dart';
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../services/recorder.dart';
+import '../../services/run_notification.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/guara.dart';
-import '../../services/run_notification.dart';
+import '../widgets/live_paint.dart';
+import '../widgets/pace_ui.dart';
 import '../widgets/route_widgets.dart';
+import '../world/guara_rig.dart' show GuaraFace;
 import 'activity_detail_screen.dart';
 
-/// Tela da corrida em andamento: números grandes, mapa e controles à prova de toque acidental.
+/// Treino em andamento, feito para ler correndo: números de placar, a borda
+/// da tela como pista (1 km = 1 volta) e controles à prova de toque acidental.
 class LiveRunScreen extends StatefulWidget {
   const LiveRunScreen({super.key});
 
@@ -26,7 +30,6 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
   bool _locked = false;
   bool _showMap = false;
   bool _finishing = false;
-  double _holdProgress = 0;
   final _map = MapController();
   int _lastPointCount = 0;
   bool? _notifOk;
@@ -84,9 +87,6 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
   @override
   Widget build(BuildContext context) {
     final rec = context.watch<Recorder>();
-    final cs = Theme.of(context).colorScheme;
-    final paused = rec.manuallyPaused || rec.autoPaused;
-
     if (!rec.isActive && !_finishing) {
       return Scaffold(
         appBar: AppBar(),
@@ -105,169 +105,161 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
       });
     }
 
+    final paused = rec.manuallyPaused || rec.autoPaused;
+    final d = rec.ghostDelta;
+    // O fundo esquenta quando você está atrás do fantasma ou do alvo.
+    final glow = paused
+        ? const Color(0xFF16241F)
+        : (rec.ghost != null && d != null && d >= 3)
+            ? const Color(0xFF3B2712)
+            : const Color(0xFF0F3B2D);
+    final mq = MediaQuery.of(context);
+    final ring = EdgeInsets.fromLTRB(9, mq.padding.top + 4, 9, 9 + mq.padding.bottom * 0.6);
+
     return Theme(
-      data: buildTheme(Brightness.dark),
-      child: Builder(builder: (context) => PopScope(
-      canPop: !_locked,
-      child: Scaffold(
-        backgroundColor: PaceColors.bgDark,
-        body: SafeArea(
-          child: Column(
-            children: [
-              // Cabeçalho
-              Padding(
-                padding: const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                child: Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Minimizar',
-                      onPressed: _locked ? null : () => Navigator.of(context).pop(),
-                      icon: const Icon(Icons.keyboard_arrow_down),
-                    ),
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Text(
-                            rec.manuallyPaused
-                                ? 'PAUSADA'
-                                : rec.autoPaused
-                                    ? 'PAUSA AUTOMÁTICA'
-                                    : rec.config.type.toUpperCase(),
-                            style: TextStyle(
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.5,
-                              color: paused ? PaceColors.orange : cs.primary,
-                            ),
-                          ),
-                          if (_gpsLine(rec) case final g?)
-                            Text(g, textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: PaceColors.orange)),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: _showMap ? 'Ver números' : 'Ver mapa',
-                      onPressed: _locked ? null : () => setState(() => _showMap = !_showMap),
-                      icon: Icon(_showMap ? Icons.speed : Icons.map_outlined),
-                    ),
-                  ],
-                ),
-              ),
-              if (_notifOk == false)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                  child: Material(
-                    color: const Color(0xFF2A2F3A),
-                    borderRadius: BorderRadius.circular(14),
-                    child: ListTile(
-                      dense: true,
-                      leading: const Icon(Icons.notifications_off_outlined, color: PaceColors.orange),
-                      title: const Text('Notificações desativadas',
-                          style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                      subtitle: const Text('Ative para ver a corrida na tela de bloqueio.',
-                          style: TextStyle(color: Colors.white70)),
-                      trailing: TextButton(
-                        onPressed: () async {
-                          await RunNotification.openSettings();
-                          await Future<void>.delayed(const Duration(seconds: 1));
-                          _checkNotif();
-                        },
-                        child: const Text('Ativar'),
-                      ),
+      data: nightTheme,
+      child: AnnotatedRegion<SystemUiOverlayStyle>(
+        value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: PaceColors.bgDark),
+        child: PopScope(
+          canPop: !_locked,
+          child: Scaffold(
+            backgroundColor: PaceColors.bgDark,
+            body: Stack(
+              children: [
+                Positioned.fill(
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 900),
+                    decoration: BoxDecoration(
+                      gradient: RadialGradient(center: const Alignment(0, -0.5), radius: 1.25, colors: [glow, PaceColors.bgDark]),
                     ),
                   ),
                 ),
-              AnimatedSwitcher(
-                duration: const Duration(milliseconds: 300),
-                transitionBuilder: (c, anim) => FadeTransition(
-                  opacity: anim,
-                  child: SizeTransition(sizeFactor: anim, child: c),
-                ),
-                child: rec.visibleCoachMessage == null
-                    ? const SizedBox(key: ValueKey('none'), width: double.infinity)
-                    : Padding(
-                        key: ValueKey(rec.coachMessage),
-                        padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                        child: Container(
-                          padding: const EdgeInsets.fromLTRB(8, 6, 16, 6),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF16302A),
-                            borderRadius: BorderRadius.circular(20),
-                            border: Border.all(color: PaceColors.mintBright.withValues(alpha: 0.3)),
-                          ),
-                          child: Row(
-                            children: [
-                              Guara(
-                                pose: (rec.goalProgress ?? 0) >= 1 ? GuaraPose.celebrate : GuaraPose.run,
-                                size: 54,
-                              ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  rec.coachMessage!,
-                                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ),
-              Expanded(
-                child: _showMap
-                    ? Padding(
-                        padding: const EdgeInsets.all(12),
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(24),
-                          child: RouteMap(
-                            points: route,
-                            current: current,
-                            controller: _map,
-                            ghost: rec.ghostPosition == null ? null : LatLng(rec.ghostPosition!.$1, rec.ghostPosition!.$2),
-                          ),
-                        ),
-                      )
-                    : _Numbers(rec: rec),
-              ),
-              if (_showMap && rec.ghost != null)
-                Padding(padding: const EdgeInsets.fromLTRB(16, 0, 16, 8), child: _GhostChip(rec: rec)),
-              if (_showMap)
+                Positioned.fill(child: LapRing(km: rec.distance / 1000, paused: paused, inset: ring)),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  child: Row(
+                  padding: EdgeInsets.fromLTRB(ring.left + 21, ring.top + 17, ring.right + 21, ring.bottom + 24),
+                  child: Column(
                     children: [
-                      Expanded(child: _Mini(label: 'Tempo', value: Fmt.duration(rec.moving))),
-                      Expanded(child: _Mini(label: 'km', value: Fmt.km(rec.distance))),
+                      _TopBar(
+                        rec: rec,
+                        paused: paused,
+                        locked: _locked,
+                        showMap: _showMap,
+                        onClose: () => Navigator.of(context).pop(),
+                        onMap: () => setState(() => _showMap = !_showMap),
+                      ),
                       Expanded(
-                          child: rec.isBike
-                              ? _Mini(label: 'km/h', value: Fmt.kmh(rec.currentKmh))
-                              : _Mini(label: 'Pace', value: Fmt.pace(rec.currentPace))),
+                        child: _showMap
+                            ? _MapView(rec: rec, route: route, current: current, controller: _map)
+                            : _Numbers(rec: rec),
+                      ),
+                      _Slot(rec: rec, notifOff: _notifOk == false, onNotif: () async {
+                        await RunNotification.openSettings();
+                        await Future<void>.delayed(const Duration(seconds: 1));
+                        _checkNotif();
+                      }),
+                      const SizedBox(height: 12),
+                      _Controls(
+                        locked: _locked,
+                        paused: rec.manuallyPaused,
+                        finishing: _finishing,
+                        bike: rec.isBike,
+                        onLock: () {
+                          HapticFeedback.selectionClick();
+                          setState(() => _locked = !_locked);
+                        },
+                        onPauseResume: () => rec.manuallyPaused ? rec.resume() : rec.pause(),
+                        onLap: rec.markLap,
+                        onFinish: _finish,
+                        onDiscard: _discard,
+                      ),
                     ],
                   ),
                 ),
-              const SizedBox(height: 12),
-              _Controls(
-                locked: _locked,
-                paused: rec.manuallyPaused,
-                finishing: _finishing,
-                holdProgress: _holdProgress,
-                onLock: () {
-                  HapticFeedback.selectionClick();
-                  setState(() => _locked = !_locked);
-                },
-                onPauseResume: () => rec.manuallyPaused ? rec.resume() : rec.pause(),
-                onLap: rec.markLap,
-                onHold: (v) => setState(() => _holdProgress = v),
-                onFinish: _finish,
-                onDiscard: _discard,
-              ),
-              const SizedBox(height: 16),
-            ],
+              ],
+            ),
           ),
         ),
       ),
-    )),
     );
   }
+}
+
+class _TopBar extends StatelessWidget {
+  final Recorder rec;
+  final bool paused, locked, showMap;
+  final VoidCallback onClose, onMap;
+  const _TopBar({required this.rec, required this.paused, required this.locked, required this.showMap, required this.onClose, required this.onMap});
+
+  @override
+  Widget build(BuildContext context) {
+    final gps = _gpsLine(rec);
+    final title = rec.manuallyPaused
+        ? 'Pausado'
+        : rec.autoPaused
+            ? 'Pausa automática'
+            : rec.config.type;
+    return SizedBox(
+      height: 48,
+      child: Row(
+        children: [
+          IconButton(
+            tooltip: 'Minimizar',
+            onPressed: locked ? null : onClose,
+            icon: const Icon(Icons.keyboard_arrow_down_rounded, size: 30),
+          ),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(title, style: TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w700, color: paused ? PaceColors.youBright : Colors.white)),
+                ),
+                if (gps != null)
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(gps, style: const TextStyle(fontSize: 13.5, height: 1.2, fontWeight: FontWeight.w600, color: PaceColors.youBright)),
+                  ),
+              ],
+            ),
+          ),
+          IconButton(
+            tooltip: showMap ? 'Ver números' : 'Ver mapa',
+            onPressed: locked ? null : onMap,
+            icon: Icon(showMap ? Icons.speed_rounded : Icons.map_outlined, size: 26),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Número de placar centralizado, com o nome embaixo.
+class _Big extends StatelessWidget {
+  final String value, label;
+  final double size;
+  final Color color;
+  final String? note;
+  const _Big({required this.value, required this.label, required this.size, this.color = Colors.white, this.note});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: '$label $value',
+        excludeSemantics: true,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, maxLines: 1, textScaler: TextScaler.noScaling, style: numStyle(size, color: color, height: 1.02)),
+            ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(note == null ? label : '$label, $note', maxLines: 1, style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w500, color: Color(0xFFB5CBC2))),
+            ),
+          ],
+        ),
+      );
 }
 
 class _Numbers extends StatelessWidget {
@@ -276,110 +268,93 @@ class _Numbers extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final goal = rec.goalProgress;
     final bike = rec.isBike;
+    final goal = rec.goalProgress;
+    final cfg = rec.config;
+    final ghost = rec.ghost;
+    final ref = ghost != null && ghost.isPace ? ghost.paceSecPerKm : rec.avgPace;
+    final cur = rec.currentPace;
+    // Cor só quando há contra o que comparar.
+    Color paceColor = Colors.white;
+    if (ghost != null && ghost.isPace && cur != null && ref != null) {
+      if (cur <= ref - 3) paceColor = PaceColors.mintBright;
+      if (cur >= ref + 6) paceColor = PaceColors.youBright;
+    }
+    final away = rec.elapsed - rec.moving;
+    final km = Fmt.km(rec.distance);
     return LayoutBuilder(builder: (context, c) {
-      // Tamanhos pela altura disponível: o essencial lido de relance, correndo.
-      final big = (c.maxHeight * 0.2).clamp(56.0, 110.0);
-      final hero = (big * 0.5).clamp(34.0, 56.0);
-      final label = TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: cs.onSurfaceVariant);
+      // Tamanhos pela altura disponível: o essencial lido de relance.
+      final k = (c.maxHeight / 470).clamp(0.62, 1.2);
       return Column(
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: [
-          // 1) Distância
           Semantics(
-            label: 'Distância ${Fmt.km(rec.distance)} quilômetros',
+            label: 'Distância $km quilômetros',
             excludeSemantics: true,
             child: Column(
               children: [
-                Text('DISTÂNCIA', style: label),
-                // Margem lateral: números com 2 dígitos de km não encostam nas bordas.
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                SizedBox(
+                  height: 164 * k,
+                  width: double.infinity,
                   child: FittedBox(
-                    child: Text(Fmt.km(rec.distance), style: numStyle(big * 1.15, color: Colors.white, height: 1.05)),
+                    child: Text(km, maxLines: 1, textScaler: TextScaler.noScaling, style: numStyle(180, color: Colors.white, height: 0.94)),
                   ),
                 ),
-                Text('quilômetros', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant)),
+                const SizedBox(height: 4),
+                Text(
+                  switch (cfg.goalType) {
+                    GoalType.distance => goal != null && goal >= 1 ? 'quilômetros, meta batida' : 'de ${Fmt.kmShort(cfg.goalValue)} km',
+                    _ => 'quilômetros',
+                  },
+                  style: const TextStyle(fontSize: 16, height: 1.2, fontWeight: FontWeight.w600, color: Color(0xFFB5CBC2)),
+                ),
+                if (goal != null)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 9, 18, 0),
+                    child: LaneBar(progress: goal, height: 8, color: goal >= 1 ? PaceColors.gold : PaceColors.mintBright),
+                  ),
               ],
             ),
           ),
-          // 2) Tempo e ritmo do momento, lado a lado e grandes
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: _Hero(
-                      label: 'TEMPO',
-                      value: Fmt.duration(rec.moving),
-                      color: const Color(0xFFB9A6FF),
-                      size: hero,
-                      note: 'total ${Fmt.duration(rec.elapsed)}',
-                    ),
-                  ),
-                  VerticalDivider(width: 24, thickness: 1, color: Colors.white.withValues(alpha: 0.1)),
-                  Expanded(
-                    child: bike
-                        ? _Hero(label: 'VELOCIDADE', value: Fmt.kmh(rec.currentKmh), unit: 'km/h', color: const Color(0xFFFFB27A), size: hero)
-                        : _Hero(label: 'PACE ATUAL', value: Fmt.pace(rec.currentPace), unit: '/km', color: const Color(0xFFFFB27A), size: hero),
-                  ),
-                ],
+          Row(
+            children: [
+              Expanded(
+                child: _Big(
+                  value: Fmt.duration(rec.moving),
+                  label: 'Tempo',
+                  size: 62 * k,
+                  note: cfg.goalType == GoalType.time
+                      ? 'de ${Fmt.durationLong(cfg.goalValue)}'
+                      : away > 30
+                          ? 'total ${Fmt.duration(rec.elapsed)}'
+                          : null,
+                ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: bike
+                    ? _Big(value: Fmt.kmh(rec.currentKmh), label: 'km/h agora', size: 62 * k)
+                    : _Big(value: Fmt.pace(cur), label: 'por km, agora', size: 62 * k, color: paceColor),
+              ),
+            ],
           ),
-          if (rec.ghost != null) Padding(padding: const EdgeInsets.symmetric(horizontal: 16), child: _GhostChip(rec: rec)),
-          if (goal != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Column(
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: LinearProgressIndicator(
-                      value: goal,
-                      minHeight: 8,
-                      color: goal >= 1 ? cs.secondary : cs.primary,
-                      backgroundColor: cs.onSurface.withValues(alpha: 0.08),
+          bike ? EffortRuler(value: rec.currentKmh, reference: rec.avgKmh, speed: true) : EffortRuler(value: cur, reference: ref),
+          Row(
+            children: bike
+                ? [
+                    Expanded(child: _Big(value: Fmt.kmh(rec.avgKmh), label: 'Média', size: 34 * k)),
+                    Expanded(child: _Big(value: Fmt.kmh(rec.maxKmh), label: 'Máxima', size: 34 * k)),
+                    Expanded(child: _Big(value: Fmt.integer(rec.calories), label: 'Calorias', size: 34 * k)),
+                  ]
+                : [
+                    Expanded(child: _Big(value: Fmt.pace(rec.avgPace), label: 'Ritmo médio', size: 34 * k)),
+                    Expanded(
+                      child: rec.laps.isNotEmpty
+                          ? _Big(value: Fmt.duration(rec.lapTime), label: 'Volta ${rec.laps.length + 1}', size: 34 * k)
+                          : _Big(value: rec.splits.isEmpty ? '–' : Fmt.pace(rec.splits.last.sec), label: 'Último km', size: 34 * k),
                     ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(goal >= 1 ? 'Meta atingida!' : 'Meta: ${Fmt.percent(goal)}',
-                      style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant)),
-                ],
-              ),
-            ),
-          // 3) Números de apoio, menores
-          Container(
-            margin: const EdgeInsets.symmetric(horizontal: 16),
-            padding: const EdgeInsets.symmetric(vertical: 12),
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.04),
-              borderRadius: BorderRadius.circular(18),
-            ),
-            child: Row(
-              children: bike
-                  ? [
-                      Expanded(child: _Mini(label: 'Média', value: Fmt.kmh(rec.avgKmh), unit: 'km/h', small: true)),
-                      Expanded(child: _Mini(label: 'Máxima', value: Fmt.kmh(rec.maxKmh), unit: 'km/h', small: true)),
-                      Expanded(child: _Mini(label: 'Calorias', value: Fmt.integer(rec.calories), unit: 'kcal', small: true)),
-                    ]
-                  : [
-                      Expanded(child: _Mini(label: 'Pace médio', value: Fmt.pace(rec.avgPace), unit: '/km', small: true)),
-                      Expanded(
-                        child: _Mini(
-                          label: rec.laps.isEmpty ? 'Km atual' : 'Volta ${rec.laps.length + 1}',
-                          value: Fmt.km(rec.laps.isEmpty ? rec.distance % 1000 : rec.lapDistance),
-                          unit: 'km',
-                          small: true,
-                        ),
-                      ),
-                      Expanded(child: _Mini(label: 'Calorias', value: Fmt.integer(rec.calories), unit: 'kcal', small: true)),
-                    ],
-            ),
+                    Expanded(child: _Big(value: Fmt.integer(rec.calories), label: 'Calorias', size: 34 * k)),
+                  ],
           ),
         ],
       );
@@ -387,353 +362,274 @@ class _Numbers extends StatelessWidget {
   }
 }
 
-/// Número de destaque da corrida (tempo e pace), sem caixa em volta.
-class _Hero extends StatelessWidget {
-  final String label;
-  final String value;
-  final String? unit;
-  final String? note;
-  final Color color;
-  final double size;
-  const _Hero({required this.label, required this.value, required this.color, required this.size, this.unit, this.note});
+class _MapView extends StatelessWidget {
+  final Recorder rec;
+  final List<LatLng> route;
+  final LatLng? current;
+  final MapController controller;
+  const _MapView({required this.rec, required this.route, required this.current, required this.controller});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          const SizedBox(height: 8),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(Radii.sheet),
+              child: RouteMap(
+                points: route,
+                current: current,
+                controller: controller,
+                ghost: rec.ghostPosition == null ? null : LatLng(rec.ghostPosition!.$1, rec.ghostPosition!.$2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(child: _Big(value: Fmt.km(rec.distance), label: 'km', size: 44)),
+              Expanded(child: _Big(value: Fmt.duration(rec.moving), label: 'Tempo', size: 44)),
+              Expanded(
+                child: rec.isBike
+                    ? _Big(value: Fmt.kmh(rec.currentKmh), label: 'km/h', size: 44)
+                    : _Big(value: Fmt.pace(rec.currentPace), label: 'por km', size: 44),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+        ],
+      );
+}
+
+/// Um lugar só para o que muda: a fala do Guará, o placar do fantasma ou o
+/// aviso de notificação. Assim os números nunca pulam de lugar.
+class _Slot extends StatelessWidget {
+  final Recorder rec;
+  final bool notifOff;
+  final VoidCallback onNotif;
+  const _Slot({required this.rec, required this.notifOff, required this.onNotif});
 
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Semantics(
-      label: '$label $value ${unit ?? ''}',
-      excludeSemantics: true,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, letterSpacing: 1.2, color: cs.onSurfaceVariant)),
-          const SizedBox(height: 2),
-          FittedBox(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Text(value, style: numStyle(size, color: color, height: 1.1)),
-                if (unit != null) ...[
-                  const SizedBox(width: 3),
-                  Text(unit!, style: TextStyle(fontSize: size * 0.3, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant)),
-                ],
-              ],
-            ),
-          ),
-          if (note != null) Text(note!, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-        ],
-      ),
+    final msg = rec.visibleCoachMessage;
+    final Widget child;
+    if (msg != null) {
+      child = _Capsule(
+        key: ValueKey(msg),
+        leading: GuaraHead(size: 46, face: (rec.goalProgress ?? 0) >= 1 ? GuaraFace.happy : GuaraFace.calm),
+        child: Text(msg, maxLines: 3, style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
+      );
+    } else if (rec.ghost != null) {
+      child = _GhostBoard(key: const ValueKey('fantasma'), rec: rec);
+    } else if (notifOff) {
+      child = _Capsule(
+        key: const ValueKey('aviso'),
+        leading: const Icon(Icons.notifications_off_rounded, color: PaceColors.youBright),
+        trailing: TextButton(onPressed: onNotif, child: const Text('Ativar')),
+        child: const Text('Ative as notificações para ver o treino com a tela bloqueada.',
+            style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white)),
+      );
+    } else {
+      child = const SizedBox(key: ValueKey('vazio'), width: double.infinity);
+    }
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 60),
+      child: AnimatedSwitcher(duration: Duration(milliseconds: motionOn(context) ? 260 : 0), child: child),
     );
   }
 }
 
-class _Mini extends StatelessWidget {
-  final String label;
-  final String value;
-  final String? unit;
-  final bool small;
-  const _Mini({required this.label, required this.value, this.unit, this.small = false});
+class _Capsule extends StatelessWidget {
+  final Widget leading, child;
+  final Widget? trailing;
+  final Color color;
+  const _Capsule({super.key, required this.leading, required this.child, this.trailing, this.color = const Color(0xFF14382C)});
 
   @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      children: [
-        FittedBox(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(value,
-                  style: TextStyle(
-                      fontSize: small ? 22 : 28, fontWeight: FontWeight.w800, fontFeatures: const [FontFeature.tabularFigures()])),
-              if (unit != null) ...[
-                const SizedBox(width: 2),
-                Text(unit!, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant)),
-              ],
-            ],
-          ),
+  Widget build(BuildContext context) => Container(
+        constraints: const BoxConstraints(minHeight: 60),
+        padding: EdgeInsets.fromLTRB(14, 7, trailing == null ? 20 : 8, 7),
+        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(30)),
+        child: Row(
+          children: [
+            leading,
+            const SizedBox(width: 12),
+            Expanded(child: child),
+            if (trailing != null) trailing!,
+          ],
         ),
-        Text(label, style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant), maxLines: 1),
-      ],
-    );
-  }
+      );
 }
 
 class _Controls extends StatelessWidget {
-  final bool locked;
-  final bool paused;
-  final bool finishing;
-  final double holdProgress;
-  final VoidCallback onLock;
-  final VoidCallback onPauseResume;
-  final VoidCallback onLap;
-  final ValueChanged<double> onHold;
-  final VoidCallback onFinish;
-  final VoidCallback onDiscard;
+  final bool locked, paused, finishing, bike;
+  final VoidCallback onLock, onPauseResume, onLap, onFinish, onDiscard;
 
   const _Controls({
     required this.locked,
     required this.paused,
     required this.finishing,
-    required this.holdProgress,
+    required this.bike,
     required this.onLock,
     required this.onPauseResume,
     required this.onLap,
-    required this.onHold,
     required this.onFinish,
     required this.onDiscard,
   });
 
+  /// Toque rápido (sem segurar): explica o gesto.
+  void _hint(BuildContext context, String msg) {
+    ScaffoldMessenger.maybeOf(context)
+      ?..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 2)));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    if (finishing) return const Padding(padding: EdgeInsets.all(24), child: CircularProgressIndicator());
-    if (locked) {
-      return Column(
-        children: [
-          _HoldButton(
-            size: 84,
-            color: cs.onSurface.withValues(alpha: 0.12),
-            icon: Icons.lock,
-            iconColor: cs.onSurface,
+    final Widget child;
+    if (finishing) {
+      child = const SizedBox(key: ValueKey('fim'), height: 100, child: Center(child: CircularProgressIndicator()));
+    } else if (locked) {
+      child = SizedBox(
+        key: const ValueKey('travado'),
+        height: 100,
+        child: Center(
+          child: HoldPill(
             label: 'Segure para desbloquear',
             action: 'Desbloquear',
+            icon: Icons.lock_rounded,
+            color: const Color(0xFF1C4435),
+            fill: PaceColors.mintInk,
+            ink: Colors.white,
             onDone: onLock,
+            onHint: (m) => _hint(context, m),
+          ),
+        ),
+      );
+    } else if (paused) {
+      child = Column(
+        key: const ValueKey('pausado'),
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: HoldPill(
+                  label: 'Encerrar',
+                  action: 'Encerrar',
+                  color: Colors.white,
+                  fill: const Color(0xFFFFD2B4),
+                  ink: PaceColors.ink,
+                  onDone: () {
+                    HapticFeedback.heavyImpact();
+                    onFinish();
+                  },
+                  onHint: (m) => _hint(context, m),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SizedBox(
+                  height: 72,
+                  child: FilledButton(
+                    onPressed: () {
+                      HapticFeedback.mediumImpact();
+                      onPauseResume();
+                    },
+                    child: FittedBox(fit: BoxFit.scaleDown, child: Text('Continuar', style: wideStyle(17, color: PaceColors.bgDark, height: 1.1))),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(
+            height: 40,
+            child: TextButton(
+              onPressed: onDiscard,
+              style: TextButton.styleFrom(minimumSize: const Size(48, 40), foregroundColor: const Color(0xFFB5CBC2)),
+              child: Text(bike ? 'Descartar pedal' : 'Descartar corrida'),
+            ),
           ),
         ],
       );
-    }
-    final main = Semantics(
-      button: true,
-      label: paused ? 'Retomar' : 'Pausar',
-      child: GestureDetector(
-        onTap: () {
-          HapticFeedback.mediumImpact();
-          onPauseResume();
-        },
-        child: Container(
-          width: 92,
-          height: 92,
-          decoration: BoxDecoration(
-            color: paused ? PaceColors.mintBright : const Color(0xFFFF9D5C),
-            shape: BoxShape.circle,
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.2), blurRadius: 12, offset: const Offset(0, 4))],
-          ),
-          child: Icon(paused ? Icons.play_arrow_rounded : Icons.pause_rounded, size: 48, color: PaceColors.bgDark),
-        ),
-      ),
-    );
-    // Correndo: Bloquear · Pausar · Volta. Pausado: Descartar · Retomar · Encerrar.
-    return Column(
-      children: [
-        AnimatedSwitcher(
-          duration: const Duration(milliseconds: 220),
-          child: Row(
-            key: ValueKey(paused),
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            children: paused
-                ? [
-                    SizedBox(width: 84, child: Center(child: _Round(icon: Icons.delete_outline, label: 'Descartar', onTap: onDiscard))),
-                    main,
-                    SizedBox(
-                      width: 84,
-                      child: Center(
-                        child: _HoldButton(
-                          size: 64,
-                          color: PaceColors.red,
-                          icon: Icons.stop,
-                          iconColor: Colors.white,
-                          label: 'Encerrar',
-                          onDone: onFinish,
-                        ),
-                      ),
-                    ),
-                  ]
-                : [
-                    SizedBox(width: 84, child: Center(child: _Round(icon: Icons.lock_open, label: 'Bloquear', onTap: onLock))),
-                    main,
-                    SizedBox(width: 84, child: Center(child: _Round(icon: Icons.flag, label: 'Volta', onTap: onLap))),
-                  ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.only(top: 8),
-          child: Text(
-            paused ? 'Segure o botão vermelho para encerrar e salvar' : 'Pause para encerrar ou descartar',
-            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _Round extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback? onTap;
-  const _Round({required this.icon, required this.label, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    final enabled = onTap != null;
-    return Opacity(
-      opacity: enabled ? 1 : 0.35,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          IconButton.filledTonal(
-            onPressed: onTap,
-            tooltip: label,
-            iconSize: 26,
-            style: IconButton.styleFrom(minimumSize: const Size(52, 52)),
-            icon: Icon(icon),
-          ),
-          ExcludeSemantics(child: Text(label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
-        ],
-      ),
-    );
-  }
-}
-
-/// Botão que só dispara depois de segurado por 1,2 s (evita toques acidentais).
-class _HoldButton extends StatefulWidget {
-  final double size;
-  final Color color;
-  final IconData icon;
-  final Color iconColor;
-  final String label;
-
-  /// Nome da ação (para o aviso e a confirmação); por padrão, o rótulo.
-  final String? action;
-  final VoidCallback onDone;
-
-  const _HoldButton({
-    this.action,
-    required this.size,
-    required this.color,
-    required this.icon,
-    required this.iconColor,
-    required this.label,
-    required this.onDone,
-  });
-
-  @override
-  State<_HoldButton> createState() => _HoldButtonState();
-}
-
-class _HoldButtonState extends State<_HoldButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1200))
-    ..addStatusListener((s) {
-      if (s == AnimationStatus.completed) {
-        HapticFeedback.heavyImpact();
-        widget.onDone();
-        _c.reset();
-      }
-    });
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  /// Toque rápido (sem segurar): explica o gesto.
-  void _hint() {
-    ScaffoldMessenger.maybeOf(context)
-      ?..hideCurrentSnackBar()
-      ..showSnackBar(SnackBar(
-        content: Text('Segure o botão para ${(widget.action ?? widget.label).toLowerCase()}'),
-        duration: const Duration(seconds: 2),
-        behavior: SnackBarBehavior.floating,
-      ));
-  }
-
-  /// Alternativa ao "segurar" para leitores de tela: confirma num diálogo.
-  Future<void> _confirm() async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('${widget.action ?? widget.label}?'),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(widget.action ?? widget.label)),
-        ],
-      ),
-    );
-    if (ok == true && mounted) widget.onDone();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final cs = Theme.of(context).colorScheme;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Semantics(
-          button: true,
-          label: widget.action ?? widget.label,
-          hint: 'segure para confirmar',
-          onTap: _confirm,
-          excludeSemantics: true,
-          child: GestureDetector(
-          onTapDown: (_) => _c.forward(),
-          onTapUp: (_) {
-            if (_c.value < 0.35) _hint();
-            _c.reverse();
-          },
-          onTapCancel: () => _c.reverse(),
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, _) => SizedBox(
-              width: widget.size,
-              height: widget.size,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
-                  SizedBox(
-                    width: widget.size,
-                    height: widget.size,
-                    child: CircularProgressIndicator(
-                      value: _c.value,
-                      strokeWidth: 4,
-                      color: cs.primary,
-                      backgroundColor: Colors.transparent,
-                    ),
-                  ),
-                  Icon(widget.icon, color: widget.iconColor, size: widget.size * 0.45),
-                ],
+    } else {
+      child = SizedBox(
+        key: const ValueKey('correndo'),
+        height: 100,
+        child: Row(
+          children: [
+            Expanded(child: Center(child: _Side(icon: Icons.lock_open_rounded, label: 'Bloquear', onTap: onLock))),
+            Semantics(
+              button: true,
+              label: 'Pausar',
+              child: Material(
+                color: PaceColors.you,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: InkWell(
+                  onTap: () {
+                    HapticFeedback.mediumImpact();
+                    onPauseResume();
+                  },
+                  child: const SizedBox(width: 98, height: 98, child: Icon(Icons.pause_rounded, size: 54, color: Colors.white)),
+                ),
               ),
+            ),
+            Expanded(child: Center(child: _Side(icon: Icons.flag_rounded, label: 'Volta', onTap: onLap))),
+          ],
+        ),
+      );
+    }
+    return AnimatedSwitcher(duration: Duration(milliseconds: motionOn(context) ? 200 : 0), child: child);
+  }
+}
+
+/// Ação ao lado do botão de pausa.
+class _Side extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  const _Side({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: label,
+        excludeSemantics: true,
+        onTap: onTap,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 46,
+          child: SizedBox(
+            width: 78,
+            height: 78,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 30, color: Colors.white),
+                const SizedBox(height: 4),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(label, style: const TextStyle(fontSize: 14, height: 1.15, fontWeight: FontWeight.w600, color: Color(0xFFCFE3DA)))),
+              ],
             ),
           ),
         ),
-        ),
-        const SizedBox(height: 2),
-        ExcludeSemantics(child: Text(widget.label, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: cs.onSurfaceVariant))),
-      ],
-    );
-  }
+      );
 }
 
 /// Linha de aviso do GPS na tela da corrida.
 String? _gpsLine(Recorder rec) {
   final silent = rec.gpsSilentSec;
-  if (silent != null && silent >= 8) return 'Sem sinal do GPS há $silent s · reconectando…';
+  if (silent != null && silent >= 8) return 'Sem GPS há $silent s, reconectando';
   final noFix = rec.gpsNoFixSec;
   if (noFix != null && noFix >= 15) {
-    return rec.rescueMode ? 'Sinal fraco · modo resgate ligado' : 'Sinal de GPS fraco há $noFix s';
+    return rec.rescueMode ? 'Sinal fraco, modo resgate ligado' : 'Sinal de GPS fraco há $noFix s';
   }
   return rec.gpsWarning;
 }
 
-/// Placar contra o fantasma: quem está na frente, por quanto, e a distância entre vocês.
-class _GhostChip extends StatelessWidget {
+/// Placar contra o fantasma: quem está na frente e por quanto.
+class _GhostBoard extends StatelessWidget {
   final Recorder rec;
-  const _GhostChip({required this.rec});
+  const _GhostBoard({super.key, required this.rec});
 
   @override
   Widget build(BuildContext context) {
@@ -742,52 +638,38 @@ class _GhostChip extends StatelessWidget {
     final done = rec.ghostDone;
     final ahead = d != null && d < 0;
     final even = d == null || d.abs() < 3;
-    final color = even ? const Color(0xFFB4C0D0) : (ahead ? PaceColors.mintBright : const Color(0xFFFF8A80));
+    final color = even ? Colors.white : (ahead ? PaceColors.mintBright : PaceColors.youBright);
     final gap = (rec.distance - (rec.ghostDistance ?? rec.distance)).round();
-    final String title;
+    final String big, state;
     if (d == null) {
-      title = 'Fantasma aquecendo…';
-    } else if (done) {
-      title = d <= 0 ? 'Venceu por ${Fmt.duration(d.abs())}' : 'Fantasma chegou ${Fmt.duration(d.abs())} antes';
-    } else if (even) {
-      title = 'Lado a lado com o fantasma';
+      big = '';
+      state = 'Fantasma aquecendo';
+    } else if (even && !done) {
+      big = '';
+      state = 'Lado a lado';
     } else {
-      title = ahead ? '${Fmt.duration(d.abs())} à frente' : '${Fmt.duration(d.abs())} atrás';
+      big = Fmt.duration(d.abs());
+      state = done ? (d <= 0 ? 'e você venceu' : 'atrás do fantasma') : (ahead ? 'à frente' : 'atrás');
     }
     final sub = g.isPace
-        ? 'Alvo ${Fmt.pace(g.paceSecPerKm)} /km'
-        : done
-            ? '${g.label} · ${Fmt.kmUnit(g.totalDist)}'
-            : '${g.label} · ${gap == 0 ? 'mesma distância' : '${gap > 0 ? '+' : '−'}${gap.abs()} m'}';
+        ? 'Alvo ${Fmt.pace(g.paceSecPerKm)} por km'
+        : done || gap == 0
+            ? g.label
+            : '${g.label}, ${gap > 0 ? '+' : '−'}${gap.abs()} m';
     return Semantics(
       liveRegion: true,
-      label: 'Fantasma: $title. $sub',
+      label: '$big $state. $sub',
       excludeSemantics: true,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 300),
-        padding: const EdgeInsets.fromLTRB(6, 6, 14, 6),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.12),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: color.withValues(alpha: 0.45)),
-        ),
+      child: _Capsule(
+        color: even || ahead ? const Color(0xFF14382C) : const Color(0xFF3A2413),
+        leading: const Opacity(opacity: 0.62, child: Guara(pose: GuaraPose.run, size: 42, shadow: false)),
         child: Row(
           children: [
-            const Opacity(opacity: 0.6, child: Guara(pose: GuaraPose.run, size: 40)),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(title, style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800, color: color)),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB4C0D0))),
-                ],
-              ),
-            ),
-            Icon(
-              done ? Icons.flag_rounded : (even ? Icons.drag_handle_rounded : (ahead ? Icons.trending_up_rounded : Icons.trending_down_rounded)),
-              color: color,
-            ),
+            Expanded(child: Text(sub, maxLines: 2, style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w500, color: Color(0xFFCFE3DA)))),
+            const SizedBox(width: 10),
+            if (big.isNotEmpty) Text(big, textScaler: TextScaler.noScaling, style: numStyle(34, color: color, height: 1)),
+            if (big.isNotEmpty) const SizedBox(width: 5),
+            Text(state, style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: color)),
           ],
         ),
       ),

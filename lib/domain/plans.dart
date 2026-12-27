@@ -1,5 +1,8 @@
 import 'models.dart';
 
+/// Trecho de um treino: duração em minutos e intensidade de 0 a 1.
+typedef WorkoutBlock = ({double min, double level});
+
 /// Um treino de um plano: semana, número na semana, tipo, alvo e instruções.
 class PlanSession {
   final int week; // 1..N
@@ -15,7 +18,46 @@ class PlanSession {
       ? '${value.round()} min'
       : '${value.toStringAsFixed(value == value.roundToDouble() ? 0 : 1).replaceAll('.', ',')} km';
 
-  String get title => '$type · $target';
+  String get title => '$type, $target';
+
+  /// O treino desenhado em blocos: quantos minutos em cada intensidade
+  /// (0 = andando, 1 = no máximo). Sai do tipo, do alvo e das instruções.
+  List<WorkoutBlock> get shape {
+    final total = byTime ? value : value * (type == 'Prova' ? 5.6 : 6.2);
+    double num(String s) => double.parse(s.replaceAll(',', '.'));
+    // "Corra 5 min e caminhe 2 min. Repita 4 vezes."
+    final walk = RegExp(r'[Cc]orra (\d+) min e caminhe (\d+) min\. Repita (\d+) vezes').firstMatch(detail);
+    if (walk != null) {
+      return [
+        (min: 5, level: 0.22),
+        for (var i = 0; i < int.parse(walk[3]!); i++) ...[(min: num(walk[1]!), level: 0.62), (min: num(walk[2]!), level: 0.16)],
+      ];
+    }
+    // "6 × 1 min forte com 2 min leve", "5 × 800 m forte com 2 min trotando", "4 × 1 km …, 2 min trotando".
+    final reps = RegExp(r'(\d+) × (\d+(?:,\d+)?) (min|km|m)\b').firstMatch(detail);
+    if (reps != null) {
+      final v = num(reps[2]!);
+      final on = switch (reps[3]) { 'min' => v, 'km' => v * 5, _ => v / 1000 * 4.6 };
+      final off = RegExp(r'(\d+) min (?:leve|trotando)').firstMatch(detail);
+      final hard = detail.contains('forte') ? 1.0 : 0.84;
+      final n = int.parse(reps[1]!);
+      final rest = off == null ? 2.0 : num(off[1]!);
+      final used = 5 + n * on + (n - 1) * rest;
+      return [
+        (min: 5, level: 0.36),
+        for (var i = 0; i < n; i++) ...[(min: on, level: hard), if (i < n - 1) (min: rest, level: 0.34)],
+        if (total - used >= 2) (min: total - used, level: 0.36),
+      ];
+    }
+    // "15 min em ritmo forte…": aquece, sustenta e solta.
+    final hold = type == 'Treino de ritmo' ? RegExp(r'(\d+) min (?:em ritmo|firme)').firstMatch(detail) : null;
+    if (hold != null) {
+      final on = num(hold[1]!);
+      return [(min: 5, level: 0.36), (min: on, level: 0.84), if (total - on - 5 >= 2) (min: total - on - 5, level: 0.36)];
+    }
+    if (type == 'Prova') return [(min: total * 0.3, level: 0.70), (min: total * 0.5, level: 0.82), (min: total * 0.2, level: 1)];
+    return [(min: total, level: type == 'Rodagem longa' ? 0.50 : 0.42)];
+  }
 
   /// A corrida conta para este treino se chegou a 80% do alvo.
   bool satisfiedBy(Activity a) =>
@@ -66,7 +108,7 @@ class TrainingPlan {
       id: 'primeiros5k',
       name: 'Primeiros 5 km',
       level: 'Iniciante',
-      summary: '8 semanas · 3 treinos por semana',
+      summary: '8 semanas, 3 treinos por semana',
       forWho: 'Para quem está começando ou voltando. Alterna corrida e caminhada até correr 5 km sem parar.',
       weeks: 8,
       sessions: _build([
@@ -93,7 +135,7 @@ class TrainingPlan {
       id: 'rapido5k',
       name: '5 km mais rápido',
       level: 'Intermediário',
-      summary: '6 semanas · 3 treinos por semana',
+      summary: '6 semanas, 3 treinos por semana',
       forWho: 'Para quem já corre 5 km e quer baixar o tempo com tiros e treinos de ritmo.',
       weeks: 6,
       sessions: _build([
@@ -133,7 +175,7 @@ class TrainingPlan {
       id: 'rumo10k',
       name: 'Rumo aos 10 km',
       level: 'Intermediário',
-      summary: '8 semanas · 3 treinos por semana',
+      summary: '8 semanas, 3 treinos por semana',
       forWho: 'Para quem já completa 5 km e quer chegar aos 10 km com segurança.',
       weeks: 8,
       sessions: _build([
@@ -162,7 +204,7 @@ class TrainingPlan {
       id: 'meia',
       name: 'Meia maratona',
       level: 'Avançado',
-      summary: '12 semanas · 3 treinos por semana',
+      summary: '12 semanas, 3 treinos por semana',
       forWho: 'Para quem já corre 10 km e quer completar os 21,1 km.',
       weeks: 12,
       sessions: _build([

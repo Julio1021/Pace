@@ -1,5 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:pace/ui/widgets/sky_scene.dart';
+import 'package:pace/ui/world/sky.dart';
 
 void main() {
   test('nascer e pôr do sol em Guaratinguetá (22/11)', () {
@@ -20,9 +21,15 @@ void main() {
     expect(at(s.sunset.add(const Duration(hours: 3))), SkyMoment.night);
   });
 
-  test('texto claro à noite e escuro de dia', () {
-    final s = SunTimes.of(DateTime(2026, 11, 22, 12), -22.81, -45.19);
-    expect(SkyInfo.at(s.sunset.add(const Duration(hours: 3))).onSky.computeLuminance(), greaterThan(0.9));
-    expect(SkyInfo.at(s.sunrise.add(const Duration(hours: 4))).onSky.computeLuminance(), lessThan(0.1));
+  test('texto branco sobre o céu tem contraste em qualquer hora', () {
+    double contrast(Color c) => 1.05 / (c.computeLuminance() + 0.05);
+    for (var h = 0; h < 24; h++) {
+      for (final day in [DateTime(2026, 6, 21), DateTime(2026, 12, 21)]) {
+        final l = SkyInfo.at(day.add(Duration(hours: h, minutes: 20))).look;
+        // Data e saudação ficam no quarto de cima do céu.
+        expect(contrast(l.top), greaterThan(4.4), reason: '$h h, topo');
+        expect(contrast(Color.lerp(l.top, l.mid, 0.16)!), greaterThan(3.4), reason: '$h h, saudação');
+      }
+    }
   });
 }

@@ -144,7 +144,7 @@ class Records {
     if (fastest != null) {
       out.add(PersonalRecord(
           kind: RecordKind.fastestFiveKPlusRun,
-          label: 'Melhor pace médio (5 km ou mais)',
+          label: 'Melhor ritmo médio (5 km ou mais)',
           value: fastest.paceSecPerKm!,
           activityId: fastest.id,
           date: fastest.start));

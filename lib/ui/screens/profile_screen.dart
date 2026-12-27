@@ -10,21 +10,28 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/exporters.dart';
 import '../../domain/coach.dart';
-import '../../state/app_state.dart';
-import '../widgets/pace_ui.dart';
-import '../widgets/common.dart';
-import 'achievements_screen.dart';
-import 'cloud_backup_screen.dart';
 import '../../services/pcloud.dart';
 import '../../services/rec_diag.dart';
+import '../../state/app_state.dart';
+import '../widgets/common.dart';
+import '../widgets/goals_card.dart';
+import '../widgets/pace_ui.dart';
+import '../widgets/race_bib.dart';
+import '../widgets/scene_scroll.dart';
+import '../widgets/settings.dart';
+import '../widgets/voice_every.dart';
+import '../world/sky_now.dart';
+import '../world/world_paint.dart';
+import '../world/world_scene.dart';
+import 'achievements_screen.dart';
+import 'cloud_backup_screen.dart';
 import 'import_screen.dart';
 import 'plans_screen.dart';
+import 'profile_edit_screen.dart';
 import 'records_screen.dart';
 import 'reminders_screen.dart';
-import '../widgets/goals_card.dart';
-import '../widgets/voice_every.dart';
-import 'profile_edit_screen.dart';
 
+/// Perfil: o seu número de peito e todos os ajustes.
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
 
@@ -33,6 +40,7 @@ class ProfileScreen extends StatefulWidget {
 }
 
 class _ProfileScreenState extends State<ProfileScreen> {
+  final _holder = GlobalKey<BibHolderState>();
   bool _busy = false;
 
   Future<void> _backup() async {
@@ -64,39 +72,22 @@ class _ProfileScreenState extends State<ProfileScreen> {
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => SafeArea(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.85),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(18, 0, 18, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text('Diagnóstico da gravação', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900)),
-                if (d != null) ...[
-                  const SizedBox(height: 8),
-                  Text(d.explain(), style: const TextStyle(fontWeight: FontWeight.w700, height: 1.35)),
-                ],
-                const SizedBox(height: 10),
-                Expanded(
-                  child: SingleChildScrollView(
-                    child: SelectableText(text, style: const TextStyle(fontSize: 12.5, height: 1.4, fontFamily: 'monospace')),
-                  ),
+      builder: (ctx) {
+        final p = Pal.of(ctx);
+        return SheetBody(
+          title: 'Diagnóstico da gravação',
+          subtitle: d?.explain(),
+          footer: d == null
+              ? null
+              : FilledButton(
+                  onPressed: () => SharePlus.instance.share(ShareParams(text: text, subject: 'Diagnóstico da gravação (PACE)')),
+                  child: const Text('Compartilhar'),
                 ),
-                if (d != null) ...[
-                  const SizedBox(height: 10),
-                  FilledButton.icon(
-                    onPressed: () => SharePlus.instance.share(ShareParams(text: text, subject: 'Diagnóstico da gravação (PACE)')),
-                    icon: const Icon(Icons.share_rounded),
-                    label: const Text('Compartilhar'),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
+          child: d == null
+              ? Text(text, style: TextStyle(fontSize: 15.5, height: 1.45, color: p.ink))
+              : Panel(child: SelectableText(text, style: TextStyle(fontSize: 13, height: 1.5, color: p.ink))),
+        );
+      },
     );
   }
 
@@ -121,298 +112,159 @@ class _ProfileScreenState extends State<ProfileScreen> {
     }
   }
 
+  void _open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final p = app.profile;
-    final life = app.lifetime;
-    final cs = glassTheme.colorScheme;
-    final t = glassTheme.textTheme;
-    final first = app.firstRunDate;
-    final details = <String>[
-      if (p.age != null) '${p.age} anos',
-      if (p.heightCm != null) '${p.heightCm!.round()} cm',
-      if (p.weightKg != null) '${p.weightKg!.toStringAsFixed(p.weightKg! % 1 == 0 ? 0 : 1).replaceAll('.', ',')} kg',
-      p.level,
-    ];
-
+    final sky = skyNow(app, DateTime.now()).sky;
+    final k = MediaQuery.textScalerOf(context).scale(10) / 10;
     return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned(top: 0, left: 0, right: 0, child: MeshBackground(height: 560)),
-          SafeArea(
-            bottom: false,
-            child: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 130),
-        children: [
-          const Appear(child: ScreenTitle('Perfil')),
-          const SizedBox(height: 14),
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              borderRadius: BorderRadius.circular(26),
-              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ProfileEditScreen())),
-              child: Ink(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(26),
-                  gradient: const LinearGradient(
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                    // Tons que garantem 4,5:1 com o texto branco.
-                    colors: [PaceColors.mintInk, PaceColors.mintDark],
+      body: LayoutBuilder(builder: (context, c) {
+        final top = MediaQuery.paddingOf(context).top;
+        final bib = BibLayout(width: c.maxWidth, top: top + 24 + BibLayout.peek, k: k.clamp(1.0, 1.5));
+        final ground = bib.bottom + 20, horizon = bib.bottom - 34, sheetTop = ground + 18;
+        return SceneScroll(
+          sceneHeight: sheetTop + 46,
+          sheetTop: sheetTop,
+          onTapScene: (at) => _holder.currentState?.tapAt(at),
+          scene: SizedBox(
+            height: sheetTop + 46,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: StillScene(
+                    sceneKey: (skyKey(sky), horizon.round()),
+                    paint: (g, s) {
+                      paintSky(g, s, horizon, sky, body: Offset(s.width * 0.44, top + 62));
+                      paintSerra(g, s, horizon, sky);
+                      paintField(g, s, horizon, sky.look);
+                    },
                   ),
-                  boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.3), blurRadius: 22, offset: const Offset(0, 10))],
                 ),
-                child: Row(
-                  children: [
-                    Container(
-                      width: 68,
-                      height: 68,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-                      child: Text(p.initials, style: numStyle(26, color: PaceColors.mintDark)),
-                    ),
-                    const SizedBox(width: 16),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(p.name, style: numStyle(22, color: Colors.white)),
-                          const SizedBox(height: 2),
-                          Text(details.join(' · '),
-                              style: TextStyle(fontSize: 13, color: Colors.white.withValues(alpha: 0.9))),
-                          const SizedBox(height: 2),
-                          Text('Meta semanal: ${Fmt.integer(p.weeklyGoalKm)} km',
-                              style: const TextStyle(fontSize: 13, color: Colors.white, fontWeight: FontWeight.w600)),
-                        ],
-                      ),
-                    ),
-                    const Icon(Icons.edit_outlined, color: Colors.white),
-                  ],
-                ),
+                Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),
+                Positioned.fill(child: BibHolder(key: _holder, layout: bib, groundY: ground)),
+              ],
+            ),
+          ),
+          header: SizedBox(
+            width: c.maxWidth,
+            child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(left: 20, top: top + 14, child: Text('Perfil', style: wideStyle(25, color: Colors.white))),
+              Padding(
+                padding: EdgeInsets.only(top: bib.top, left: BibLayout.side),
+                child: RaceBib(layout: bib, who: app.profile, runs: app.lifetime.count, since: app.firstRunDate, onTap: () => _open(const ProfileEditScreen())),
               ),
-            ),
-          ),
-          if (p.weightKg == null) ...[
-            const SizedBox(height: 8),
-            const Text('Sem peso no perfil, as calorias são estimadas com 70 kg.',
-                style: TextStyle(fontSize: 12, color: PaceColors.muted)),
-          ],
-          const SectionTitle('Seus números'),
-          PaceCard(
-            child: Column(
-              children: [
-                StatGrid(columns: 3, children: [
-                  StatTile(label: 'Quilômetros', value: Fmt.integer(life.distanceM / 1000)),
-                  StatTile(label: 'Corridas', value: Fmt.integer(life.count)),
-                  StatTile(label: 'Tempo', value: Fmt.durationLong(life.movingSec)),
-                  StatTile(label: 'Maior distância', value: Fmt.km(life.longestM), unit: 'km'),
-                  StatTile(label: 'Melhor pace', value: Fmt.pace(life.bestPace), unit: '/km'),
-                  StatTile(label: 'Pace médio', value: Fmt.pace(life.avgPace), unit: '/km'),
-                ]),
-                if (first != null) ...[
-                  const Divider(height: 28),
-                  Row(
-                    children: [
-                      Icon(Icons.event, size: 18, color: cs.onSurfaceVariant),
-                      const SizedBox(width: 8),
-                      Text('Primeira corrida: ${Fmt.date(first)}', style: t.bodyMedium),
-                    ],
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SectionTitle('Treino e motivação'),
-          PaceCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                for (final (i, e) in [
-                  (Icons.flag_outlined, 'Metas', 'Semana ${Fmt.integer(app.profile.weeklyGoalKm)} km'
-                      '${app.profile.monthlyGoalKm > 0 ? ' · mês ${Fmt.integer(app.profile.monthlyGoalKm)} km' : ''}'
-                      '${app.profile.yearlyGoalKm > 0 ? ' · ano ${Fmt.integer(app.profile.yearlyGoalKm)} km' : ''}', null),
-                  (Icons.event_note_outlined, 'Planos de treino', app.plan?.plan?.name ?? 'Nenhum plano em andamento', const PlansScreen()),
-                  (Icons.emoji_events_outlined, 'Recordes pessoais', 'Melhores tempos e marcos', const RecordsScreen()),
-                  (Icons.military_tech_outlined, 'Conquistas',
-                      '${app.badges.where((b) => b.unlocked).length} de ${app.badges.length} medalhas', const AchievementsScreen()),
-                  (Icons.notifications_active_outlined, 'Lembretes',
-                      app.reminders.reminder ? 'Ligados' : 'Lembrete para correr desligado', const RemindersScreen()),
-                ].indexed) ...[
-                  if (i > 0) const Divider(height: 1),
-                  ListTile(
-                    leading: Icon(e.$1),
-                    title: Text(e.$2),
-                    subtitle: Text(e.$3),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => e.$4 == null
-                        ? editGoals(context)
-                        : Navigator.push(context, MaterialPageRoute(builder: (_) => e.$4!)),
-                  ),
-                ],
-              ],
-            ),
-          ),
-          const SectionTitle('Dados'),
-          PaceCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                ListTile(
-                  leading: const Icon(Icons.upload_file),
-                  title: const Text('Importar histórico'),
-                  subtitle: const Text('Arquivos .tcx, .gpx ou .zip'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.gps_fixed_rounded),
-                  title: const Text('Diagnóstico da gravação'),
-                  subtitle: const Text('O que o GPS registrou no último treino'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: _showDiag,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.cloud_sync_outlined),
-                  title: const Text('Backup no pCloud'),
-                  subtitle: Text(!PCloudService.configured
-                      ? 'Aguardando aprovação da pCloud'
-                      : app.pcloudConnected
-                          ? (app.cloudWaitingWifi
-                              ? 'Aguardando Wi-Fi'
-                              : app.lastCloudBackup == null
-                                  ? 'Conectado'
-                                  : 'Último backup ${cloudWhen(app.lastCloudBackup!, sentence: true)}')
-                          : 'Backup automático na nuvem'),
-                  trailing: const Icon(Icons.chevron_right),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const CloudBackupScreen())),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.backup_outlined),
-                  title: const Text('Exportar backup'),
-                  subtitle: const Text('Todas as corridas e o perfil em um arquivo .zip'),
-                  enabled: !_busy,
-                  onTap: _backup,
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.settings_backup_restore),
-                  title: const Text('Restaurar backup'),
-                  subtitle: const Text('Não duplica corridas que já existem'),
-                  enabled: !_busy,
-                  onTap: _restore,
-                ),
-                if (_busy) const LinearProgressIndicator(),
-              ],
-            ),
-          ),
-          const SectionTitle('Aparência e mensagens'),
-          PaceCard(
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                _ChoiceTile<IntroMode>(
-                  icon: Icons.auto_awesome_outlined,
-                  title: 'Animação de abertura',
-                  value: app.introMode,
-                  options: const [
-                    (IntroMode.always, 'Sempre', 'Toda vez que você abre o app'),
-                    (IntroMode.daily, '1× por dia', 'Só na primeira abertura do dia'),
-                    (IntroMode.off, 'Desligada', 'Abre direto no Início'),
-                  ],
-                  onChanged: app.setIntroMode,
-                ),
-                const Divider(height: 1),
-                _ChoiceTile<int>(
-                  icon: Icons.record_voice_over_outlined,
-                  title: 'Avisos de voz na corrida',
-                  value: app.voiceEveryKm,
-                  options: [
-                    for (final k in VoiceEveryPicker.runOptions)
-                      (k, k == 1 ? 'A cada km' : 'A cada $k km', 'Tempo, distância e pace, na voz da Francisca'),
-                  ],
-                  onChanged: app.setVoiceEveryKm,
-                ),
-                const Divider(height: 1),
-                _ChoiceTile<CoachStyle>(
-                  icon: Icons.campaign_outlined,
-                  title: 'Mensagens de incentivo',
-                  value: app.coachStyle,
-                  options: [for (final st in CoachStyle.values) (st, st.label, st.hint)],
-                  onChanged: app.setCoachStyle,
-                ),
-              ],
-            ),
-          ),
-          const SectionTitle('Sobre'),
-          PaceCard(
-            child: Text(
-              'PACE — monitoramento de corrida de rua. Seus dados ficam só neste celular; '
-              'faça backups com frequência. Mapas © colaboradores do OpenStreetMap. '
-              'Calorias são estimativas e não substituem avaliação profissional.',
-              style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-            ),
-          ),
-        ],
-      ),
-          ),
-        ],
-      ),
+              Positioned(left: 0, top: bib.top, child: BibPaws(layout: bib)),
+            ],
+          )),
+          sheet: _sheet(app),
+        );
+      }),
     );
   }
-}
 
-/// Ajuste com várias opções: mostra o valor atual e abre uma lista com explicação.
-class _ChoiceTile<T> extends StatelessWidget {
-  final IconData icon;
-  final String title;
-  final T value;
-  final List<(T, String, String)> options;
-  final ValueChanged<T> onChanged;
-  const _ChoiceTile({required this.icon, required this.title, required this.value, required this.options, required this.onChanged});
+  Widget _sheet(AppState app) {
+    final p = Pal.of(context);
+    final who = app.profile;
+    final life = app.lifetime;
+    final goals = [
+      'Semana ${Fmt.integer(who.weeklyGoalKm)} km',
+      if (who.monthlyGoalKm > 0) 'mês ${Fmt.integer(who.monthlyGoalKm)} km',
+      if (who.yearlyGoalKm > 0) 'ano ${Fmt.integer(who.yearlyGoalKm)} km',
+    ].join(', ');
+    final got = app.badges.where((b) => b.unlocked).length;
+    final cloud = !PCloudService.configured
+        ? 'Aguardando aprovação da pCloud'
+        : app.pcloudConnected
+            ? (app.cloudWaitingWifi
+                ? 'Aguardando Wi-Fi'
+                : app.lastCloudBackup == null
+                    ? 'Conectado'
+                    : 'Último backup ${cloudWhen(app.lastCloudBackup!, sentence: true)}')
+            : 'Cópia automática na nuvem';
 
-  @override
-  Widget build(BuildContext context) {
-    final current = options.where((o) => o.$1 == value).firstOrNull ?? options.first;
-    return ListTile(
-      leading: Icon(icon),
-      title: Text(title),
-      subtitle: Text(current.$2, style: const TextStyle(color: PaceColors.mintBright, fontWeight: FontWeight.w700)),
-      trailing: const Icon(Icons.unfold_more_rounded),
-      onTap: () async {
-        final picked = await showModalBottomSheet<T>(
-          context: context,
-          showDragHandle: true,
-          builder: (ctx) => SafeArea(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
-                  child: Text(title, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w900)),
-                ),
-                for (final o in options)
-                  ListTile(
-                    leading: Icon(
-                      o.$1 == value ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                      color: o.$1 == value ? PaceColors.mint : null,
-                    ),
-                    title: Text(o.$2, style: const TextStyle(fontWeight: FontWeight.w700)),
-                    subtitle: Text(o.$3),
-                    onTap: () => Navigator.pop(ctx, o.$1),
-                  ),
-                const SizedBox(height: 8),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        FigureGrid(
+          children: [
+            Figure(value: Fmt.integer(life.distanceM / 1000), label: 'km corridos'),
+            Figure(value: Fmt.durationLong(life.movingSec), label: 'correndo'),
+            Figure(value: Fmt.integer(life.activeDays), label: 'dias de corrida'),
+            Figure(value: Fmt.km(life.longestM, decimals: 1), label: 'km na mais longa'),
+            Figure(value: Fmt.pace(life.bestPace), label: 'por km, na melhor'),
+            Figure(value: Fmt.pace(life.avgPace), label: 'por km, em média'),
+          ],
+        ),
+        if (who.weightKg == null) ...[
+          const SizedBox(height: 16),
+          Text('Sem peso no perfil, as calorias são estimadas para 70 kg.', style: TextStyle(fontSize: 14, height: 1.4, color: p.muted)),
+        ],
+        const SectionTitle('Treino'),
+        SettingGroup(
+          children: [
+            SettingRow(title: 'Metas', subtitle: goals, opens: true, onTap: () => editGoals(context)),
+            SettingRow(title: 'Plano de treino', subtitle: app.plan?.plan?.name ?? 'Nenhum em andamento', opens: true, onTap: () => _open(const PlansScreen())),
+            SettingRow(title: 'Recordes', subtitle: 'Melhores tempos e marcas', opens: true, onTap: () => _open(const RecordsScreen())),
+            SettingRow(title: 'Medalhas', subtitle: '$got de ${app.badges.length}', opens: true, onTap: () => _open(const AchievementsScreen())),
+            SettingRow(title: 'Lembretes', subtitle: app.reminders.reminder ? 'Ligados' : 'Desligados', opens: true, onTap: () => _open(const RemindersScreen())),
+          ],
+        ),
+        const SectionTitle('Durante a corrida'),
+        SettingGroup(
+          children: [
+            SettingChoice<int>(
+              title: 'Avisos de voz',
+              value: app.voiceEveryKm,
+              options: [
+                for (final k in VoiceEveryRow.runOptions) (value: k, label: k == 1 ? 'A cada km' : 'A cada $k km', hint: 'Tempo, distância e ritmo, na voz da Francisca'),
               ],
+              onChanged: app.setVoiceEveryKm,
             ),
-          ),
-        );
-        if (picked != null) onChanged(picked);
-      },
+            SettingChoice<CoachStyle>(
+              title: 'Frases de incentivo',
+              value: app.coachStyle,
+              options: [for (final st in CoachStyle.values) (value: st, label: st.label, hint: st.hint)],
+              onChanged: app.setCoachStyle,
+            ),
+          ],
+        ),
+        const SectionTitle('Aplicativo'),
+        SettingGroup(
+          children: [
+            SettingChoice<IntroMode>(
+              title: 'Animação de abertura',
+              value: app.introMode,
+              options: const [
+                (value: IntroMode.always, label: 'Sempre', hint: 'Toda vez que você abre o app'),
+                (value: IntroMode.daily, label: 'Uma vez por dia', hint: 'Só na primeira abertura do dia'),
+                (value: IntroMode.off, label: 'Desligada', hint: 'Abre direto no Início'),
+              ],
+              onChanged: app.setIntroMode,
+            ),
+          ],
+        ),
+        const SectionTitle('Seus dados'),
+        SettingGroup(
+          children: [
+            if (_busy) const LinearProgressIndicator(minHeight: 4),
+            SettingRow(title: 'Backup no pCloud', subtitle: cloud, opens: true, onTap: () => _open(const CloudBackupScreen())),
+            SettingRow(title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip de outros apps', opens: true, onTap: () => _open(const ImportScreen())),
+            SettingRow(title: 'Exportar backup', subtitle: 'Todos os treinos e o perfil num arquivo .zip', onTap: _busy ? null : _backup),
+            SettingRow(title: 'Restaurar backup', subtitle: 'De um arquivo .zip, sem duplicar treinos', onTap: _busy ? null : _restore),
+            SettingRow(title: 'Diagnóstico da gravação', subtitle: 'O que o GPS registrou no último treino', opens: true, onTap: _showDiag),
+          ],
+        ),
+        const SizedBox(height: 26),
+        Text(
+          'Seus treinos ficam só neste celular e nos backups que você fizer. '
+          'Mapas de colaboradores do OpenStreetMap. As calorias são estimativas e não substituem avaliação profissional.',
+          style: TextStyle(fontSize: 13.5, height: 1.45, color: p.muted),
+        ),
+      ],
     );
   }
 }

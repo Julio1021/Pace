@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Abertura do Android 12+: mesmo fundo claro e a cabeça do Guará. -->
+    <!-- Abertura do Android 12+: verde do PACE e a cabeça do Guará. -->
     <style name="LaunchTheme" parent="@android:style/Theme.Light.NoTitleBar">
         <item name="android:windowSplashScreenBackground">@color/pace_splash</item>
         <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>

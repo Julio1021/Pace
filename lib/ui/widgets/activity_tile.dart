@@ -1,120 +1,104 @@
-import 'pace_ui.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../domain/models.dart';
-import 'common.dart';
 import 'route_widgets.dart';
 
-/// Cartão de corrida com miniatura do percurso (Início).
-class ActivityCard extends StatelessWidget {
-  final Activity activity;
-  final VoidCallback? onTap;
+/// Pontos da miniatura já lidos, para a lista rolar sem reler o texto.
+final _points = <int, List<List<double>>>{};
 
-  const ActivityCard({super.key, required this.activity, this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final a = activity;
-    final t = glassTheme.textTheme;
-    final cs = glassTheme.colorScheme;
-    return PaceCard(
-      onTap: onTap,
-      child: Row(
-        children: [
-          RouteThumbnail(points: a.previewPoints, size: 84),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('${Fmt.date(a.start)} · ${Fmt.time(a.start)}',
-                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-                const SizedBox(height: 2),
-                Row(
-                  children: [
-                    if (a.isBike) ...[
-                      Icon(Icons.directions_bike_rounded, size: 18, color: cs.onSurfaceVariant),
-                      const SizedBox(width: 5),
-                    ],
-                    Flexible(child: Text(a.type, style: t.titleMedium, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                StatGrid(columns: 3, spacing: 8, children: [
-                  StatTile(label: 'km', value: Fmt.km(a.distanceM)),
-                  StatTile(label: 'tempo', value: Fmt.duration(a.movingSec)),
-                  a.isBike
-                      ? StatTile(label: 'km/h', value: Fmt.kmh(a.kmh))
-                      : StatTile(label: '/km', value: Fmt.pace(a.paceSecPerKm)),
-                ]),
-              ],
-            ),
-          ),
-          Icon(Icons.chevron_right, color: cs.onSurfaceVariant),
-        ],
-      ),
-    );
-  }
+List<List<double>> cachedPreview(Activity a) {
+  final id = a.id;
+  if (id == null) return a.previewPoints;
+  final key = Object.hash(id, a.preview.length);
+  if (_points.length > 1200) _points.clear();
+  return _points.putIfAbsent(key, () => a.previewPoints);
 }
 
-/// Linha compacta do histórico.
-class ActivityListTile extends StatelessWidget {
-  final Activity activity;
-  final VoidCallback? onTap;
-
-  const ActivityListTile({super.key, required this.activity, this.onTap});
+/// Um treino na lista: o dia do mês (ou a posição no ranking), o desenho do
+/// percurso, a distância e, à direita, tempo e ritmo.
+class RunRow extends StatelessWidget {
+  final Activity a;
+  final int? rank;
+  final bool record;
+  final VoidCallback onTap;
+  const RunRow({super.key, required this.a, required this.onTap, this.rank, this.record = false});
 
   @override
   Widget build(BuildContext context) {
-    final a = activity;
-    final t = Theme.of(context).textTheme;
-    final cs = Theme.of(context).colorScheme;
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            RouteThumbnail(points: a.previewPoints, size: 52, strokeWidth: 2),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    final p = Pal.of(context);
+    final l = a.start.toLocal();
+    final k = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final note = TextStyle(fontSize: 13.5, height: 1.25, color: p.muted, fontWeight: FontWeight.w500);
+    return Semantics(
+      button: true,
+      label: '${Fmt.weekdayDate(a.start)}: ${Fmt.kmUnit(a.distanceM)} em ${Fmt.duration(a.movingSec)}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}${record ? ', com recorde' : ''}',
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 34 * k,
+                child: rank != null
+                    ? Text('$rank', textAlign: TextAlign.center, style: numStyle(24, color: p.muted, height: 1))
+                    : Column(
+                        children: [
+                          Text('${l.day}', style: numStyle(24, color: p.ink, height: 1)),
+                          Text(Fmt.weekdayShort(l).toLowerCase(), style: note.copyWith(fontSize: 13)),
+                        ],
+                      ),
+              ),
+              const SizedBox(width: 12),
+              RouteThumbnail(points: cachedPreview(a), size: 46, strokeWidth: 2.4),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.baseline,
+                        textBaseline: TextBaseline.alphabetic,
+                        children: [
+                          Text(Fmt.km(a.distanceM), style: numStyle(28, color: p.ink, height: 1.05)),
+                          const SizedBox(width: 4),
+                          Text('km', style: note),
+                          if (record) ...[
+                            const SizedBox(width: 6),
+                            const Icon(Icons.emoji_events_rounded, size: 19, color: PaceColors.gold),
+                          ],
+                          if (a.isBike) ...[
+                            const SizedBox(width: 6),
+                            Icon(Icons.directions_bike_rounded, size: 18, color: p.muted),
+                          ],
+                        ],
+                      ),
+                    ),
+                    Text(
+                      rank != null ? Fmt.date(a.start) : a.type,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: note,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
-                  Row(
-                    children: [
-                      Text(Fmt.kmUnit(a.distanceM),
-                          style: t.titleMedium?.copyWith(fontWeight: FontWeight.w800)),
-                      const SizedBox(width: 8),
-                      if (a.isBike) ...[
-                        Icon(Icons.directions_bike_rounded, size: 15, color: cs.primary),
-                        const SizedBox(width: 3),
-                      ],
-                      if (a.gpsPartial) ...[
-                        const SizedBox(width: 2),
-                        Icon(Icons.gps_off, size: 14, color: cs.onSurfaceVariant),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${Fmt.date(a.start)} · ${Fmt.time(a.start)} · ${a.type}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant),
-                  ),
+                  Text(Fmt.duration(a.movingSec), style: numStyle(21, color: p.ink, height: 1.2)),
+                  Text(Fmt.effort(a.paceSecPerKm, bike: a.isBike), style: note),
                 ],
               ),
-            ),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(Fmt.duration(a.movingSec), style: t.titleSmall?.copyWith(fontWeight: FontWeight.w700)),
-                Text(Fmt.effort(a.paceSecPerKm, bike: a.isBike), style: t.bodySmall?.copyWith(color: cs.onSurfaceVariant)),
-              ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
