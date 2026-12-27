@@ -185,9 +185,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
         }
 
         final types = {for (final a in app.allActivities) if (_sportF == null || a.sport == _sportF) a.type}.toList()..sort();
-        Widget group(String title, List<Widget> pills) => Column(
+        Widget group(String title, List<Widget> pills, {bool first = false}) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [SectionTitle(title), Wrap(spacing: 8, runSpacing: 8, children: pills)],
+              children: [SectionTitle(title, top: first ? 2 : 26), Wrap(spacing: 8, runSpacing: 8, children: pills)],
             );
         return SheetBody(
           title: 'Filtros',
@@ -224,8 +224,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         _type = null;
                       }),
                     ),
-                ]),
-              group('Distância', [for (final e in _distLabels.entries) PickPill(text: e.value, selected: _dist == e.key, onTap: () => upd(() => _dist = e.key))]),
+                ], first: true),
+              group('Distância', [for (final e in _distLabels.entries) PickPill(text: e.value, selected: _dist == e.key, onTap: () => upd(() => _dist = e.key))], first: app.rides.isEmpty),
               if (types.length > 1)
                 group('Tipo de treino', [
                   PickPill(text: 'Todos', selected: _type == null, onTap: () => upd(() => _type = null)),
@@ -550,7 +550,8 @@ class _Total extends StatelessWidget {
     final b = PeriodStats.of(bikes);
     final effort = runs.isEmpty
         ? 'média de ${Fmt.kmh(b.movingSec > 0 ? b.distanceM / b.movingSec * 3.6 : null)} km/h'
-        : 'ritmo médio de ${Fmt.pace(PeriodStats.of(runs).avgPace)}';
+        : 'ritmo médio ${Fmt.pace(PeriodStats.of(runs).avgPace)}';
+    final time = total.movingSec >= 360000 ? '${Fmt.integer(total.movingSec / 3600)} h' : Fmt.durationLong(total.movingSec);
     final what = bikes.isEmpty
         ? (total.count == 1 ? 'corrida' : 'corridas')
         : runs.isEmpty
@@ -573,7 +574,7 @@ class _Total extends StatelessWidget {
           ),
         ),
         Text(
-          total.count == 0 ? 'Nenhum treino' : '${Fmt.integer(total.count)} $what em ${Fmt.durationLong(total.movingSec)}, $effort',
+          total.count == 0 ? 'Nenhum treino' : '${Fmt.integer(total.count)} $what em $time, $effort',
           style: TextStyle(fontSize: 15, height: 1.4, color: p.muted),
         ),
       ],

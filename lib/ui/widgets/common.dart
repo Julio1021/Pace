@@ -116,12 +116,15 @@ class SectionTitle extends StatelessWidget {
   final String text;
   final Widget? trailing;
 
-  const SectionTitle(this.text, {super.key, this.trailing});
+  /// Respiro acima do título.
+  final double top;
+
+  const SectionTitle(this.text, {super.key, this.trailing, this.top = 30});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 30, 0, 12),
+      padding: EdgeInsets.fromLTRB(0, top, 0, 12),
       child: Row(
         children: [
           Expanded(child: Text(text, style: wideStyle(19, weight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface))),

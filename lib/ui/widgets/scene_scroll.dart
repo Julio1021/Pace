@@ -24,6 +24,9 @@ class SceneScroll extends StatefulWidget {
   final void Function(Offset at)? onTapScene;
   final Future<void> Function()? onRefresh;
 
+  /// Barra presa no alto (voltar, título); recebe se a folha já chegou nela.
+  final Widget Function(BuildContext context, bool onPaper)? bar;
+
   const SceneScroll({
     super.key,
     required this.scene,
@@ -34,6 +37,7 @@ class SceneScroll extends StatefulWidget {
     this.sheetPadding = const EdgeInsets.fromLTRB(20, 24, 20, 32),
     this.onTapScene,
     this.onRefresh,
+    this.bar,
   });
 
   @override
@@ -55,7 +59,7 @@ class _SceneScrollState extends State<SceneScroll> {
     super.initState();
     _scroll.addListener(() {
       _offset.value = _scroll.offset;
-      _onPaper.value = _scroll.offset > widget.sheetTop - MediaQuery.paddingOf(context).top - 8;
+      _onPaper.value = _scroll.offset > widget.sheetTop - MediaQuery.paddingOf(context).top - (widget.bar == null ? 8 : 56);
     });
   }
 
@@ -94,7 +98,20 @@ class _SceneScrollState extends State<SceneScroll> {
           children: [
             child!,
             // Com a folha no topo, a barra de status ganha fundo de papel.
-            Positioned(top: 0, left: 0, right: 0, height: top, child: ColoredBox(color: paper ? p.bg : p.bg.withValues(alpha: 0))),
+            if (widget.bar == null)
+              Positioned(top: 0, left: 0, right: 0, height: top, child: ColoredBox(color: paper ? p.bg : p.bg.withValues(alpha: 0)))
+            else
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  color: paper ? p.bg : p.bg.withValues(alpha: 0),
+                  padding: EdgeInsets.fromLTRB(6, top + 4, 12, 4),
+                  child: widget.bar!(context, paper),
+                ),
+              ),
           ],
         ),
       ),

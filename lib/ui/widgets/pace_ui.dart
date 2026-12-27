@@ -185,6 +185,20 @@ class LaneSwitch<T> extends StatelessWidget {
   }
 }
 
+/// Número de placar em que letras e unidades ("5 h 04 min") saem menores que
+/// os algarismos.
+TextSpan numSpan(String v, double size, {required Color color, double unit = 0.5, FontWeight weight = FontWeight.w700, double height = 1.05}) => TextSpan(
+      children: [
+        for (final m in RegExp(r'[0-9.,:–+−%]+|[^0-9.,:–+−%]+').allMatches(v))
+          m[0]!.contains(RegExp(r'[0-9–]'))
+              ? TextSpan(text: m[0], style: numStyle(size, color: color, weight: weight, height: height))
+              : TextSpan(
+                  text: m[0],
+                  style: TextStyle(fontFamily: kTextFont, fontSize: size * unit, fontWeight: FontWeight.w600, color: color, height: 1),
+                ),
+      ],
+    );
+
 /// Número de placar com o nome embaixo.
 class Figure extends StatelessWidget {
   final String value;
@@ -202,14 +216,18 @@ class Figure extends StatelessWidget {
       crossAxisAlignment: align,
       mainAxisSize: MainAxisSize.min,
       children: [
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: switch (align) {
-            CrossAxisAlignment.center => Alignment.center,
-            CrossAxisAlignment.end => Alignment.centerRight,
-            _ => Alignment.centerLeft,
-          },
-          child: Text(value, maxLines: 1, style: numStyle(size, color: color ?? p.ink, height: 1.05)),
+        SizedBox(
+          // Altura fixa: os nomes ficam alinhados mesmo se um número encolher.
+          height: size * 1.06 * MediaQuery.textScalerOf(context).scale(10) / 10,
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: switch (align) {
+              CrossAxisAlignment.center => Alignment.center,
+              CrossAxisAlignment.end => Alignment.centerRight,
+              _ => Alignment.centerLeft,
+            },
+            child: Text.rich(numSpan(value, size, color: color ?? p.ink), maxLines: 1),
+          ),
         ),
         const SizedBox(height: 2),
         Text(

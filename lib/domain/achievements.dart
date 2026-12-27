@@ -208,8 +208,8 @@ List<Achievement> computeAchievements(
     ('sub25_5k', BadgeGroup.speed, '5 km abaixo de 25 min', 'Fez 5 km em menos de 25 minutos.', 'bolt', 0xFFF59E0B, timeProg(bestEffort(5000), 1500)),
     ('sub60_10k', BadgeGroup.speed, '10 km abaixo de 1 hora', 'Fez 10 km em menos de 60 minutos.', 'speed', 0xFF0EA5E9, timeProg(bestEffort(10000), 3600)),
     ('sub50_10k', BadgeGroup.speed, '10 km abaixo de 50 min', 'Fez 10 km em menos de 50 minutos.', 'speed', 0xFFE11D48, timeProg(bestEffort(10000), 3000)),
-    ('pace_6', BadgeGroup.speed, 'Abaixo de 6:00', 'Pace médio abaixo de 6:00/km numa corrida de 5 km ou mais.', 'trending_up', 0xFF6D4AE0, null),
-    ('pace_5', BadgeGroup.speed, 'Abaixo de 5:00', 'Pace médio abaixo de 5:00/km numa corrida de 5 km ou mais.', 'trending_up', 0xFFE11D48, null),
+    ('pace_6', BadgeGroup.speed, 'Abaixo de 6:00', 'Ritmo médio abaixo de 6:00 por km numa corrida de 5 km ou mais.', 'trending_up', 0xFF6D4AE0, null),
+    ('pace_5', BadgeGroup.speed, 'Abaixo de 5:00', 'Ritmo médio abaixo de 5:00 por km numa corrida de 5 km ou mais.', 'trending_up', 0xFFE11D48, null),
   ];
 
   return [

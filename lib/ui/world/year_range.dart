@@ -234,7 +234,13 @@ class _RangePainter extends CustomPainter {
       final label = TextPainter(
         text: TextSpan(
           text: '${d.years[i]}',
-          style: numStyle((on ? 17 : 14.5) * l.k, color: Colors.white.withValues(alpha: on ? 1 : 0.92), weight: on ? FontWeight.w700 : FontWeight.w500, height: 1),
+          style: numStyle(
+            (on ? 17 : 14.5) * l.k,
+            // Encostas claras (as de longe, de dia) pedem letra escura.
+            color: !on && mixC(col, look.mist, 0.3 * (1 - t)).computeLuminance() > 0.24 ? const Color(0xFF0E3338) : Colors.white,
+            weight: on ? FontWeight.w700 : FontWeight.w500,
+            height: 1,
+          ),
         ),
         textDirection: TextDirection.ltr,
       )..layout();

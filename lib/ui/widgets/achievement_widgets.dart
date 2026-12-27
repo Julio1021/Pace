@@ -1,37 +1,15 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/achievements.dart';
 import '../../domain/records.dart';
-import 'guara.dart';
-
-IconData badgeIcon(String name) => switch (name) {
-      'flag' => Icons.flag_rounded,
-      'repeat' => Icons.repeat_rounded,
-      'route' => Icons.route_rounded,
-      'military_tech' => Icons.military_tech_rounded,
-      'emoji_events' => Icons.emoji_events_rounded,
-      'timer' => Icons.timer_rounded,
-      'terrain' => Icons.terrain_rounded,
-      'straighten' => Icons.straighten_rounded,
-      'public' => Icons.public_rounded,
-      'date_range' => Icons.date_range_rounded,
-      'calendar_month' => Icons.calendar_month_rounded,
-      'local_fire_department' => Icons.local_fire_department_rounded,
-      'whatshot' => Icons.whatshot_rounded,
-      'check_circle' => Icons.check_circle_rounded,
-      'verified' => Icons.verified_rounded,
-      'wb_twilight' => Icons.wb_twilight_rounded,
-      'nights_stay' => Icons.nights_stay_rounded,
-      'bolt' => Icons.bolt_rounded,
-      'speed' => Icons.speed_rounded,
-      'trending_up' => Icons.trending_up_rounded,
-      _ => Icons.star_rounded,
-    };
+import '../world/guara_rig.dart';
+import 'pace_ui.dart';
 
 /// Desenho no centro da medalha: número gravado, um símbolo ou o Guará (platina).
 class MedalFace {
@@ -92,8 +70,6 @@ const _metals = <List<Color>>[
   [Color(0xFFFFF6C4), Color(0xFFFFD54A), Color(0xFFE0A100), Color(0xFF8A5A00), Color(0xFF6E4600)], // ouro
   [Color(0xFFF4FBFF), Color(0xFFCFE6FF), Color(0xFF8DB4E8), Color(0xFF3F6AA6), Color(0xFF2B4C7E)], // platina
 ];
-const _lockedMetal = [Color(0xFF4B5363), Color(0xFF363D4A), Color(0xFF2A303B), Color(0xFF1C2129), Color(0xFF7D8898)];
-
 /// Cor da fita por grupo.
 Color ribbonColor(BadgeGroup g) => switch (g) {
       BadgeGroup.firsts => const Color(0xFF14B887),
@@ -103,15 +79,24 @@ Color ribbonColor(BadgeGroup g) => switch (g) {
       BadgeGroup.speed => const Color(0xFFE11D48),
     };
 
-/// Medalha de metal com fita: bronze, prata, ouro ou platina; bloqueada fica escura com o progresso.
-/// [size] é a largura; a altura é 1,45 × a largura (a fita fica em cima).
+/// O que desenhar da medalha: tudo, só a fita, ou o disco de frente / de costas.
+enum MedalPart { all, ribbon, front, back }
+
+/// Medalha de metal com fita: bronze, prata, ouro ou platina. A que falta vira
+/// a silhueta do lugar dela, com o anel do quanto já foi feito.
+///
+/// [size] é a largura. Na forma normal a fita abre em V (como no peito); com
+/// [hang] ela pende de um pino, para o mural.
 class BadgeMedal extends StatefulWidget {
   final Achievement badge;
   final double size;
 
   /// Reflexo passando pelo metal de tempos em tempos.
   final bool shine;
-  const BadgeMedal({super.key, required this.badge, this.size = 72, this.shine = false});
+  final bool hang;
+  const BadgeMedal({super.key, required this.badge, this.size = 72, this.shine = false, this.hang = false});
+
+  static double heightFor(double size, {bool hang = false}) => size * (hang ? 1.66 : 1.45);
 
   @override
   State<BadgeMedal> createState() => _BadgeMedalState();
@@ -141,119 +126,152 @@ class _BadgeMedalState extends State<BadgeMedal> with SingleTickerProviderStateM
   @override
   Widget build(BuildContext context) {
     final b = widget.badge;
-    final w = widget.size;
-    final h = w * 1.45;
-    final face = MedalFace.of(b);
-    final r = w * 0.4;
-    final cy = h - w / 2 - w * 0.04;
-    final paint = CustomPaint(
-      size: Size(w, h),
-      painter: _MedalPainter(b, face, _c),
-    );
     return Semantics(
-      label: '${b.title}${b.unlocked ? ', conquistada' : ', bloqueada'}',
-      child: SizedBox(
-        width: w,
-        height: h,
-        child: Stack(
-          children: [
-            paint,
-            if (b.unlocked && face.guara)
-              Positioned(
-                left: w / 2 - r * 0.52,
-                top: cy - r * 0.74,
-                width: r * 1.04,
-                height: r * 1.04,
-                child: const CustomPaint(painter: GuaraHeadPainter()),
-              ),
-          ],
-        ),
+      label: '${b.title}${b.unlocked ? ', conquistada' : ', ainda não conquistada'}',
+      child: CustomPaint(
+        size: Size(widget.size, BadgeMedal.heightFor(widget.size, hang: widget.hang)),
+        painter: MedalPainter(b, shine: _c, hang: widget.hang, dark: Pal.of(context).dark),
       ),
     );
   }
 }
 
-class _MedalPainter extends CustomPainter {
+class MedalPainter extends CustomPainter {
   final Achievement b;
   final MedalFace face;
   final Animation<double>? shine;
-  _MedalPainter(this.b, this.face, this.shine) : super(repaint: shine);
+  final MedalPart part;
+  final bool hang;
+  final bool dark;
+
+  /// Reflexo preso ao giro da medalha (−1 a 1); nulo quando ela está parada.
+  final double? glare;
+
+  /// Linhas gravadas nas costas.
+  final List<String> back;
+  MedalPainter(this.b, {this.shine, this.part = MedalPart.all, this.hang = false, this.dark = false, this.glare, this.back = const []})
+      : face = MedalFace.of(b),
+        super(repaint: shine);
+
+  static double radius(double w) => w * 0.4;
+  static Offset center(Size s) => Offset(s.width / 2, s.height - s.width / 2 - s.width * 0.04);
+
+  List<Color> get _m => _metals[b.tier.clamp(0, 3)];
 
   @override
   void paint(Canvas canvas, Size s) {
-    final w = s.width, h = s.height;
-    final on = b.unlocked;
-    final m = on ? _metals[b.tier.clamp(0, 3)] : _lockedMetal;
-    final cx = w / 2, cy = h - w / 2 - w * 0.04, r = w * 0.4;
-    final c = Offset(cx, cy);
-    final rib = ribbonColor(b.group);
-    final ribMain = on ? rib : Color.lerp(rib, const Color(0xFF2C323D), 0.78)!;
-    final ribDark = Color.lerp(ribMain, Colors.black, 0.3)!;
-    final stripe = on ? Colors.white : Colors.white.withValues(alpha: 0.18);
+    final w = s.width, r = radius(w);
+    final c = center(s);
+    if (!b.unlocked) {
+      _slot(canvas, s, c, r);
+      return;
+    }
+    if (part == MedalPart.all || part == MedalPart.ribbon) _ribbon(canvas, s, c, r);
+    if (part == MedalPart.ribbon) return;
+    _disc(canvas, w, c, r);
+    if (part == MedalPart.back) {
+      _backText(canvas, c, r);
+    } else {
+      _front(canvas, w, c, r);
+    }
+    _shine(canvas, w, c, r);
+  }
 
-    // Fita: duas tiras que se cruzam na argola.
-    final top = cy - r - w * 0.13;
-    final rw = w * 0.16;
-    for (final side in [-1, 1]) {
-      final x0 = cx + side * w * 0.36;
-      final x1 = x0 - side * rw;
-      final path = Path()
-        ..moveTo(x0, 0)
-        ..lineTo(x1, 0)
-        ..lineTo(cx + side * -3, top)
-        ..lineTo(cx + side * 6, top + 2)
-        ..close();
-      final bounds = path.getBounds();
+  // ---------------- Fita ----------------
+
+  void _ribbon(Canvas canvas, Size s, Offset c, double r) {
+    final w = s.width, cx = c.dx, m = _m;
+    final main = ribbonColor(b.group), deep = Color.lerp(main, Colors.black, 0.3)!;
+    final top = c.dy - r - w * 0.13;
+    void strap(Path path, double turn, double shade) {
       canvas.drawPath(
         path,
         Paint()
           ..shader = LinearGradient(
-            colors: [ribDark, ribMain, ribMain, stripe, stripe, ribMain, ribMain, stripe, stripe, ribMain, ribDark],
+            colors: [deep, main, main, Colors.white, Colors.white, main, main, Colors.white, Colors.white, main, deep],
             stops: const [0, 0.12, 0.25, 0.25, 0.34, 0.34, 0.66, 0.66, 0.75, 0.75, 1],
-            transform: GradientRotation(side * -0.42),
-          ).createShader(bounds),
+            transform: GradientRotation(turn),
+          ).createShader(path.getBounds()),
       );
-      if (side == 1) canvas.drawPath(path, Paint()..color = Colors.black.withValues(alpha: 0.12));
+      if (shade > 0) canvas.drawPath(path, Paint()..color = Colors.black.withValues(alpha: shade));
     }
 
-    final metal = LinearGradient(
-      begin: Alignment.topLeft,
-      end: Alignment.bottomRight,
-      colors: [m[0], m[1], m[2], m[3]],
-      stops: const [0, 0.35, 0.7, 1],
-    );
-    // Presilha e argola.
-    final clasp = Rect.fromLTWH(cx - w * 0.09, top - 3, w * 0.18, w * 0.085);
-    canvas.drawRRect(RRect.fromRectAndRadius(clasp, const Radius.circular(3)), Paint()..shader = metal.createShader(clasp));
-    canvas.drawRRect(
-        RRect.fromRectAndRadius(clasp, const Radius.circular(3)),
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = m[4].withValues(alpha: 0.7));
-    final ringC = Offset(cx, cy - r - 2);
-    canvas.drawCircle(
-        ringC,
-        w * 0.06,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = w * 0.03
-          ..shader = metal.createShader(Rect.fromCircle(center: ringC, radius: w * 0.08)));
+    if (hang) {
+      // Laço pendurado: as duas pernas nascem no pino e se juntam na argola.
+      final rw = w * 0.115;
+      Path leg(double lean) => Path()
+        ..moveTo(cx - rw, 2)
+        ..quadraticBezierTo(cx, -w * 0.05, cx + rw, 2)
+        ..quadraticBezierTo(cx + rw + lean, top * 0.5, cx + 6 * w / 72, top + 2)
+        ..lineTo(cx - 6 * w / 72, top + 2)
+        ..quadraticBezierTo(cx - rw + lean, top * 0.5, cx - rw, 2)
+        ..close();
+      strap(leg(w * 0.09), -0.05, 0.22);
+      strap(leg(-w * 0.03), 0.02, 0);
+    } else {
+      final rw = w * 0.16;
+      for (final side in [-1, 1]) {
+        final x0 = cx + side * w * 0.36, x1 = x0 - side * rw;
+        strap(
+          Path()
+            ..moveTo(x0, 0)
+            ..lineTo(x1, 0)
+            ..lineTo(cx + side * -3, top)
+            ..lineTo(cx + side * 6, top + 2)
+            ..close(),
+          side * -0.42,
+          side == 1 ? 0.12 : 0,
+        );
+      }
+    }
 
-    // Sombra, aro serrilhado, aro interno invertido e centro polido.
-    if (on) canvas.drawCircle(c.translate(0, 3), r + 2, Paint()..color = Colors.black.withValues(alpha: 0.35));
-    final disc = Rect.fromCircle(center: c, radius: r);
-    canvas.drawCircle(c, r, Paint()..shader = metal.createShader(disc));
+    final metal = _metal(m);
+    final clasp = Rect.fromLTWH(cx - w * 0.09, top - 3, w * 0.18, w * 0.085);
+    final rr = RRect.fromRectAndRadius(clasp, Radius.circular(w * 0.04));
+    canvas.drawRRect(rr, Paint()..shader = metal.createShader(clasp));
+    canvas.drawRRect(
+      rr,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 0.8
+        ..color = m[4].withValues(alpha: 0.7),
+    );
+    final ring = Offset(cx, c.dy - r - 2);
+    canvas.drawCircle(
+      ring,
+      w * 0.06,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.03
+        ..shader = metal.createShader(Rect.fromCircle(center: ring, radius: w * 0.08)),
+    );
+  }
+
+  static LinearGradient _metal(List<Color> m) => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [m[0], m[1], m[2], m[3]],
+        stops: const [0, 0.35, 0.7, 1],
+      );
+
+  // ---------------- Disco ----------------
+
+  void _disc(Canvas canvas, double w, Offset c, double r) {
+    final m = _m, metal = _metal(m);
+    if (part == MedalPart.all) canvas.drawCircle(c.translate(0, w * 0.035), r * 1.03, Paint()..color = const Color(0x2E06201A));
+    canvas.drawCircle(c, r, Paint()..shader = metal.createShader(Rect.fromCircle(center: c, radius: r)));
+    // Aro serrilhado.
     final tick = Paint()
       ..color = m[4].withValues(alpha: 0.5)
-      ..strokeWidth = 1;
+      ..strokeWidth = math.max(1, w / 90);
     for (var i = 0; i < 60; i++) {
       final a = i / 60 * math.pi * 2;
       final d = Offset(math.cos(a), math.sin(a));
       canvas.drawLine(c + d * (r - 0.5), c + d * (r - w * 0.035), tick);
     }
+    // Aro interno, com a luz invertida, e centro polido.
     canvas.save();
-    canvas.translate(cx, cy);
+    canvas.translate(c.dx, c.dy);
     canvas.rotate(math.pi);
     canvas.drawCircle(Offset.zero, r * 0.8, Paint()..shader = metal.createShader(Rect.fromCircle(center: Offset.zero, radius: r * 0.8)));
     canvas.restore();
@@ -261,23 +279,23 @@ class _MedalPainter extends CustomPainter {
       c,
       r * 0.74,
       Paint()
-        ..shader = RadialGradient(
-          center: const Alignment(-0.3, -0.4),
-          radius: 0.95,
-          colors: [m[0], m[1], m[2]],
-          stops: const [0, 0.45, 1],
-        ).createShader(Rect.fromCircle(center: c, radius: r * 0.74)),
+        ..shader = RadialGradient(center: const Alignment(-0.3, -0.4), radius: 0.95, colors: [m[0], m[1], m[2]], stops: const [0, 0.45, 1])
+            .createShader(Rect.fromCircle(center: c, radius: r * 0.74)),
     );
     canvas.drawCircle(
-        c,
-        r * 0.66,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 0.8
-          ..color = m[4].withValues(alpha: 0.4));
+      c,
+      r * 0.66,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = math.max(0.8, w / 100)
+        ..color = m[4].withValues(alpha: 0.4),
+    );
+  }
 
+  void _front(Canvas canvas, double w, Offset c, double r) {
+    final m = _m;
     // Louros no ouro e na platina.
-    if (on && b.tier >= 2) {
+    if (b.tier >= 2) {
       final leaf = Paint()..color = m[4].withValues(alpha: 0.5);
       for (final side in [-1, 1]) {
         for (var i = 0; i < 5; i++) {
@@ -291,70 +309,122 @@ class _MedalPainter extends CustomPainter {
         }
       }
     }
-
-    // Centro.
-    if (!on) {
-      _lock(canvas, c, w, m[4]);
-    } else if (!face.guara) {
-      _emboss(canvas, (cv, color, light) => _face(cv, c, w, r, color, light), m[4]);
-    }
-    if (on && face.guara && face.small != null) {
-      _text(canvas, face.small!, c.translate(0, r * 0.56), w * 0.06, m[4], spacing: 0.6, weight: FontWeight.w700);
-    }
-
-    // Brilhos: reflexo fixo e reflexo que passa.
-    if (on) {
+    if (face.guara) {
       canvas.save();
-      canvas.translate(cx - r * 0.35, cy - r * 0.45);
-      canvas.rotate(-0.5);
-      canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: r * 0.62, height: r * 0.26),
-          Paint()..color = Colors.white.withValues(alpha: 0.28));
+      canvas.translate(c.dx, c.dy - r * 0.22);
+      canvas.scale(r * 1.04 / 90);
+      canvas.translate(-11, -21);
+      paintGuaraHead(canvas, face: GuaraFace.happy);
       canvas.restore();
-      final t = shine?.value;
-      if (t != null && t < 0.55) {
-        canvas.save();
-        canvas.clipPath(Path()..addOval(disc));
-        final x = cx - r * 1.6 + (t / 0.55) * r * 3.2;
-        canvas.translate(x, cy);
-        canvas.rotate(0.45);
-        canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: w * 0.12, height: r * 4),
-            Paint()..color = Colors.white.withValues(alpha: 0.42));
-        canvas.restore();
-      }
+      if (face.small != null) _text(canvas, face.small!, c.translate(0, r * 0.56), w * 0.066, m[4], spacing: 0.4);
     } else {
-      // Anel de progresso em volta da bloqueada.
-      final rr = r + w * 0.05;
-      final rect = Rect.fromCircle(center: c, radius: rr);
-      canvas.drawCircle(
-          c,
-          rr,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = w * 0.035
-            ..color = Colors.white.withValues(alpha: 0.08));
-      if (b.progress > 0) {
-        canvas.drawArc(
-            rect,
-            -math.pi / 2,
-            math.pi * 2 * b.progress.clamp(0.0, 1.0),
-            false,
-            Paint()
-              ..style = PaintingStyle.stroke
-              ..strokeWidth = w * 0.035
-              ..strokeCap = StrokeCap.round
-              ..color = rib);
+      _emboss(canvas, w, (cv, color, light) => _face(cv, c, w, r, color, light), m[4]);
+    }
+  }
+
+  /// Costas: o que foi feito, gravado no metal.
+  void _backText(Canvas canvas, Offset c, double r) {
+    if (back.isEmpty) return;
+    final m = _m;
+    final sizes = [for (final (i, _) in back.indexed) r * (i == 1 ? 0.30 : 0.155)];
+    final total = sizes.fold(0.0, (a, b) => a + b * 1.34);
+    var y = c.dy - total / 2;
+    for (final (i, t) in back.indexed) {
+      final h = sizes[i] * 1.34;
+      _emboss(canvas, r * 2.5, (cv, color, _) => _text(cv, t, Offset(c.dx, y + h / 2), sizes[i], color, max: r * 1.22), m[4]);
+      y += h;
+    }
+  }
+
+  void _shine(Canvas canvas, double w, Offset c, double r) {
+    canvas.save();
+    canvas.translate(c.dx - r * 0.35, c.dy - r * 0.45);
+    canvas.rotate(-0.5);
+    canvas.drawOval(Rect.fromCenter(center: Offset.zero, width: r * 0.62, height: r * 0.26), Paint()..color = Colors.white.withValues(alpha: 0.26));
+    canvas.restore();
+    final t = shine?.value;
+    final x = glare != null ? glare! * r * 1.7 : (t != null && t < 0.55 ? -r * 1.6 + (t / 0.55) * r * 3.2 : null);
+    if (x == null) return;
+    canvas.save();
+    canvas.clipPath(Path()..addOval(Rect.fromCircle(center: c, radius: r)));
+    canvas.translate(c.dx + x, c.dy);
+    canvas.rotate(0.45);
+    canvas.drawRect(Rect.fromCenter(center: Offset.zero, width: w * 0.13, height: r * 4), Paint()..color = Colors.white.withValues(alpha: 0.38));
+    canvas.restore();
+  }
+
+  // ---------------- Lugar da medalha que falta ----------------
+
+  void _slot(Canvas canvas, Size s, Offset c, double r) {
+    final w = s.width, cx = c.dx;
+    final base = dark ? const Color(0xFF18352B) : const Color(0xFFE1EBE6);
+    final print = dark ? const Color(0xFF6D8F82) : const Color(0xFF7E978C);
+    final flat = Paint()..color = base;
+    final top = c.dy - r - w * 0.05;
+    if (hang) {
+      final rw = w * 0.115;
+      canvas.drawPath(
+        Path()
+          ..moveTo(cx - rw, 2)
+          ..quadraticBezierTo(cx, -w * 0.05, cx + rw, 2)
+          ..lineTo(cx + 6 * w / 72, top)
+          ..lineTo(cx - 6 * w / 72, top)
+          ..close(),
+        flat,
+      );
+    } else {
+      for (final side in [-1, 1]) {
+        final x0 = cx + side * w * 0.36;
+        canvas.drawPath(
+          Path()
+            ..moveTo(x0, 0)
+            ..lineTo(x0 - side * w * 0.16, 0)
+            ..lineTo(cx + side * -3, top)
+            ..lineTo(cx + side * 6, top + 2)
+            ..close(),
+          flat,
+        );
       }
+    }
+    canvas.drawCircle(c, r, flat);
+    // Rebaixo: sombra em cima, luz embaixo.
+    canvas.drawCircle(
+      c,
+      r * 0.80,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.022
+        ..shader = LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: dark ? const [Color(0xFF0B1F18), Color(0xFF2B5143)] : const [Color(0xFFC2D2CA), Color(0xFFFFFFFF)],
+        ).createShader(Rect.fromCircle(center: c, radius: r)),
+    );
+    if (face.guara) {
+      _text(canvas, face.small ?? '', c, w * 0.085, print, max: r * 1.2);
+    } else {
+      _face(canvas, c, w, r, print, false);
+    }
+    if (b.progress > 0) {
+      final rr = r + w * 0.05;
+      final line = Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = w * 0.045
+        ..strokeCap = StrokeCap.round;
+      canvas.drawCircle(c, rr, Paint.from(line)..color = dark ? const Color(0xFF234237) : const Color(0xFFD3E0DA));
+      canvas.drawArc(Rect.fromCircle(center: c, radius: rr), -math.pi / 2, math.pi * 2 * b.progress.clamp(0.0, 1.0), false, Paint.from(line)..color = ribbonColor(b.group));
     }
   }
 
   /// Desenha duas vezes (luz embaixo-direita, gravação em cima) para parecer cunhado.
-  void _emboss(Canvas canvas, void Function(Canvas, Color, bool) draw, Color engraved) {
+  void _emboss(Canvas canvas, double w, void Function(Canvas, Color, bool) draw, Color engraved) {
+    final k = math.max(1.0, w / 110);
     canvas.save();
-    canvas.translate(0.9, 1.1);
+    canvas.translate(0.9 * k, 1.1 * k);
     draw(canvas, Colors.white.withValues(alpha: 0.55), true);
     canvas.restore();
     canvas.save();
-    canvas.translate(-0.5, -0.5);
+    canvas.translate(-0.5 * k, -0.5 * k);
     draw(canvas, engraved, false);
     canvas.restore();
   }
@@ -389,7 +459,7 @@ class _MedalPainter extends CustomPainter {
   }
 
   void _text(Canvas canvas, String s, Offset center, double size, Color color,
-      {double spacing = 0, FontWeight weight = FontWeight.w500, bool knock = false}) {
+      {double spacing = 0, FontWeight weight = FontWeight.w700, bool knock = false, double max = double.infinity}) {
     final tp = TextPainter(
       text: TextSpan(
         text: s,
@@ -402,25 +472,15 @@ class _MedalPainter extends CustomPainter {
           color: knock ? _metalsLight : color,
         ),
       ),
+      textAlign: TextAlign.center,
       textDirection: TextDirection.ltr,
-    )..layout();
+    )..layout(maxWidth: max);
     tp.paint(canvas, center - Offset(tp.width / 2, tp.height / 2));
+    tp.dispose();
   }
 
-  Color get _metalsLight => _metals[b.tier.clamp(0, 3)][1];
-
-  void _lock(Canvas canvas, Offset c, double w, Color color) {
-    final p = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = w * 0.035;
-    final u = w * 0.012;
-    canvas.drawArc(Rect.fromCenter(center: c.translate(0, -u * 3), width: u * 12, height: u * 12), math.pi, math.pi, false, p);
-    canvas.drawLine(c.translate(-u * 6, -u * 3), c.translate(-u * 6, 0), p);
-    canvas.drawLine(c.translate(u * 6, -u * 3), c.translate(u * 6, 0), p);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c.translate(0, u * 4.5), width: u * 17, height: u * 12), Radius.circular(u * 2.5)),
-        Paint()..color = color);
-  }
+  /// Cor dos detalhes vazados: o metal claro, ou o papel no lugar vazio.
+  Color get _metalsLight => b.unlocked ? _m[1] : (dark ? const Color(0xFF18352B) : const Color(0xFFE1EBE6));
 
   /// Símbolos desenhados numa grade de 24 × 24.
   void _symbol(Canvas canvas, MedalSymbol s, Offset o, double k, Color color) {
@@ -619,7 +679,7 @@ class _MedalPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_MedalPainter o) => o.b != b || o.shine != shine;
+  bool shouldRepaint(MedalPainter o) => o.b != b || o.shine != shine || o.glare != glare || o.part != part || o.hang != hang || o.dark != dark || o.back != back;
 }
 
 /// Texto do valor de um recorde ("27:31", "21,10 km", "6:12 /km", "142 m").
@@ -630,7 +690,7 @@ String recordValue(PersonalRecord r) => switch (r.kind) {
       RecordKind.mostClimb => '${Fmt.integer(r.value)} m',
     };
 
-/// Pace equivalente de um esforço ("5:30 /km").
+/// Ritmo equivalente de um esforço ("5:30 /km").
 String? recordPace(PersonalRecord r) =>
     r.kind == RecordKind.effort && r.meters != null ? Fmt.paceUnit(r.value / (r.meters! / 1000)) : null;
 
@@ -638,16 +698,6 @@ String recordWhen(PersonalRecord r) => switch (r.kind) {
       RecordKind.biggestWeek => 'Semana de ${Fmt.dayMonth(r.date.toLocal())}/${r.date.toLocal().year}',
       RecordKind.biggestMonth => Fmt.monthYear(r.date.toLocal()),
       _ => Fmt.date(r.date),
-    };
-
-IconData recordIcon(PersonalRecord r) => switch (r.kind) {
-      RecordKind.effort => Icons.timer_rounded,
-      RecordKind.longestRun => Icons.route_rounded,
-      RecordKind.longestTime => Icons.hourglass_bottom_rounded,
-      RecordKind.biggestWeek => Icons.date_range_rounded,
-      RecordKind.biggestMonth => Icons.calendar_month_rounded,
-      RecordKind.mostClimb => Icons.terrain_rounded,
-      RecordKind.fastestFiveKPlusRun => Icons.bolt_rounded,
     };
 
 /// Medalha que "cai" balançando na fita, com vibração (ao desbloquear).
@@ -703,4 +753,113 @@ class _MedalDropState extends State<MedalDrop> with SingleTickerProviderStateMix
       },
     );
   }
+}
+
+/// Medalha grande que gira com o dedo: na frente, a gravação; nas costas, quem
+/// ganhou e quando.
+class MedalCoin extends StatefulWidget {
+  final Achievement badge;
+  final double size;
+  final List<String> back;
+  const MedalCoin({super.key, required this.badge, this.size = 210, this.back = const []});
+
+  @override
+  State<MedalCoin> createState() => _MedalCoinState();
+}
+
+class _MedalCoinState extends State<MedalCoin> with SingleTickerProviderStateMixin {
+  late final AnimationController _a = AnimationController.unbounded(vsync: this);
+  bool _started = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    _started = true;
+    if (!widget.badge.unlocked || !motionOn(context)) return;
+    _a.value = -math.pi * 2;
+    _a.animateTo(0, duration: const Duration(milliseconds: 1500), curve: Curves.easeOutCubic);
+  }
+
+  @override
+  void dispose() {
+    _a.dispose();
+    super.dispose();
+  }
+
+  void _settle(double v) {
+    // Para sempre de frente ou de costas.
+    final to = ((_a.value + v * 0.22) / math.pi).roundToDouble() * math.pi;
+    if (!motionOn(context)) {
+      _a.value = to;
+      return;
+    }
+    _a.animateWith(SpringSimulation(const SpringDescription(mass: 1, stiffness: 60, damping: 11), _a.value, to, v));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.badge, w = widget.size;
+    final size = Size(w, BadgeMedal.heightFor(w));
+    if (!b.unlocked) return BadgeMedal(badge: b, size: w);
+    final c = MedalPainter.center(size);
+    final pivot = Alignment(0, c.dy / size.height * 2 - 1);
+    return Semantics(
+      label: '${b.title}. Arraste para girar e ver as costas.',
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () => _settle(math.pi / 0.22),
+        onHorizontalDragStart: (_) => _a.stop(),
+        onHorizontalDragUpdate: (d) => _a.value += d.delta.dx * 0.014,
+        onHorizontalDragEnd: (d) => _settle((d.primaryVelocity ?? 0) * 0.006),
+        child: SizedBox(
+          width: w * 1.3,
+          child: Center(
+            child: SizedBox.fromSize(
+              size: size,
+              child: AnimatedBuilder(
+                animation: _a,
+                builder: (context, _) {
+                  final a = _a.value;
+                  final front = math.cos(a) >= 0;
+                  Matrix4 at(double z) => Matrix4.identity()
+                    ..setEntry(3, 2, 0.0011)
+                    ..rotateY(a)
+                    ..translateByDouble(0, 0, z, 1);
+                  Widget face(double z, CustomPainter p, {bool flip = false}) => Transform(
+                        transform: flip ? (at(z)..rotateY(math.pi)) : at(z),
+                        alignment: pivot,
+                        child: CustomPaint(size: size, painter: p),
+                      );
+                  final edge = _EdgePainter(b);
+                  final half = w * 0.022;
+                  return Stack(
+                    children: [
+                      CustomPaint(size: size, painter: MedalPainter(b, part: MedalPart.ribbon)),
+                      // Espessura: discos empilhados entre as duas faces.
+                      for (final k in front ? const [1.0, 0.5, 0.0, -0.5] : const [-1.0, -0.5, 0.0, 0.5]) face(half * k, edge),
+                      front
+                          ? face(-half, MedalPainter(b, part: MedalPart.front, glare: math.sin(a) * 1.2 - 0.9))
+                          : face(half, MedalPainter(b, part: MedalPart.back, back: widget.back, glare: math.sin(a) * 1.2 + 0.9), flip: true),
+                    ],
+                  );
+                },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _EdgePainter extends CustomPainter {
+  final Achievement b;
+  _EdgePainter(this.b);
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawCircle(MedalPainter.center(size), MedalPainter.radius(size.width), Paint()..color = _metals[b.tier.clamp(0, 3)][3]);
+
+  @override
+  bool shouldRepaint(_EdgePainter o) => o.b != b;
 }

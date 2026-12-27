@@ -153,16 +153,7 @@ class _RunCalendarState extends State<RunCalendar> {
             ],
           ),
         ),
-        const SizedBox(height: 16),
-        if (picked.isNotEmpty)
-          for (final a in picked)
-            RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!))))
-        else
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20),
-            child: Text(st.count == 0 ? 'Nenhum treino neste mês.' : 'Toque num dia marcado para ver o treino.', style: TextStyle(fontSize: 14.5, color: p.muted)),
-          ),
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: FigureRow(
@@ -173,6 +164,28 @@ class _RunCalendarState extends State<RunCalendar> {
             ],
           ),
         ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 26, 20, 6),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  st.count == 0
+                      ? 'Nenhum treino neste mês'
+                      : picked.isEmpty
+                          ? 'Treinos de ${Fmt.month(_month)}'
+                          : 'Dia $sel de ${Fmt.month(_month)}',
+                  style: wideStyle(19, color: p.ink, weight: FontWeight.w600),
+                ),
+              ),
+              if (picked.isNotEmpty) TextButton(onPressed: () => setState(() => _day = null), child: const Text('Ver o mês')),
+            ],
+          ),
+        ),
+        for (final (i, a) in (picked.isEmpty ? acts : picked).indexed) ...[
+          if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
+          RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)))),
+        ],
       ],
     );
   }

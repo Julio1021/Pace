@@ -135,7 +135,7 @@ class _Mesh {
   late final Float64List foot;
   late final List<Color> color, dark;
   late final List<(int, String)> marks;
-  final Map<String, TextPainter> _labels = {};
+  final Map<String, TextPainter> _labels = {}, _halos = {};
 
   _Mesh(this.p) {
     final n = p.s.length;
@@ -174,6 +174,32 @@ class _Mesh {
         )..layout(),
       );
 
+  TextPainter halo(String t) => _halos.putIfAbsent(
+        t,
+        () => TextPainter(
+          text: TextSpan(
+            text: t,
+            style: numStyle(17, color: Colors.white).copyWith(
+              foreground: Paint()
+                ..style = PaintingStyle.stroke
+                ..strokeWidth = 4
+                ..strokeJoin = StrokeJoin.round
+                ..color = const Color(0xD90A2A20),
+            ),
+          ),
+          textDirection: TextDirection.ltr,
+        )..layout(),
+      );
+
+  /// Alcance do ponto mais alto acima do centro, em raios, na pior rotação.
+  double reach(double rel, double sp, double cp) {
+    var top = 0.0;
+    for (var i = 0; i < x.length; i++) {
+      top = math.max(top, math.sqrt(x[i] * x[i] + y[i] * y[i]) * sp + (0.10 + h[i] * rel) * cp);
+    }
+    return top;
+  }
+
   /// Giro em que os trechos altos ficam atrás e não escondem o resto.
   double get bestYaw {
     var best = 0.5, score = -double.infinity;
@@ -211,12 +237,12 @@ class _SculpturePainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size size) {
-    final cx = size.width / 2, cy = size.height * 0.60;
+    final cx = size.width / 2, cy = size.height * 0.552;
     final c = math.cos(yaw.value), s = math.sin(yaw.value);
     final sp = math.sin(_pitch), cp = math.cos(_pitch);
     // Cabe inteiro na altura, com o Guará em pé no ponto mais alto lá atrás.
     final rel = m.p.height == RouteHeight.laps ? 0.74 : 0.44;
-    final scale = math.min(size.width * 0.365, (cy - 4) / (sp + (0.10 + rel) * cp + 0.50));
+    final scale = math.min(size.width * 0.358, (cy + 12) / (m.reach(rel, sp, cp) * 0.94 + 0.46));
     final tall = scale * rel;
     final up = Curves.easeOutCubic.transform(rise.value);
 
@@ -336,11 +362,20 @@ class _SculpturePainter extends CustomPainter {
       final fade = ((rise.value - 0.6) / 0.4).clamp(0.0, 1.0);
       for (final (i, t) in m.marks) {
         final o = pr(m.x[i], m.y[i], z(i));
+        // O número fica ao lado da fita, na perpendicular: para cima quando dá,
+        // para fora quando a fita sobe reta na tela.
+        final i0 = math.max(0, i - 3), i1 = math.min(n - 1, i + 3);
+        final d = pr(m.x[i1], m.y[i1], z(i1)) - pr(m.x[i0], m.y[i0], z(i0));
+        var nv = d.distance == 0 ? const Offset(0, -1) : Offset(-d.dy, d.dx) / d.distance;
+        if (nv.dy.abs() < 0.35 ? (nv.dx * (o.dx - cx) < 0) : nv.dy > 0) nv = -nv;
         final l = m.label(t);
+        final far = nv.dx.abs() * l.width / 2 + nv.dy.abs() * l.height * 0.36 + 7;
         g.save();
-        g.translate(o.dx, o.dy - 4 - l.height * fade);
+        g.translate(o.dx + nv.dx * far, o.dy + nv.dy * far);
         g.scale(fade);
-        l.paint(g, Offset(-l.width / 2, 0));
+        final at0 = Offset(-l.width / 2, -l.height / 2);
+        m.halo(t).paint(g, at0);
+        l.paint(g, at0);
         g.restore();
       }
       // O mastro fica ao lado, para o Guará não parar em cima dele.

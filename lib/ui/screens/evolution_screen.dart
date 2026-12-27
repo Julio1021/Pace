@@ -165,7 +165,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
         ? null
         : _p == EvoPeriod.year
             // Ano anterior até o mesmo dia (comparação justa no ano em curso).
-            ? PeriodStats.of(Periods.between(acts, prevStart!, DateTime(_year - 1, stop.month, stop.day)))
+            ? PeriodStats.of(Periods.between(acts, prevStart!, _year == now.year ? DateTime(_year - 1, stop.month, stop.day) : DateTime(_year)))
             : PeriodStats.of(Periods.between(acts, start.subtract(span), start));
     final buckets = kmBuckets(acts, start, bucket == Bucket.month && _p == EvoPeriod.year ? DateTime(_year + 1) : stop, bucket);
     final data = [
@@ -193,40 +193,15 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            clipBehavior: Clip.none,
-            children: [
-              for (final e in _labels.entries)
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: PickPill(
-                    text: e.key == EvoPeriod.year && _p == EvoPeriod.year ? '$_year' : e.value,
-                    selected: _p == e.key,
-                    onTap: () async {
-                      if (e.key != EvoPeriod.year) {
-                        setState(() => _p = e.key);
-                        return;
-                      }
-                      final v = await pickChoice<int>(
-                        context,
-                        title: 'Escolha o ano',
-                        value: _year,
-                        options: [for (final y in years) (value: y, label: '$y', hint: null)],
-                      );
-                      if (v != null && mounted) {
-                        setState(() {
-                          _p = EvoPeriod.year;
-                          _year = v.value;
-                        });
-                      }
-                    },
-                  ),
-                ),
-            ],
-          ),
+        PillRow(
+          items: [
+            for (final e in _labels.entries)
+              (
+                text: e.key == EvoPeriod.year && _p == EvoPeriod.year ? '$_year' : e.value,
+                selected: _p == e.key,
+                onTap: () => e.key == EvoPeriod.year ? _pickYear(years) : setState(() => _p = e.key),
+              ),
+          ],
         ),
         const SizedBox(height: 18),
         Row(
@@ -261,7 +236,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
         Text(
           switch (bucket) {
             Bucket.day => 'Quilômetros por dia',
-            Bucket.week => 'Quilômetros por semana, a partir da segunda-feira indicada',
+            Bucket.week => 'Quilômetros por semana, de segunda a domingo',
             Bucket.month => 'Quilômetros por mês',
             Bucket.year => 'Quilômetros por ano',
           },
@@ -300,6 +275,20 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
         ),
       ],
     );
+  }
+
+  Future<void> _pickYear(List<int> years) async {
+    final v = await pickChoice<int>(
+      context,
+      title: 'Escolha o ano',
+      value: _year,
+      options: [for (final y in years) (value: y, label: '$y', hint: null)],
+    );
+    if (v == null || !mounted) return;
+    setState(() {
+      _p = EvoPeriod.year;
+      _year = v.value;
+    });
   }
 
   static List<_Cmp> _compare(PeriodStats cur, PeriodStats? prev, bool bike) {
@@ -435,16 +424,18 @@ class _CmpGrid extends StatelessWidget {
     Widget cell(_Cmp c, {bool big = false}) => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FittedBox(
+            SizedBox(
+              height: (big ? 41 : 31) * MediaQuery.textScalerOf(context).scale(10) / 10,
+              child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
               child: Row(
                 children: [
-                  Text(c.value, style: numStyle(big ? 38 : 29, color: p.ink, height: 1.05)),
+                  Text.rich(numSpan(c.value, big ? 38 : 29, color: p.ink)),
                   if (c.ratio != null) ...[const SizedBox(width: 8), ChangeBadge(ratio: c.ratio, higherIsBetter: c.higherIsBetter)],
                 ],
               ),
-            ),
+            )),
             const SizedBox(height: 1),
             Text(c.label, style: TextStyle(fontSize: 13.5, height: 1.25, fontWeight: FontWeight.w500, color: p.muted)),
           ],

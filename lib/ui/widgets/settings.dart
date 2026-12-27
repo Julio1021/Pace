@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -215,6 +217,90 @@ class SheetBody extends StatelessWidget {
                 child: footer,
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Fileira de cápsulas que rola de lado, de ponta a ponta da tela. A escolhida
+/// entra sozinha na área visível.
+class PillRow extends StatefulWidget {
+  final List<({String text, bool selected, VoidCallback onTap})> items;
+
+  /// Recuo lateral da página, que a fileira atravessa.
+  final double bleed;
+  const PillRow({super.key, required this.items, this.bleed = 20});
+
+  @override
+  State<PillRow> createState() => _PillRowState();
+}
+
+class _PillRowState extends State<PillRow> {
+  final _scroll = ScrollController();
+  final _rowKey = GlobalKey();
+  final _selKey = GlobalKey();
+
+  int get _on => widget.items.indexWhere((e) => e.selected);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _show(animate: false));
+  }
+
+  @override
+  void didUpdateWidget(PillRow old) {
+    super.didUpdateWidget(old);
+    if (old.items.indexWhere((e) => e.selected) != _on || (_on >= 0 && old.items[_on].text != widget.items[_on].text)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _show());
+    }
+  }
+
+  void _show({bool animate = true}) {
+    if (!mounted || !_scroll.hasClients) return;
+    final row = _rowKey.currentContext?.findRenderObject() as RenderBox?;
+    final box = _selKey.currentContext?.findRenderObject() as RenderBox?;
+    if (row == null || box == null) return;
+    final pos = _scroll.position;
+    final x = box.localToGlobal(Offset.zero, ancestor: row).dx + widget.bleed + box.size.width / 2;
+    final to = (x - pos.viewportDimension / 2).clamp(0.0, pos.maxScrollExtent);
+    if (animate && motionOn(context)) {
+      _scroll.animateTo(to, duration: const Duration(milliseconds: 260), curve: Curves.easeOutCubic);
+    } else {
+      _scroll.jumpTo(to);
+    }
+  }
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = MediaQuery.textScalerOf(context).scale(10) / 10;
+    return LayoutBuilder(
+      builder: (context, c) => SizedBox(
+        height: math.max(46, 20 + 18 * k),
+        child: OverflowBox(
+          maxWidth: c.maxWidth + widget.bleed * 2,
+          minWidth: c.maxWidth + widget.bleed * 2,
+          child: SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            padding: EdgeInsets.symmetric(horizontal: widget.bleed),
+            child: Row(
+              key: _rowKey,
+              children: [
+                for (final (i, e) in widget.items.indexed) ...[
+                  if (i > 0) const SizedBox(width: 8),
+                  KeyedSubtree(key: i == _on ? _selKey : null, child: PickPill(text: e.text, selected: e.selected, onTap: e.onTap)),
+                ],
+              ],
+            ),
+          ),
         ),
       ),
     );

@@ -329,7 +329,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
             Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: _headline(a, profile != null)),
             if (profile != null) ...[
               LayoutBuilder(builder: (context, c) {
-                return SizedBox(height: (c.maxWidth * 0.90).clamp(290.0, 460.0), child: _map ? _mapView(b) : _model(profile));
+                return SizedBox(height: (c.maxWidth * 0.95).clamp(300.0, 480.0), child: _map ? _mapView(b) : _model(profile));
               }),
               Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), child: _legend(profile)),
               Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 4), child: _readout(profile, a.isBike)),
@@ -644,22 +644,25 @@ class _Splits extends StatelessWidget {
                   children: [
                     SizedBox(width: 40 * k, child: Text(name, style: numStyle(20, color: p.muted))),
                     Expanded(
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: FractionallySizedBox(
-                          widthFactor: frac,
-                          child: Container(
-                            height: 34 * k.clamp(1.0, 1.4),
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.symmetric(horizontal: 13),
-                            decoration: BoxDecoration(color: best ? PaceColors.mint : const Color(0xFFCDE9DD), borderRadius: BorderRadius.circular(22)),
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(bike ? Fmt.kmh(3600 / pace) : Fmt.pace(pace), style: numStyle(21, color: PaceColors.ink, height: 1)),
+                      child: LayoutBuilder(builder: (context, c) {
+                        final text = Text(bike ? Fmt.kmh(3600 / pace) : Fmt.pace(pace), style: numStyle(21, color: PaceColors.ink, height: 1));
+                        final w = c.maxWidth * frac;
+                        // Faixa curta demais para o número: ele vai ao lado.
+                        final inside = w >= 72 * k;
+                        return Row(
+                          children: [
+                            Container(
+                              width: w,
+                              height: 34 * k.clamp(1.0, 1.4),
+                              alignment: Alignment.centerRight,
+                              padding: inside ? const EdgeInsets.symmetric(horizontal: 13) : EdgeInsets.zero,
+                              decoration: BoxDecoration(color: best ? PaceColors.mint : const Color(0xFFCDE9DD), borderRadius: BorderRadius.circular(22)),
+                              child: inside ? text : null,
                             ),
-                          ),
-                        ),
-                      ),
+                            if (!inside) Padding(padding: const EdgeInsets.only(left: 8), child: text),
+                          ],
+                        );
+                      }),
                     ),
                     SizedBox(
                       width: 58 * k,

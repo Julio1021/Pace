@@ -19,6 +19,7 @@ import 'package:pace/data/import_service.dart';
 import 'package:pace/data/importers.dart';
 import 'package:pace/domain/models.dart';
 import 'package:pace/domain/intro_messages.dart';
+import 'package:pace/services/pcloud.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/state/app_state.dart';
 import 'package:pace/ui/intro_overlay.dart';
@@ -31,7 +32,9 @@ import 'package:pace/services/weather.dart';
 import 'package:pace/ui/screens/home_screen.dart';
 import 'package:pace/ui/screens/reminders_screen.dart';
 import 'package:pace/ui/screens/records_screen.dart';
+import 'package:pace/ui/screens/cloud_backup_screen.dart';
 import 'package:pace/ui/screens/plans_screen.dart';
+import 'package:pace/ui/screens/profile_edit_screen.dart';
 import 'package:pace/ui/screens/achievements_screen.dart';
 import 'package:pace/ui/screens/import_screen.dart';
 import 'package:pace/ui/screens/live_run_screen.dart';
@@ -128,6 +131,19 @@ Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfi
     final app = AppState()..autoBackground = false;
     await app.init(database: db);
     await app.afterChange();
+    if (years) {
+      // Os treinos semeados não têm pontos: os melhores trechos vêm do ritmo.
+      app.efforts = {
+        ...app.efforts,
+        for (final a in app.activities)
+          if ((app.efforts[a.id] ?? const {}).isEmpty && a.paceSecPerKm != null)
+            a.id!: {
+              for (final (m, k) in const [(1000, 0.91), (5000, 0.975), (10000, 0.99), (21097, 1.02)])
+                if (a.distanceM >= m) m: (a.paceSecPerKm! * k * m / 1000).round(),
+            },
+      };
+      await app.saveProfile(app.profile);
+    }
     final rec = Recorder(db: () => app.db, weightKg: () => app.profile.weightForCalc);
     env = _Env(app, rec);
   });
@@ -457,25 +473,33 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('20 etapa 2', (tester) async {
-    final env = await _makeEnv(tester);
+    final env = await _makeEnv(tester, years: true);
     await tester.runAsync(() async {
       await env.app.saveProfile(env.app.profile.copyWith(monthlyGoalKm: 80, yearlyGoalKm: 1000));
       await env.app.startPlan('rumo10k', DateTime.now().subtract(const Duration(days: 9)));
       await env.app.afterChange();
     });
     final shots = <String, (Widget, double)>{
-      '20-recordes': (const RecordsScreen(), 1200),
-      '21-conquistas': (const AchievementsScreen(), 2300),
-      '22-planos': (const PlansScreen(), 1100),
-      '23-plano-detalhe': (PlanDetailScreen(plan: TrainingPlan.byId('rumo10k')!), 1500),
+      '20-recordes': (const RecordsScreen(), 1750),
+      '21-conquistas': (const AchievementsScreen(), 1650),
+      '22-planos': (const PlansScreen(), 1300),
+      '23-plano-detalhe': (PlanDetailScreen(plan: TrainingPlan.byId('rumo10k')!), 1700),
+      '23-plano-novo': (PlanDetailScreen(plan: TrainingPlan.byId('primeiros5k')!), 844),
       '24-lembretes': (const RemindersScreen(), 1000),
+      '35-editar-perfil': (const ProfileEditScreen(), 1100),
     };
     for (final e in shots.entries) {
       await tester.pumpWidget(_wrap(env, e.value.$1));
       await _settle(tester);
       await _shot(tester, e.key, height: e.value.$2);
     }
-    await tester.pumpWidget(_wrap(env, const HomeShell()));
+    // Uma medalha de perto.
+    await tester.pumpWidget(_wrap(env, const AchievementsScreen()));
+    await _settle(tester);
+    await tester.tap(find.text('10 corridas').first);
+    await _settle(tester);
+    await _shot(tester, '21-medalha', height: 844);
+    await tester.pumpWidget(_wrap(env, const HomeShell(key: ValueKey('plano'))));
     await _settle(tester);
     await _shot(tester, '25-inicio-com-plano', height: 1300);
     await _tab(tester, 'Evolução');
@@ -486,6 +510,19 @@ void main() {
     await _shot(tester, '27-calendario', height: 1100);
     await _tab(tester, 'Perfil');
     await _shot(tester, '28-perfil', height: 2200);
+  }, skip: !_enabled);
+
+  testWidgets('34 backup', (tester) async {
+    final env = await _makeEnv(tester);
+    await tester.pumpWidget(_wrap(env, const CloudBackupScreen()));
+    await _shot(tester, '34-backup-fora', height: 844);
+    env.app
+      ..pcloud = _FakeCloud()
+      ..pcloudEmail = 'corredor@exemplo.com'
+      ..lastCloudBackup = DateTime.now().subtract(const Duration(hours: 2))
+      ..lastCloudSize = 31000000;
+    await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('on'))));
+    await _shot(tester, '34-backup', height: 1300);
   }, skip: !_enabled);
 
   testWidgets('29 todas as medalhas', (tester) async {
@@ -507,7 +544,6 @@ void main() {
     await tester.pumpWidget(_wrap(
       env,
       Scaffold(
-        backgroundColor: const Color(0xFF161B23),
         body: SingleChildScrollView(
           padding: const EdgeInsets.all(8),
           child: Wrap(
@@ -519,7 +555,7 @@ void main() {
                   width: 90,
                   child: Column(children: [
                     BadgeMedal(badge: b, size: 80),
-                    Text(b.title, textAlign: TextAlign.center, style: const TextStyle(color: Colors.white, fontSize: 10)),
+                    Text(b.title, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11)),
                   ]),
                 ),
             ],
@@ -645,4 +681,15 @@ void main() {
     await _shot(tester, '45-pedalando');
     rec.state = RecState.idle;
   }, skip: !_enabled);
+}
+
+/// pCloud de mentira para ver a tela conectada.
+class _FakeCloud extends PCloudService {
+  _FakeCloud() : super('x', 'localhost');
+
+  @override
+  Future<List<CloudBackup>> list() async => [
+        for (final (i, h) in const [2, 74, 190].indexed)
+          CloudBackup(i, 'pace_backup_${897 - i * 2}c.zip', 31000000 - i * 240000, DateTime.now().subtract(Duration(hours: h))),
+      ];
 }
