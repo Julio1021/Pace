@@ -19,7 +19,8 @@ Shader _vertical(double y0, double y1, List<Color> c, [List<double>? stops]) =>
 Shader _halo(Offset c, double r, List<Color> colors, [List<double>? stops]) => ui.Gradient.radial(c, math.max(r, 0.01), colors, stops);
 
 /// Céu, brilho do sol ou da lua e estrelas paradas. [yH] é o horizonte.
-void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body}) {
+/// [weight] escurece o alto do céu, para dar apoio a um texto longo.
+void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body, double weight = 0}) {
   final l = info.look;
   final w = s.width;
   final area = Rect.fromLTWH(0, 0, w, yH + 40);
@@ -27,6 +28,14 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body}) {
     Offset.zero & s,
     Paint()..shader = _vertical(0, yH + 8, [l.top, mixC(l.top, l.mid, 0.16), l.mid, l.low], const [0, 0.22, 0.62, 1]),
   );
+
+  if (weight > 0) {
+    final deep = mixC(l.top, const Color(0xFF04141C), 0.55);
+    g.drawRect(
+      Rect.fromLTWH(0, 0, w, yH),
+      Paint()..shader = _vertical(0, yH, [deep.withValues(alpha: weight), deep.withValues(alpha: weight * 0.66), deep.withValues(alpha: 0)], const [0, 0.55, 0.95]),
+    );
+  }
 
   final clear = (1 - info.overcast * 1.05).clamp(0.0, 1.0);
   final stars = l.night * clear;

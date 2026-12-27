@@ -151,21 +151,21 @@ class ShareCard extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: _story ? 92 : 26,
-            height: _story ? 356 : 300,
+            top: _story ? 104 : 30,
+            height: _story ? 356 : 296,
             child: p == null
                 ? Center(child: showGuara ? Guara(pose: GuaraPose.run, size: _story ? 230 : 190) : const SizedBox())
                 : RouteSculpture(profile: p, cursor: _end, running: _still, celebrate: showGuara, guara: showGuara),
           ),
           Positioned(left: 24, right: 24, top: _story ? 44 : 20, child: _brand(Colors.white, soft)),
+          if (highlight != null) Positioned(left: 24, top: _story ? 78 : 50, child: _record()),
           Positioned(
             left: 24,
             right: 24,
-            bottom: _story ? 58 : 20,
+            bottom: _story ? 58 : 18,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (highlight != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: _record()),
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
@@ -206,7 +206,7 @@ class ShareCard extends StatelessWidget {
             left: 24,
             right: 24,
             top: _story ? 214 : 158,
-            height: horizon - (_story ? 214 : 158) + (_story ? -30 : 6),
+            height: horizon - (_story ? 214 : 158) + (_story ? -30 : -2),
             child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A))),
           ),
         if (showGuara) Positioned(right: 26, bottom: _story ? 40 : 18, child: Guara(pose: GuaraPose.run, size: _story ? 128 : 100)),
@@ -266,7 +266,11 @@ class ShareCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FittedBox(fit: BoxFit.fitWidth, child: Text(Fmt.km(a.distanceM), style: numStyle(170, color: ink, height: 0.86))),
+                SizedBox(
+                  height: _story ? 186 : 146,
+                  width: double.infinity,
+                  child: FittedBox(alignment: Alignment.bottomLeft, child: Text(Fmt.km(a.distanceM), style: numStyle(170, color: ink, height: 0.90))),
+                ),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
@@ -284,7 +288,7 @@ class ShareCard extends StatelessWidget {
               left: 24,
               right: showGuara ? 96 : 24,
               top: _story ? 246 : 204,
-              bottom: strip + (_story ? 34 : 14),
+              bottom: strip + (_story ? 34 : (highlight == null ? 14 : 24)),
               child: CustomPaint(painter: _RoutePainter(pts, Colors.white, _story ? 9 : 7.5, end: ink)),
             ),
           Positioned(
@@ -295,7 +299,7 @@ class ShareCard extends StatelessWidget {
             child: ColoredBox(
               color: ink,
               child: Padding(
-                padding: EdgeInsets.fromLTRB(24, 0, 14, _story ? 16 : 0),
+                padding: EdgeInsets.fromLTRB(24, highlight == null ? 0 : 14, 14, _story ? 16 : 0),
                 child: Row(
                   children: [
                     fig(Fmt.duration(a.movingSec), 'tempo'),
@@ -309,7 +313,7 @@ class ShareCard extends StatelessWidget {
             ),
           ),
           if (showGuara) Positioned(right: 14, bottom: strip - 7, child: Guara(pose: GuaraPose.run, size: _story ? 150 : 122, shadow: false)),
-          if (highlight != null) Positioned(left: 24, bottom: strip + 14, child: _record()),
+          if (highlight != null) Positioned(left: 24, bottom: strip - 15, child: _record()),
         ],
       ),
     );
@@ -324,13 +328,13 @@ class ShareCard extends StatelessWidget {
       children: [
         if (pts.length >= 2)
           Positioned(
-            left: 30,
-            right: 30,
-            top: 30,
-            bottom: _story ? 210 : 170,
+            left: 24,
+            right: showGuara ? 88 : 24,
+            top: 24,
+            bottom: _story ? 210 : 172,
             child: CustomPaint(painter: _RoutePainter(pts, PaceColors.mintBright, 6, outline: Colors.white, halo: const Color(0x73000000))),
           ),
-        if (showGuara) Positioned(right: 18, bottom: _story ? 156 : 118, child: Guara(pose: GuaraPose.run, size: 104, shadow: false)),
+        if (showGuara) Positioned(right: 10, bottom: _story ? 168 : 130, child: Guara(pose: GuaraPose.run, size: 108, shadow: false)),
         Positioned(
           left: 26,
           right: 26,
@@ -369,7 +373,7 @@ class _LandscapePainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size s) {
-    paintSky(g, s, horizon, sky, body: Offset(s.width * 0.82, horizon * 0.80));
+    paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, horizon * 0.58), weight: 0.30);
     paintClouds(g, s, horizon, sky, 6.5);
     paintSerra(g, s, horizon, sky);
     paintField(g, s, horizon, sky.look);

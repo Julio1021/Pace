@@ -221,6 +221,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             // teclado sobe), a paisagem sobe junto.
             final anchor = c.maxHeight - 190;
             return Stack(
+              fit: StackFit.expand,
               children: [
                 Positioned.fill(
                   child: CustomMultiChildLayout(

@@ -453,11 +453,18 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('32 retrospectiva', (tester) async {
-    final env = await _makeEnv(tester);
-    final year = DateTime.now().year;
-    await tester.pumpWidget(_wrap(env, YearReviewScreen(year: year)));
+    final env = await _makeEnv(tester, years: true);
+    // Um ano cheio (2021) e, para a maquete da mais longa, o atual.
+    await tester.pumpWidget(_wrap(env, YearReviewScreen(key: const ValueKey('atual'), year: DateTime.now().year)));
     await _settle(tester);
-    for (var i = 0; i < 11; i++) {
+    for (var i = 0; i < 5; i++) {
+      await tester.tapAt(const Offset(330, 420));
+      await _settle(tester);
+    }
+    await _shot(tester, '32-retrospectiva-atual-6');
+    await tester.pumpWidget(_wrap(env, const YearReviewScreen(year: 2021)));
+    await _settle(tester);
+    for (var i = 0; i < 9; i++) {
       await _shot(tester, '32-retrospectiva-${(i + 1).toString().padLeft(2, '0')}');
       await tester.tapAt(const Offset(330, 420));
       await _settle(tester);

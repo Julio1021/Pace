@@ -196,9 +196,9 @@ class MonthArt extends YearArt {
     final show = Curves.easeOutBack.transform(((t - 0.55) / 0.35).clamp(0.0, 1.0));
     if (show <= 0) return;
     final o = peak.top(m.toDouble());
-    final side = o.dx > z.width * 0.72 ? -1.0 : 1.0;
-    // Bandeira no topo.
-    final h = 62 * show;
+    // O Guará fica do lado de dentro da tela, com a mão no mastro.
+    final side = o.dx > z.width * 0.62 ? -1.0 : 1.0;
+    final h = 112 * show;
     g.drawLine(o + const Offset(0, 6), o - Offset(0, h), Paint()
       ..color = Colors.white
       ..strokeWidth = 3
@@ -206,15 +206,15 @@ class MonthArt extends YearArt {
     g.drawPath(
       Path()
         ..moveTo(o.dx, o.dy - h)
-        ..lineTo(o.dx + side * 34, o.dy - h + 11)
-        ..lineTo(o.dx, o.dy - h + 23)
+        ..lineTo(o.dx + side * 40, o.dy - h + 12)
+        ..lineTo(o.dx, o.dy - h + 25)
         ..close(),
       Paint()..color = PaceColors.gold,
     );
     g.save();
-    g.translate(o.dx - side * 26, o.dy + 12);
-    g.scale(0.62 * show * side, 0.62 * show);
-    paintGuara(g, GuaraState.celebrate(0.12), shadow: null);
+    g.translate(o.dx + side * 25, o.dy + 15);
+    g.scale(-0.60 * show * side, 0.60 * show);
+    paintGuara(g, GuaraState.wave(0.38), shadow: null);
     g.restore();
   }
 }
@@ -346,14 +346,11 @@ class DayPainter extends CustomPainter {
   void paint(Canvas g, Size s) {
     final sky = skyAt(day.value);
     final y = s.height * horizon;
-    paintSky(g, s, y, sky);
+    // O sol cruza a tela abaixo do texto, da esquerda para a direita.
+    final p = sky.dayProgress.clamp(0.0, 1.0);
+    final sun = Offset(s.width * (0.12 + 0.76 * p), y * (1.02 - 0.40 * math.sin(math.pi * p)));
+    paintSky(g, s, y, sky, body: sky.sunUp ? sun : null, weight: 0.46);
     paintSerra(g, s, y, sky);
-    // O texto fica no alto: o céu ganha um pouco de peso ali.
-    g.drawRect(
-      Rect.fromLTWH(0, 0, s.width, y),
-      Paint()
-        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, y), [mixC(sky.look.top, const Color(0xFF04141C), 0.55).withValues(alpha: 0.46), mixC(sky.look.top, const Color(0xFF04141C), 0.55).withValues(alpha: 0.30), sky.look.top.withValues(alpha: 0)], const [0, 0.55, 0.95]),
-    );
     paintField(g, s, y, sky.look);
     if (road) paintRoad(g, s, y, sky.look);
   }

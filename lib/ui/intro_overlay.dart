@@ -165,15 +165,8 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
           child: StillScene(
             sceneKey: (skyKey(_sky), anchor.round()),
             paint: (g, s) {
-              paintSky(g, s, horizon, _sky, body: Offset(s.width * 0.84, horizon * 0.70));
+              paintSky(g, s, horizon, _sky, body: Offset(s.width * 0.84, horizon * 0.70), weight: 0.40);
               paintSerra(g, s, horizon, _sky);
-              // Escurece de leve o alto do céu, onde vai o recado.
-              g.drawRect(
-                Rect.fromLTWH(0, 0, s.width, horizon),
-                Paint()
-                  ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [mixC(_sky.look.top, const Color(0xFF04141C), 0.5).withValues(alpha: 0.42), _sky.look.top.withValues(alpha: 0)], stops: const [0.2, 0.86])
-                      .createShader(Rect.fromLTWH(0, 0, s.width, horizon)),
-              );
               paintField(g, s, horizon, _sky.look);
               g.save();
               g.clipRect(Rect.fromLTRB(0, 0, s.width, anchor + 40));

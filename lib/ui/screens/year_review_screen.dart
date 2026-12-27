@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -636,14 +637,16 @@ class YearReviewBanner extends StatelessWidget {
                   child: StillScene(
                     sceneKey: (skyKey(sky), year, app.allActivities.length),
                     paint: (g, s) {
-                      paintSky(g, s, s.height * 0.95, sky, body: Offset(s.width * 0.62, s.height * 0.30));
-                      g.drawRect(
-                        Offset.zero & s,
-                        Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(s.width * 0.8, 0), [mixC(sky.look.top, const Color(0xFF04141C), 0.45).withValues(alpha: 0.55), sky.look.top.withValues(alpha: 0)]),
-                      );
-                      final base = s.height * 0.90, amp = s.height * 0.50;
-                      final tp = TextPainter(text: TextSpan(text: '$year', style: numStyle(s.height * 0.74, color: Colors.white, height: 0.8)), textDirection: TextDirection.ltr)..layout();
-                      tp.paint(g, Offset(s.width - tp.width - 14, base - amp * 0.42 - tp.height));
+                      final base = s.height * 0.90, amp = s.height * 0.46;
+                      paintSky(g, s, s.height * 0.95, sky, body: Offset(s.width * 0.50, s.height * 0.64), weight: 0.44);
+                      // O ano cabe no que sobra ao lado do título.
+                      final tp = TextPainter(text: TextSpan(text: '$year', style: numStyle(100, color: Colors.white, height: 0.8)), textDirection: TextDirection.ltr)..layout();
+                      final q = math.min(s.height * 0.0068, (s.width - 216) / tp.width);
+                      g.save();
+                      g.translate(s.width - tp.width * q - 16, base - amp * 0.46 - tp.height * q);
+                      g.scale(q);
+                      tp.paint(g, Offset.zero);
+                      g.restore();
                       tp.dispose();
                       YearPeak(story, width: s.width, base: base, bottom: s.height, amp: amp).paint(g, base, amp);
                     },
@@ -652,13 +655,13 @@ class YearReviewBanner extends StatelessWidget {
                 Positioned(
                   left: 18,
                   top: 15,
-                  right: 150,
+                  width: 172,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       FittedBox(fit: BoxFit.scaleDown, child: Text('Retrospectiva', style: wideStyle(21, color: Colors.white))),
                       const SizedBox(height: 2),
-                      const Text('Seu ano em um minuto', style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
+                      const Text('Seu ano num minuto', style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
                     ],
                   ),
                 ),
