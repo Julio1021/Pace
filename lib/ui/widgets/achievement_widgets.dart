@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
+import '../../core/theme.dart';
 import '../../domain/achievements.dart';
 import '../../domain/records.dart';
 import 'guara.dart';

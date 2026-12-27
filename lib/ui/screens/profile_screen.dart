@@ -332,7 +332,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   title: 'Avisos de voz na corrida',
                   value: app.voiceEveryKm,
                   options: [
-                    for (final k in VoiceEveryPicker.runOptions)
+                    for (final k in VoiceEveryRow.runOptions)
                       (k, k == 1 ? 'A cada km' : 'A cada $k km', 'Tempo, distância e pace, na voz da Francisca'),
                   ],
                   onChanged: app.setVoiceEveryKm,

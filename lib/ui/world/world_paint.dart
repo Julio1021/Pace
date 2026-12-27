@@ -72,11 +72,10 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body}) {
   }
 }
 
-/// Lua na fase real; no hemisfério sul a parte iluminada fica invertida.
+/// Lua na fase real, vista do hemisfério sul (crescente iluminada à esquerda).
 void _moon(Canvas g, Offset c, double r, SkyInfo info, double alpha) {
   final m = info.moon;
-  const south = true;
-  final right = south ? !m.waxing : m.waxing;
+  final right = !m.waxing;
   final disc = Rect.fromCircle(center: c, radius: r);
   g.drawCircle(c, r, Paint()..color = const Color(0xFF9FB4B4).withValues(alpha: 0.20 * alpha));
   final k = math.cos(math.pi * m.lit); // 1 nova … −1 cheia
