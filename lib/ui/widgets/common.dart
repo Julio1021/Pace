@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import 'pace_ui.dart';
 
 /// Título de seção.
 class SectionTitle extends StatelessWidget {

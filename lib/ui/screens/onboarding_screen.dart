@@ -284,7 +284,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            FittedBox(child: Text('PACE', style: wideStyle(84, color: Colors.white, height: 1))),
+            FittedBox(fit: BoxFit.scaleDown, child: Text('PACE', textScaler: TextScaler.noScaling, style: wideStyle(roomy ? 84 : 50, color: Colors.white, height: 1))),
             if (roomy) ...[
               const SizedBox(height: 6),
               const Text('Cada corrida, bem guardada.', style: TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
