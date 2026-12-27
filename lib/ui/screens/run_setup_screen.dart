@@ -810,44 +810,44 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
 
   Widget _header(AppState app, WeatherNow? w, String phrase, String day, String moment) {
     final wind = w != null && w.windy && !w.wet ? ', vento forte' : '';
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
+        Row(
+          children: [
+            Expanded(
+              child: Text(
                 w == null ? '$day, $moment' : '$day, ${w.tempC.round()}°, ${w.label.toLowerCase()}$wind',
-                style: const TextStyle(fontSize: 14.5, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white),
+                style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white),
               ),
-              const SizedBox(height: 4),
-              Text(phrase, style: wideStyle(26, color: Colors.white)),
-            ],
-          ),
-        ),
-        const SizedBox(width: 12),
-        Opacity(
-          opacity: _applied != null && app.sport == Sport.run ? 0.5 : 1,
-          child: SizedBox(
-            width: 104,
-            child: LaneSwitch<Sport>(
-              onScene: true,
-              iconsOnly: true,
-              height: 46,
-              options: const [
-                (value: Sport.run, label: 'Corrida', icon: Icons.directions_run_rounded),
-                (value: Sport.bike, label: 'Pedal', icon: Icons.directions_bike_rounded),
-              ],
-              value: app.sport,
-              onChanged: (s) {
-                // Com um treino do plano carregado, a modalidade é corrida.
-                if (_applied != null && app.sport == Sport.run) return;
-                app.setSport(s);
-              },
             ),
-          ),
+            const SizedBox(width: 12),
+            Opacity(
+              opacity: _applied != null && app.sport == Sport.run ? 0.5 : 1,
+              child: SizedBox(
+                width: 104,
+                child: LaneSwitch<Sport>(
+                  onScene: true,
+                  iconsOnly: true,
+                  height: 46,
+                  options: const [
+                    (value: Sport.run, label: 'Corrida', icon: Icons.directions_run_rounded),
+                    (value: Sport.bike, label: 'Pedal', icon: Icons.directions_bike_rounded),
+                  ],
+                  value: app.sport,
+                  onChanged: (s) {
+                    // Com um treino do plano carregado, a modalidade é corrida.
+                    if (_applied != null && app.sport == Sport.run) return;
+                    app.setSport(s);
+                  },
+                ),
+              ),
+            ),
+          ],
         ),
+        const SizedBox(height: 2),
+        // Largura toda para a frase: nenhuma palavra quebra no meio.
+        Text(phrase, style: wideStyle(27, color: Colors.white)),
       ],
     );
   }

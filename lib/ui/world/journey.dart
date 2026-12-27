@@ -183,7 +183,7 @@ class _RoadPainter extends CustomPainter {
   void _arch(Canvas g, double x) {
     if (x > 2000 || x < -200) return;
     const half = 118.0;
-    final y0 = top - 118, foot = top + 34;
+    final y0 = top - 162, foot = top + 34;
     final post = Paint()..color = const Color(0xFF0B2019);
     for (final d in const [-1.0, 1.0]) {
       g.drawRRect(RRect.fromRectAndRadius(Rect.fromLTRB(x + d * half - 8, y0, x + d * half + 8, foot), const Radius.circular(4)), post);

@@ -165,7 +165,8 @@ class _Mesh {
     }
     final step = p.km <= 14 ? 1 : (p.km <= 32 ? 5 : 10);
     marks = [
-      for (var k = step; k < p.km - 0.15; k += step) ((k / p.km * (n - 1)).round(), '$k'),
+      // A chegada já tem a bandeira: o último número só entra se couber.
+      for (var k = step; k < p.km - math.max(0.3, p.km * 0.03); k += step) ((k / p.km * (n - 1)).round(), '$k'),
     ];
   }
 

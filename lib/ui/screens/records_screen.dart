@@ -87,7 +87,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   ),
                 ),
                 Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),
-                Positioned(left: c.maxWidth * 0.56, top: horizon + 22 - 78 * 170 / 160, child: Guara(pose: fresh ? GuaraPose.celebrate : GuaraPose.idle, size: 78)),
+                Positioned(left: c.maxWidth * 0.46, top: horizon + 20 - 56 * 170 / 160, child: Guara(pose: fresh ? GuaraPose.celebrate : GuaraPose.idle, size: 56)),
               ],
             ),
           ),

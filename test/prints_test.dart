@@ -575,6 +575,52 @@ void main() {
     await _shot(tester, '29-medalhas', height: 1650);
   }, skip: !_enabled);
 
+  testWidgets('51 telas com fonte grande', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    await tester.runAsync(() async {
+      await env.app.saveProfile(env.app.profile.copyWith(monthlyGoalKm: 80, yearlyGoalKm: 1000));
+      await env.app.startPlan('rumo10k', DateTime.now().subtract(const Duration(days: 9)));
+      await env.app.afterChange();
+    });
+    env.app
+      ..pcloud = _FakeCloud()
+      ..pcloudEmail = 'corredor@exemplo.com'
+      ..lastCloudBackup = DateTime.now().subtract(const Duration(hours: 2))
+      ..lastCloudSize = 31000000;
+    final a = env.app.activities.first;
+    final shots = <String, (Widget, double)>{
+      'recordes': (const RecordsScreen(), 1300),
+      'medalhas': (const AchievementsScreen(), 1300),
+      'planos': (const PlansScreen(), 1300),
+      'plano': (PlanDetailScreen(plan: TrainingPlan.byId('rumo10k')!), 1300),
+      'lembretes': (const RemindersScreen(), 1100),
+      'backup': (const CloudBackupScreen(), 1100),
+      'editar': (const ProfileEditScreen(), 1100),
+      'compartilhar': (ShareRunScreen(activity: a), 760),
+      'cadastro': (const OnboardingScreen(), 760),
+      'retrospectiva': (const YearReviewScreen(year: 2021), 760),
+      'abertura': (
+        IntroOverlay(
+          onDone: () {},
+          message: const IntroMessage(
+            title: 'Bom dia, Júlio!',
+            text: 'Você está a 8,3 km da meta da semana e a 41 km de fechar o seu melhor mês do ano. Hoje pode ser o dia.',
+            tip: 'A maior parte dos treinos deve ser leve, conversando sem perder o fôlego.',
+            tipIsAdvice: true,
+            pose: GuaraPoseHint.run,
+            entrance: IntroEntrance.runIn,
+          ),
+        ),
+        760
+      ),
+    };
+    for (final e in shots.entries) {
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(e.key), child: e.value.$1), textScale: 1.3));
+      await _settle(tester);
+      await _shot(tester, '51-${e.key}', width: 360, height: e.value.$2);
+    }
+  }, skip: !_enabled);
+
   testWidgets('30 compartilhar e anos', (tester) async {
     final env = await _makeEnv(tester, years: true);
     final a = env.app.activities.firstWhere((x) => x.previewPoints.length > 5);

@@ -381,12 +381,12 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
-        Text(
-          s == null ? 'quilômetros' : 'quilômetros desde ${Fmt.month(s)} de ${s.year}',
-          maxLines: 1,
-          overflow: TextOverflow.fade,
-          softWrap: false,
-          style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            s == null ? 'quilômetros' : 'quilômetros desde ${Fmt.month(s)} de ${s.year}',
+            style: const TextStyle(fontSize: 16, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white),
+          ),
         ),
       ],
     );

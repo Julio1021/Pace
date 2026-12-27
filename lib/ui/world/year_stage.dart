@@ -128,9 +128,9 @@ class FlagsArt extends YearArt {
       left -= q;
       final f = rows == 1 ? 1.0 : r / (rows - 1);
       final y = rows == 1 ? (top + bottom) / 2 : top + (bottom - top) * math.pow(f, 1.25);
-      final size = z.width * (rows == 1 ? 0.13 : lerpD(0.050, rows > 3 ? 0.085 : 0.105, f));
+      final size = z.width * (rows == 1 ? 0.13 : lerpD(0.046, rows > 3 ? 0.074 : 0.100, f));
       for (var i = 0; i < q; i++) {
-        final x = z.width * (0.06 + 0.88 * (i + 0.5) / q) + size * 0.4 * (hash01(k * 3 + 1) - 0.5);
+        final x = z.width * (0.06 + 0.88 * (i + 0.5) / q) + size * 0.12 * (hash01(k * 3 + 1) - 0.5);
         final at = ((t * 1.6 - k / math.max(1, n) * 0.6)).clamp(0.0, 1.0);
         k++;
         if (at <= 0) continue;

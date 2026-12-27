@@ -288,13 +288,14 @@ class PaceNavBar extends StatelessWidget {
                                     const SizedBox(height: 3),
                                     PaceGlyph(it.$1, color: index == i ? p.mintText : p.muted, solid: index == i),
                                     const SizedBox(height: 4),
-                                    Text(
-                                      it.$2,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.fade,
-                                      softWrap: false,
-                                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                                      style: TextStyle(fontSize: 12, height: 1.15, fontWeight: index == i ? FontWeight.w700 : FontWeight.w600, color: index == i ? p.mintText : p.muted),
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        it.$2,
+                                        maxLines: 1,
+                                        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                                        style: TextStyle(fontSize: 12, height: 1.15, fontWeight: index == i ? FontWeight.w700 : FontWeight.w600, color: index == i ? p.mintText : p.muted),
+                                      ),
                                     ),
                                   ],
                                 ),
