@@ -269,7 +269,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
     final part = _last ? null : _parts[_i];
     final fade = motionOn(context) ? const Duration(milliseconds: 380) : Duration.zero;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: PaceColors.bgDark),
+      value: systemBars(lightStatus: true, nav: PaceColors.bgDark),
       child: Scaffold(
         backgroundColor: PaceColors.bgDark,
         body: Stack(

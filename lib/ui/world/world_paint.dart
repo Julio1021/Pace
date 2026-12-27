@@ -406,7 +406,7 @@ void paintClouds(Canvas g, Size s, double yH, SkyInfo info, double t) {
 }
 
 /// Estrelas que piscam, estrela cadente, aves e vaga-lumes.
-void paintLife(Canvas g, Size s, double yH, SkyInfo info, double t) {
+void paintLife(Canvas g, Size s, double yH, SkyInfo info, double t, {bool birds = true}) {
   final l = info.look;
   final w = s.width, mo = info.moment;
   final clear = 1 - info.overcast;
@@ -437,7 +437,7 @@ void paintLife(Canvas g, Size s, double yH, SkyInfo info, double t) {
       );
     }
   }
-  if (info.rain <= 0 && info.overcast < 0.7) {
+  if (birds && info.rain <= 0 && info.overcast < 0.7) {
     final c = mixC(l.ridge, const Color(0xFF0C1A22), 0.35).withValues(alpha: 0.6);
     if (mo == SkyMoment.sunrise || mo == SkyMoment.day) {
       final k = (t / 46) % 1;

@@ -118,7 +118,7 @@ class AchievementsScreen extends StatelessWidget {
               Text(b.description, textAlign: TextAlign.center, style: TextStyle(fontSize: 16, height: 1.4, color: p.ink)),
               const SizedBox(height: 6),
               if (b.unlocked)
-                Text('Conquistada em ${Fmt.date(b.unlockedAt!)}. Gire para ver as costas.', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted))
+                Text('Conquistada em ${Fmt.date(b.unlockedAt!)}\nGire a medalha para ver as costas', textAlign: TextAlign.center, style: TextStyle(fontSize: 15, height: 1.4, color: p.muted))
               else ...[
                 const SizedBox(height: 10),
                 LaneBar(progress: b.progress),

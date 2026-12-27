@@ -212,7 +212,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!didPop && _page > 0 && _page < _last) _go(_page - 1);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: PaceColors.bgLight),
+        value: systemBars(lightStatus: true, nav: PaceColors.bgLight),
         child: Scaffold(
           resizeToAvoidBottomInset: false,
           backgroundColor: PaceColors.bgLight,

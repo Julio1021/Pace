@@ -172,14 +172,17 @@ class LivingSky extends StatelessWidget {
   final SkyInfo info;
   final double horizon;
   final bool running;
-  const LivingSky({super.key, required this.info, required this.horizon, this.running = true});
+
+  /// Bando de aves: desligado onde há texto na faixa em que ele passa.
+  final bool birds;
+  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true});
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
         child: SceneClock(
           running: running,
           builder: (context, sec) => RepaintBoundary(
-            child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, sec)),
+            child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, sec)),
           ),
         ),
       );
@@ -188,21 +191,22 @@ class LivingSky extends StatelessWidget {
 class _LivingPainter extends CustomPainter {
   final SkyInfo info;
   final double horizon;
+  final bool birds;
   final ValueListenable<double> sec;
-  _LivingPainter(this.info, this.horizon, this.sec) : super(repaint: sec);
+  _LivingPainter(this.info, this.horizon, this.birds, this.sec) : super(repaint: sec);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     paintClouds(canvas, size, horizon, info, sec.value);
-    paintLife(canvas, size, horizon, info, sec.value);
+    paintLife(canvas, size, horizon, info, sec.value, birds: birds);
     paintWeather(canvas, size, horizon, info, sec.value);
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon;
+  bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon || o.birds != birds;
 }
 
 /// Chave de repintura do céu: muda a cada 5 minutos ou com o clima.

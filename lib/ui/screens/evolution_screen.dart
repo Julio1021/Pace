@@ -97,7 +97,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
                 Positioned.fill(
                   child: StillScene(sceneKey: (skyKey(sky), layout.horizon.round()), paint: (g, s) => paintSky(g, s, layout.horizon, sky, body: Offset(s.width * 0.84, layout.topPad + 104 * layout.k))),
                 ),
-                Positioned.fill(child: LivingSky(info: sky, horizon: layout.horizon)),
+                Positioned.fill(child: LivingSky(info: sky, horizon: layout.horizon, birds: false)),
                 Positioned.fill(
                   child: YearRange(
                     key: _range,
@@ -381,6 +381,7 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(

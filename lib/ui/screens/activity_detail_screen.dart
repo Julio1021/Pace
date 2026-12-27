@@ -59,17 +59,24 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
 
   final _scroll = ScrollController();
   final _onPaper = ValueNotifier<bool>(false);
+
+  /// A folha já aparece no pé da tela (dá a cor da barra de navegação).
+  final _footOnPaper = ValueNotifier<bool>(false);
   final _stageKey = GlobalKey();
 
   @override
   void initState() {
     super.initState();
     _notes = TextEditingController();
-    _scroll.addListener(() {
-      final h = (_stageKey.currentContext?.findRenderObject() as RenderBox?)?.size.height ?? 500;
-      _onPaper.value = _scroll.offset > h - MediaQuery.paddingOf(context).top - kToolbarHeight + 14;
-    });
+    _scroll.addListener(_followSheet);
     _load();
+  }
+
+  void _followSheet() {
+    if (!mounted || !_scroll.hasClients) return;
+    final h = (_stageKey.currentContext?.findRenderObject() as RenderBox?)?.size.height ?? 500;
+    _onPaper.value = _scroll.offset > h - MediaQuery.paddingOf(context).top - kToolbarHeight + 14;
+    _footOnPaper.value = _scroll.offset + _scroll.position.viewportDimension > h + 24;
   }
 
   @override
@@ -80,6 +87,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
     _running.dispose();
     _scroll.dispose();
     _onPaper.dispose();
+    _footOnPaper.dispose();
     _notes.dispose();
     super.dispose();
   }
@@ -93,6 +101,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
       _loading = false;
       _notes.text = b?.activity.notes ?? '';
     });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _followSheet());
     // Assim que a maquete sobe, o Guará refaz o percurso uma vez.
     if (_profile != null && motionOn(context)) {
       _cursor.value = 0;
@@ -263,14 +272,14 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
   }
 
   /// Barra de cima: transparente no palco, papel quando a folha chega nela.
-  Widget _bar(Activity a, ActivityBundle b) => ValueListenableBuilder<bool>(
-        valueListenable: _onPaper,
-        builder: (context, paper, _) {
+  Widget _bar(Activity a, ActivityBundle b) => ListenableBuilder(
+        listenable: Listenable.merge([_onPaper, _footOnPaper]),
+        builder: (context, _) {
           final p = Pal.of(context);
+          final paper = _onPaper.value;
           final ink = paper ? p.ink : Colors.white;
           return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: (paper ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
-                .copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.bg),
+            value: systemBars(lightStatus: !paper, nav: _footOnPaper.value ? p.bg : PaceColors.bgDark),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               color: paper ? p.bg : p.bg.withValues(alpha: 0),
@@ -691,6 +700,15 @@ class _Highlights extends StatelessWidget {
   final bool fresh;
   const _Highlights({required this.activityId, required this.fresh});
 
+  /// A marca que valia antes. Semana e mês crescem a cada treino: se a marca
+  /// anterior já era deste mesmo período, o que conta é quanto ele tinha sem este.
+  static String _beforeText(PersonalRecord now, PersonalRecord? before) {
+    if (before == null) return 'Primeira vez nessa distância';
+    final period = now.kind == RecordKind.biggestWeek || now.kind == RecordKind.biggestMonth;
+    if (period && now.date.isAtSameMomentAs(before.date)) return 'Sem este treino eram ${recordValue(before)}';
+    return 'Antes: ${recordValue(before)}, ${recordWhen(before).toLowerCase()}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -713,7 +731,7 @@ class _Highlights extends StatelessWidget {
         if (b.before != null || hasOthers)
           _Line(
             title: b.now.label,
-            sub: b.before == null ? 'Primeira vez nessa distância' : 'Antes: ${recordValue(b.before!)}, ${recordWhen(b.before!).toLowerCase()}',
+            sub: _beforeText(b.now, b.before),
             value: recordValue(b.now),
             gold: true,
           ),

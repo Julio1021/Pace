@@ -58,6 +58,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         final horizon = boardTop + boardH + 54;
         final sheetTop = horizon + 34;
         return SceneScroll(
+          inTabs: false,
           sceneHeight: sheetTop + 46,
           sheetTop: sheetTop,
           bar: (context, paper) => Row(

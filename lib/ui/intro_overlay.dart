@@ -115,7 +115,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: PaceColors.bgLight),
+      value: systemBars(lightStatus: true, nav: PaceColors.bgLight),
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _close,

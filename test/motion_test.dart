@@ -127,6 +127,41 @@ void main() {
     await _end(tester);
   });
 
+  // A barra de navegação do Android recebe a cor da tela: os botões precisam
+  // contrastar com ela, senão somem.
+  testWidgets('botões do Android legíveis em todas as telas', (tester) async {
+    await _env(tester);
+    void check(String name) {
+      final s = SystemChrome.latestStyle;
+      expect(s, isNotNull, reason: name);
+      final light = s!.systemNavigationBarColor!.computeLuminance() > 0.4;
+      expect(s.systemNavigationBarIconBrightness, light ? Brightness.dark : Brightness.light, reason: name);
+    }
+
+    final a = _app.activities.first;
+    final screens = <String, Widget>{
+      'detalhe': ActivityDetailScreen(activityId: a.id!),
+      'recordes': const RecordsScreen(),
+      'medalhas': const AchievementsScreen(),
+      'planos': const PlansScreen(),
+      'compartilhar': ShareRunScreen(activity: a),
+      'retrospectiva': const YearReviewScreen(year: 2021),
+      'cadastro': const OnboardingScreen(),
+      'abas': const HomeShell(),
+    };
+    for (final e in screens.entries) {
+      await tester.pumpWidget(_host(KeyedSubtree(key: ValueKey(e.key), child: e.value)));
+      await _run(tester, 700);
+      check(e.key);
+    }
+    for (final i in [1, 3, 4, 0]) {
+      await tester.tap(find.byKey(ValueKey('nav-$i')));
+      await _run(tester, 700);
+      check('aba $i');
+    }
+    await _end(tester);
+  });
+
   testWidgets('recordes e medalhas', (tester) async {
     await _env(tester);
     await tester.pumpWidget(_host(const RecordsScreen()));

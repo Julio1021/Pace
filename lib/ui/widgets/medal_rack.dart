@@ -107,11 +107,12 @@ class _MedalRailState extends State<MedalRail> with SingleTickerProviderStateMix
     final k = MediaQuery.textScalerOf(context).scale(10) / 10;
     final got = widget.items.where((b) => b.unlocked).length;
     final medalH = BadgeMedal.heightFor(_medal, hang: true);
-    final line = 24.0 * k;
+    final line = 28.0 * k;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        // O nome é "cortado" na própria barra: as letras se apoiam nela.
+        // Nome e contagem na mesma linha de base, com folga para as pernas do
+        // "p" e do "g" não encostarem na barra.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: SizedBox(
@@ -121,13 +122,13 @@ class _MedalRailState extends State<MedalRail> with SingleTickerProviderStateMix
               children: [
                 Expanded(
                   child: Baseline(
-                    baseline: line - 1.6,
+                    baseline: line - 8 * k,
                     baselineType: TextBaseline.alphabetic,
                     child: Text(widget.title, maxLines: 1, overflow: TextOverflow.visible, softWrap: false, style: wideStyle(21, color: p.ink, height: 1)),
                   ),
                 ),
                 Baseline(
-                  baseline: line - 6 * k,
+                  baseline: line - 8 * k,
                   baselineType: TextBaseline.alphabetic,
                   child: Text('$got de ${widget.items.length}', style: numStyle(18, color: p.muted, weight: FontWeight.w500, height: 1)),
                 ),

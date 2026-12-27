@@ -57,7 +57,7 @@ class _SubPageState extends State<SubPage> {
     final p = Pal.of(context);
     final pad = MediaQuery.paddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.bg),
+      value: systemBars(lightStatus: false, nav: p.bg),
       child: Scaffold(
         body: Column(
           children: [

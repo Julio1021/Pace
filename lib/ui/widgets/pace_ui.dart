@@ -381,6 +381,32 @@ class _LaneBarPainter extends CustomPainter {
   bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.track != track || o.pacer != pacer || o.ink != ink;
 }
 
+/// Quebra um título que não cabe numa linha em duas de tamanho parecido, para
+/// nunca sobrar uma palavra sozinha. Se nem em duas couber, o texto quebra livre.
+String balanceLines(String text, TextStyle style, double maxWidth, TextScaler scaler) {
+  final words = text.split(' ');
+  if (words.length < 3) return text;
+  double wide(String s) {
+    final t = TextPainter(text: TextSpan(text: s, style: style), textDirection: TextDirection.ltr, textScaler: scaler, maxLines: 1)..layout();
+    final w = t.width;
+    t.dispose();
+    return w;
+  }
+
+  if (wide(text) <= maxWidth) return text;
+  var best = text;
+  var least = double.infinity;
+  for (var i = 1; i < words.length; i++) {
+    final a = words.take(i).join(' '), b = words.skip(i).join(' ');
+    final w = math.max(wide(a), wide(b));
+    if (w <= maxWidth && w < least) {
+      least = w;
+      best = '$a\n$b';
+    }
+  }
+  return best;
+}
+
 /// Título de tela, com uma linha de apoio embaixo e ações à direita.
 class ScreenTitle extends StatelessWidget {
   final String title;

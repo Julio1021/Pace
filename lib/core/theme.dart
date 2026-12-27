@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 /// Paleta do PACE: a pista (menta), a noite do estádio (verde quase preto),
 /// o papel (cinza-esverdeado claro) e o laranja do Guará, usado só para
@@ -130,6 +131,21 @@ class Radii {
   static const small = 9.0;
 }
 
+/// Barras do sistema de uma tela. A de navegação (os botões do Android) recebe a
+/// cor do pé da tela, e os botões ficam claros ou escuros conforme essa cor.
+SystemUiOverlayStyle systemBars({required bool lightStatus, required Color nav}) {
+  final darkNav = ThemeData.estimateBrightnessForColor(nav) == Brightness.dark;
+  return SystemUiOverlayStyle(
+    statusBarColor: Colors.transparent,
+    statusBarIconBrightness: lightStatus ? Brightness.light : Brightness.dark,
+    statusBarBrightness: lightStatus ? Brightness.dark : Brightness.light,
+    systemNavigationBarColor: nav,
+    systemNavigationBarDividerColor: nav,
+    systemNavigationBarIconBrightness: darkNav ? Brightness.light : Brightness.dark,
+    systemNavigationBarContrastEnforced: false,
+  );
+}
+
 ThemeData buildTheme(Brightness b) {
   final dark = b == Brightness.dark;
   final pal = Pal(dark);
@@ -203,6 +219,7 @@ ThemeData buildTheme(Brightness b) {
       centerTitle: false,
       titleSpacing: 4,
       titleTextStyle: wideStyle(21, color: pal.ink),
+      systemOverlayStyle: systemBars(lightStatus: dark, nav: pal.bg),
     ),
     cardTheme: CardThemeData(
       color: pal.card,

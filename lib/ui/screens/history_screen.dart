@@ -332,7 +332,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.card),
+      value: systemBars(lightStatus: false, nav: p.card),
       child: Scaffold(body: SafeArea(bottom: false, child: body)),
     );
   }
