@@ -1,0 +1,64 @@
+# Compila só o necessário para ver as telas da reforma de design (sem APK).
+name: Prints do design
+
+on:
+  push:
+    branches: [design]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: design
+  cancel-in-progress: true
+
+jobs:
+  prints:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dependências
+        run: flutter pub get
+
+      - name: Análise do código
+        run: |
+          mkdir -p /tmp/saida
+          set +e
+          flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/saida/analise.txt 2>&1
+          echo "saida=$?" >> "$GITHUB_ENV"
+          tail -40 /tmp/saida/analise.txt
+
+      # Na mensagem do commit, "[prints: 02|05]" gera só as telas escolhidas.
+      - name: Prints das telas
+        if: env.saida == '0'
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          F=$(printf '%s' "$MSG" | sed -n 's/.*\[prints: *\([^]]*\)\].*/\1/p' | head -1)
+          set -o pipefail
+          if [ -n "$F" ]; then
+            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" --name "$F" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
+          else
+            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
+          fi
+
+      - name: Testes
+        if: env.saida == '0' && contains(github.event.head_commit.message, '[testes]')
+        run: flutter test 2>&1 | tee /tmp/saida/testes.txt || echo "testes com falha"
+
+      - name: Guardar na branch "saida-design"
+        if: always()
+        run: |
+          cp test/prints/*.png /tmp/saida/ 2>/dev/null || true
+          cd /tmp/saida
+          git init -q -b saida-design
+          git -c user.name="github-actions" -c user.email="actions@github.com" add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Prints ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" saida-design

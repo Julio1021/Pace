@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -17,18 +16,24 @@ import '../../domain/home_widget_data.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
 import '../../services/recorder.dart';
+import '../../services/weather.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/route_widgets.dart';
-import '../widgets/sky_scene.dart';
-import '../widgets/goal_editor.dart';
+import '../widgets/settings.dart';
+import '../widgets/start_button.dart';
+import '../widgets/start_countdown.dart';
 import '../widgets/voice_every.dart';
-import '../../services/weather.dart';
+import '../world/sky_now.dart';
+import '../world/world_paint.dart';
+import '../world/world_scene.dart';
 import 'live_run_screen.dart';
 
-/// Preparação da corrida: permissões, sinal de GPS e opções.
+/// Preparação do treino: você na linha de largada, com a reta à frente e o
+/// botão embaixo. Permissões, sinal de GPS e opções ficam à mão.
 class RunSetupScreen extends StatefulWidget {
   /// Se a aba está visível (liga a prévia do GPS só quando necessário).
   final bool active;
@@ -62,39 +67,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
   bool _starting = false;
   RunPreset? _applied;
   bool _restored = false;
-
-  // Posições medidas: o bloco do botão fica o mais baixo possível,
-  // logo acima da barra de navegação, e os morros acompanham o botão.
-  final _topKey = GlobalKey();
-  final _btnKey = GlobalKey();
-  final _bottomKey = GlobalKey();
-  double _gapTop = 22;
-  double? _btnCenter;
-
-  /// Espaço reservado para a barra de navegação flutuante (com o botão central).
-  static const _navGap = 122.0;
-
-  void _measure() {
-    if (!mounted || (_scroll.hasClients && _scroll.offset > 0)) return;
-    final top = _topKey.currentContext?.findRenderObject() as RenderBox?;
-    final btn = _btnKey.currentContext?.findRenderObject() as RenderBox?;
-    final block = _bottomKey.currentContext?.findRenderObject() as RenderBox?;
-    if (top == null || btn == null || block == null || !top.hasSize || !btn.hasSize || !block.hasSize) return;
-    final screenH = MediaQuery.of(context).size.height;
-    final topEnd = top.localToGlobal(Offset(0, top.size.height)).dy;
-    final wantTop = math.max(22.0, screenH - _navGap - topEnd - block.size.height);
-    final btnCenterNow = btn.localToGlobal(Offset(0, btn.size.height / 2)).dy;
-    final center = btnCenterNow + (wantTop - _gapTop);
-    if ((wantTop - _gapTop).abs() > 1 || _btnCenter == null || (center - _btnCenter!).abs() > 1) {
-      setState(() {
-        _gapTop = wantTop;
-        _btnCenter = center;
-      });
-    }
-  }
   String? _savedSnap;
-  final _scroll = ScrollController();
-  final _scrollPos = ValueNotifier<double>(0);
   Timer? _clock;
 
   @override
@@ -103,7 +76,6 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     WidgetsBinding.instance.addObserver(this);
     _refreshStatus();
     _restore();
-    _scroll.addListener(() => _scrollPos.value = _scroll.offset);
     // Atualiza o céu a cada minuto (cores mudam aos poucos).
     _clock = Timer.periodic(const Duration(minutes: 1), (_) {
       if (mounted && widget.active) setState(() {});
@@ -160,19 +132,18 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     app.db.setKv('run_setup', snap);
   }
 
-
+  /// O treino escolhido, em uma frase curta.
   String _summary(AppState app) => [
         _type,
         switch (_goal) {
-          GoalType.none => 'Sem meta',
-          GoalType.distance =>
-            'Meta ${_goalKm == _goalKm.roundToDouble() ? _goalKm.toStringAsFixed(0) : _goalKm.toStringAsFixed(1).replaceAll('.', ',')} km',
-          GoalType.time => 'Meta $_goalMin min',
+          GoalType.none => null,
+          GoalType.distance => 'meta de ${Fmt.kmShort(_goalKm * 1000)} km',
+          GoalType.time => 'meta de $_goalMin min',
         },
-        if (!_voice) 'Sem voz' else 'Voz ${app.sport == Sport.bike ? app.bikeVoiceEveryKm : app.voiceEveryKm} km',
-        if (_ghostMode == 1 && _ghostRunId != null) 'vs fantasma',
-        if (_ghostMode == 2) 'Alvo ${Fmt.pace(_targetPace)}',
-      ].join(' · ');
+        if (_ghostMode == 1 && _ghostRunId != null) 'contra o fantasma',
+        if (_ghostMode == 2) 'alvo ${Fmt.pace(_targetPace)}',
+        if (!_voice) 'sem voz' else 'voz a cada ${app.sport == Sport.bike ? app.bikeVoiceEveryKm : app.voiceEveryKm} km',
+      ].nonNulls.join(', ');
 
   // ---------------- Fantasma ----------------
 
@@ -184,7 +155,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
 
   static String _ghostLabelFor(Activity a) => 'Seu treino de ${Fmt.dayMonth(a.start.toLocal())}';
 
-  /// Escolhe o treino anterior: sugestões (seu melhor na distância da meta) e recentes.
+  /// Escolhe o treino anterior: sugestão (seu melhor na distância da meta) e recentes.
   Future<void> _pickGhostRun(void Function(VoidCallback) upd) async {
     final app = context.read<AppState>();
     final all = app.listFor(app.sport).where((a) => a.preview.isNotEmpty && a.distanceM >= 300).toList();
@@ -205,41 +176,24 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     final picked = await showModalBottomSheet<Activity>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: PaceColors.bgDark,
-      builder: (ctx) => Theme(
-        data: glassTheme,
-        child: SafeArea(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.8),
-            child: ListView(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 16),
-              children: [
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 0, 8, 6),
-                  child: Text('Correr contra qual treino?', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w900, color: Colors.white)),
-                ),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 0, 8, 12),
-                  child: Text('O fantasma refaz esse treino no mesmo ritmo, metro a metro, e aparece no mapa.',
-                      style: TextStyle(color: Color(0xFFB4C0D0), height: 1.35)),
-                ),
-                if (best != null) ...[
-                  const Padding(
-                    padding: EdgeInsets.fromLTRB(8, 4, 8, 6),
-                    child: Text('SUGESTÃO', style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: PaceColors.mintBright)),
-                  ),
-                  _GhostRunTile(a: best, highlight: 'Seu melhor perto de ${Fmt.km(target!, decimals: target % 1000 == 0 ? 0 : 1)} km', onTap: () => Navigator.pop(ctx, best)),
-                  const SizedBox(height: 10),
-                ],
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(8, 4, 8, 6),
-                  child: Text('RECENTES', style: TextStyle(fontSize: 12, letterSpacing: 1.2, fontWeight: FontWeight.w800, color: Color(0xFFB4C0D0))),
-                ),
-                for (final a in recent) _GhostRunTile(a: a, selected: a.id == _ghostRunId, onTap: () => Navigator.pop(ctx, a)),
-              ],
-            ),
-          ),
+      builder: (ctx) => SheetBody(
+        title: 'Correr contra qual treino?',
+        subtitle: 'O fantasma refaz esse treino no mesmo ritmo, metro a metro, e aparece no mapa.',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (best != null) ...[
+              Text('Seu melhor perto de ${Fmt.kmShort(target!)} km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Pal.of(ctx).muted)),
+              const SizedBox(height: 8),
+              SettingGroup(children: [_GhostRunTile(a: best, selected: best.id == _ghostRunId, onTap: () => Navigator.pop(ctx, best))]),
+              const SizedBox(height: 20),
+              Text('Treinos recentes', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: Pal.of(ctx).muted)),
+              const SizedBox(height: 8),
+            ],
+            SettingGroup(children: [
+              for (final a in recent) _GhostRunTile(a: a, selected: a.id == _ghostRunId, onTap: () => Navigator.pop(ctx, a)),
+            ]),
+          ],
         ),
       ),
     );
@@ -249,81 +203,6 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       _ghostRunId = picked.id;
       _ghostRunLabel = _ghostLabelFor(picked);
     });
-  }
-
-  /// Seção "Adversário" do painel de treino.
-  Widget _ghostSection(AppState app, void Function(VoidCallback) upd) {
-    final muted = const Pal(true).muted;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Text('Adversário', style: glassTheme.textTheme.titleSmall),
-              const SizedBox(width: 6),
-              const Opacity(opacity: 0.6, child: Guara(pose: GuaraPose.run, size: 26)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          GoalModePicker<int>(
-            options: const [
-              (0, 'Nenhum', Icons.person_outline_rounded),
-              (1, 'Fantasma', Icons.history_rounded),
-              (2, 'Ritmo-alvo', Icons.speed_rounded),
-            ],
-            value: _ghostMode,
-            onChanged: (m) {
-              if (m == 1 && _ghostRunId == null) {
-                _pickGhostRun(upd);
-              } else {
-                upd(() => _ghostMode = m);
-              }
-            },
-          ),
-          const SizedBox(height: 10),
-          if (_ghostMode == 0)
-            Text('Corra só contra o relógio, ou desafie um treino seu ou um ritmo.', style: TextStyle(fontSize: 12.5, color: muted)),
-          if (_ghostMode == 1)
-            Material(
-              color: Colors.white.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(16),
-              child: ListTile(
-                leading: const Icon(Icons.history_rounded, color: PaceColors.mintBright),
-                title: Text(_ghostRunLabel ?? 'Escolher treino', style: const TextStyle(fontWeight: FontWeight.w800)),
-                subtitle: Text('Você vê quem está na frente e o fantasma no mapa', style: TextStyle(fontSize: 12, color: muted)),
-                trailing: const Text('Trocar', style: TextStyle(color: PaceColors.mintBright, fontWeight: FontWeight.w800)),
-                onTap: () => _pickGhostRun(upd),
-              ),
-            ),
-          if (_ghostMode == 2)
-            Row(
-              children: [
-                IconButton.filledTonal(
-                  tooltip: 'Mais rápido',
-                  onPressed: _targetPace <= 150 ? null : () => upd(() => _targetPace = (_targetPace - 5).clamp(150, 900)),
-                  icon: const Icon(Icons.remove_rounded),
-                ),
-                Expanded(
-                  child: Column(
-                    children: [
-                      Text('${Fmt.pace(_targetPace)} /km', style: numStyle(30, color: Colors.white)),
-                      Text(app.sport == Sport.bike ? '≈ ${Fmt.kmh(3600 / _targetPace)} km/h' : 'avisa se ficar fora por 30 s',
-                          style: TextStyle(fontSize: 12, color: muted)),
-                    ],
-                  ),
-                ),
-                IconButton.filledTonal(
-                  tooltip: 'Mais devagar',
-                  onPressed: _targetPace >= 900 ? null : () => upd(() => _targetPace = (_targetPace + 5).clamp(150, 900)),
-                  icon: const Icon(Icons.add_rounded),
-                ),
-              ],
-            ),
-        ],
-      ),
-    );
   }
 
   /// Clima para as frases do Guará (só se a leitura for recente).
@@ -352,215 +231,167 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     }
   }
 
-  /// Treino e ajustes num painel que sobe de baixo (duas abas).
+  /// Treino e ajustes numa folha que sobe de baixo (duas abas).
   Future<void> _openSettings() async {
     HapticFeedback.selectionClick();
     var tab = 0;
     await showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
-      backgroundColor: PaceColors.bgDark,
-      showDragHandle: true,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
-      builder: (sheetCtx) => Theme(
-        data: glassTheme,
-        child: StatefulBuilder(builder: (context, setSheet) {
-          void upd(VoidCallback fn) {
-            setState(fn);
-            setSheet(() {});
-          }
+      builder: (sheetCtx) => StatefulBuilder(builder: (context, setSheet) {
+        void upd(VoidCallback fn) {
+          setState(fn);
+          setSheet(() {});
+        }
 
-          final app = context.watch<AppState>();
-          return ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.86),
-            child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(16, 0, 16, 16 + MediaQuery.paddingOf(context).bottom),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SegmentedButton<int>(
-                    showSelectedIcon: false,
-                    segments: [
-                      ButtonSegment(
-                        value: 0,
-                        icon: Icon(app.sport == Sport.bike ? Icons.directions_bike_rounded : Icons.directions_run_rounded, size: 18),
-                        label: const Text('Treino'),
-                      ),
-                      ButtonSegment(
-                        value: 1,
-                        icon: const Icon(Icons.tune_rounded, size: 18),
-                        label: Text(app.sport == Sport.bike ? 'Ajustes do pedal' : 'Ajustes da corrida'),
-                      ),
-                    ],
-                    selected: {tab},
-                    onSelectionChanged: (v) => setSheet(() => tab = v.first),
-                  ),
-                  const SizedBox(height: 14),
-                  AnimatedSize(
-                    duration: const Duration(milliseconds: 220),
-                    alignment: Alignment.topCenter,
-                    child: tab == 0
-                        ? GlassCard(
-            tint: 0.6,
-            padding: EdgeInsets.zero,
-            child: Column(
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 14, 0, 4),
-                    child: Text('Tipo de treino', style: glassTheme.textTheme.titleSmall),
-                  ),
-                ),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
-                  child: Row(
-                    children: [
-                      for (final ty in app.sport.types)
-                        Padding(
-                          padding: const EdgeInsets.only(right: 6),
-                          child: _TypePill(
-                            text: ty,
-                            selected: ty == _type,
-                            onTap: () => upd(() => _type = ty),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('Meta', style: glassTheme.textTheme.titleSmall),
-                      const SizedBox(height: 8),
-                      GoalModePicker<GoalType>(
-                        options: const [
-                          (GoalType.none, 'Livre', Icons.all_inclusive_rounded),
-                          (GoalType.distance, 'Distância', Icons.straighten_rounded),
-                          (GoalType.time, 'Tempo', Icons.timer_outlined),
-                        ],
-                        value: _goal,
-                        onChanged: (g) => upd(() => _goal = g),
-                      ),
-                      if (_goal == GoalType.distance)
-                        GoalEditor(byTime: false, value: _goalKm, onChanged: (v) => upd(() => _goalKm = v)),
-                      if (_goal == GoalType.time)
-                        GoalEditor(byTime: true, value: _goalMin.toDouble(), onChanged: (v) => upd(() => _goalMin = v.round())),
-                      if (_goal == GoalType.none)
-                        Padding(
-                          padding: const EdgeInsets.only(top: 10),
-                          child: Text(
-                              app.sport == Sport.bike
-                                  ? 'Sem alvo: pedale o quanto quiser e encerre quando der.'
-                                  : 'Sem alvo: corra o quanto quiser e encerre quando der.',
-                              style: TextStyle(fontSize: 12.5, color: const Pal(true).muted)),
-                        ),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: Colors.white.withValues(alpha: 0.08)),
-                _ghostSection(app, upd),
-              ],
+        final app = context.watch<AppState>();
+        return SheetBody(
+          footer: FilledButton(onPressed: () => Navigator.pop(sheetCtx), child: const Text('Pronto')),
+          header: LaneSwitch<int>(
+            options: [
+              (value: 0, label: 'Treino', icon: null),
+              (value: 1, label: app.sport == Sport.bike ? 'Ajustes do pedal' : 'Ajustes da corrida', icon: null),
+            ],
+            value: tab,
+            onChanged: (v) => setSheet(() => tab = v),
+          ),
+          child: AnimatedSize(
+            duration: const Duration(milliseconds: 220),
+            curve: Curves.easeOutCubic,
+            alignment: Alignment.topCenter,
+            child: tab == 0 ? _trainingTab(app, upd) : _optionsTab(app, upd),
+          ),
+        );
+      }),
+    );
+  }
+
+  Widget _trainingTab(AppState app, void Function(VoidCallback) upd) {
+    final p = Pal.of(context);
+    final bike = app.sport == Sport.bike;
+    final note = TextStyle(fontSize: 14.5, height: 1.4, color: p.muted);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionTitle('Tipo de treino'),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [for (final ty in app.sport.types) PickPill(text: ty, selected: ty == _type, onTap: () => upd(() => _type = ty))],
+        ),
+        const SectionTitle('Meta'),
+        LaneSwitch<GoalType>(
+          options: const [
+            (value: GoalType.none, label: 'Livre', icon: null),
+            (value: GoalType.distance, label: 'Distância', icon: null),
+            (value: GoalType.time, label: 'Tempo', icon: null),
+          ],
+          value: _goal,
+          onChanged: (g) => upd(() => _goal = g),
+        ),
+        const SizedBox(height: 10),
+        switch (_goal) {
+          GoalType.distance => GoalEditor(byTime: false, value: _goalKm, onChanged: (v) => upd(() => _goalKm = v)),
+          GoalType.time => GoalEditor(byTime: true, value: _goalMin.toDouble(), onChanged: (v) => upd(() => _goalMin = v.round())),
+          GoalType.none => Text(bike ? 'Pedale o quanto quiser e encerre quando der.' : 'Corra o quanto quiser e encerre quando der.', style: note),
+        },
+        const SectionTitle('Adversário'),
+        LaneSwitch<int>(
+          options: const [
+            (value: 0, label: 'Nenhum', icon: null),
+            (value: 1, label: 'Fantasma', icon: null),
+            (value: 2, label: 'Ritmo-alvo', icon: null),
+          ],
+          value: _ghostMode,
+          onChanged: (m) {
+            if (m == 1 && _ghostRunId == null) {
+              _pickGhostRun(upd);
+            } else {
+              upd(() => _ghostMode = m);
+            }
+          },
+        ),
+        const SizedBox(height: 10),
+        if (_ghostMode == 0) Text('Só você e o relógio. Ou desafie um treino seu, ou um ritmo.', style: note),
+        if (_ghostMode == 1)
+          SettingGroup(children: [
+            SettingRow(
+              title: _ghostRunLabel ?? 'Escolher treino',
+              subtitle: 'Você vê quem está na frente, e o fantasma corre no mapa',
+              onTap: () => _pickGhostRun(upd),
+              trailing: Text('Trocar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.mintText)),
             ),
-          )
-                        : GlassCard(
-            tint: 0.6,
-            padding: EdgeInsets.zero,
-            child: Column(
+          ]),
+        if (_ghostMode == 2)
+          Padding(
+            padding: const EdgeInsets.only(top: 6),
+            child: Row(
               children: [
-                SwitchListTile(
-                  secondary: const Icon(Icons.verified_user_outlined),
-                  title: const Text('Modo prioridade'),
-                  subtitle: const Text('Confere GPS preciso, bateria e notificações antes de iniciar'),
-                  value: app.priorityMode,
-                  onChanged: (v) => upd(() => app.setPriorityMode(v)),
-                ),
-                const Divider(height: 1),
-                ListTile(
-                  leading: const Icon(Icons.flag_outlined),
-                  title: const Text('Volta automática'),
-                  trailing: DropdownButton<double>(
-                    value: _autoLap,
-                    underline: const SizedBox(),
-                    items: [
-                      const DropdownMenuItem(value: 0.0, child: Text('Desligada')),
-                      const DropdownMenuItem(value: 1000.0, child: Text('A cada 1 km')),
-                      const DropdownMenuItem(value: 5000.0, child: Text('A cada 5 km')),
-                      if (app.sport == Sport.bike || _autoLap == 10000)
-                        const DropdownMenuItem(value: 10000.0, child: Text('A cada 10 km')),
+                _PaceStep(icon: Icons.remove_rounded, label: 'Mais rápido', onTap: _targetPace <= 150 ? null : () => upd(() => _targetPace = (_targetPace - 5).clamp(150, 900))),
+                Expanded(
+                  child: Column(
+                    children: [
+                      Text(Fmt.pace(_targetPace), style: numStyle(64, color: p.ink, height: 1)),
+                      Text(bike ? 'por km, ou ${Fmt.kmh(3600 / _targetPace)} km/h' : 'por km', style: TextStyle(fontSize: 14.5, color: p.muted)),
                     ],
-                    onChanged: (v) => upd(() => _autoLap = v ?? 0),
                   ),
                 ),
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.pause_circle_outline),
-                  title: const Text('Pausa automática'),
-                  subtitle: const Text('Pausa quando você para (semáforo, por exemplo)'),
-                  value: _autoPause,
-                  onChanged: (v) => upd(() => _autoPause = v),
-                ),
-                const Divider(height: 1),
-                Builder(builder: (context) {
-                  final app = context.watch<AppState>();
-                  return ListTile(
-                    leading: const Icon(Icons.campaign_outlined),
-                    title: const Text('Mensagens de incentivo'),
-                    subtitle: Text(app.coachStyle.hint),
-                    trailing: DropdownButton<CoachStyle>(
-                      value: app.coachStyle,
-                      underline: const SizedBox(),
-                      items: [
-                        for (final s in CoachStyle.values)
-                          DropdownMenuItem(value: s, child: Text(s.label.split(' ').first)),
-                      ],
-                      onChanged: (v) {
-                        if (v != null) app.setCoachStyle(v);
-                      },
-                    ),
-                  );
-                }),
-                const Divider(height: 1),
-                SwitchListTile(
-                  secondary: const Icon(Icons.record_voice_over_outlined),
-                  title: const Text('Avisos por voz'),
-                  subtitle: Text(app.sport == Sport.bike ? 'Tempo, distância, velocidade e incentivo' : 'Tempo, distância, pace e incentivo'),
-                  value: _voice,
-                  onChanged: (v) => upd(() => _voice = v),
-                ),
-                if (_voice)
-                  Builder(builder: (context) {
-                    final app = context.watch<AppState>();
-                    return ListTile(
-                      leading: const Icon(Icons.straighten_rounded),
-                      title: const Text('Avisar a cada'),
-                      trailing: app.sport == Sport.bike
-                          ? VoiceEveryPicker(
-                              value: app.bikeVoiceEveryKm,
-                              onChanged: app.setBikeVoiceEveryKm,
-                              options: VoiceEveryPicker.bikeOptions,
-                            )
-                          : VoiceEveryPicker(value: app.voiceEveryKm, onChanged: app.setVoiceEveryKm),
-                    );
-                  }),
+                _PaceStep(icon: Icons.add_rounded, label: 'Mais devagar', onTap: _targetPace >= 900 ? null : () => upd(() => _targetPace = (_targetPace + 5).clamp(150, 900))),
               ],
             ),
           ),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(sheetCtx),
-                    child: const Text('Pronto'),
-                  ),
-                ],
-              ),
-            ),
-          );
-        }),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
+  Widget _optionsTab(AppState app, void Function(VoidCallback) upd) {
+    final bike = app.sport == Sport.bike;
+    return Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 8),
+      child: SettingGroup(
+        children: [
+          SettingSwitch(
+            title: 'Modo prioridade',
+            subtitle: 'Confere GPS preciso, bateria e notificações antes de iniciar',
+            value: app.priorityMode,
+            onChanged: (v) => upd(() => app.setPriorityMode(v)),
+          ),
+          SettingSwitch(
+            title: 'Pausa automática',
+            subtitle: 'Pausa quando você para no semáforo',
+            value: _autoPause,
+            onChanged: (v) => upd(() => _autoPause = v),
+          ),
+          SettingChoice<double>(
+            title: 'Volta automática',
+            value: _autoLap,
+            options: [
+              (value: 0.0, label: 'Desligada', hint: null),
+              (value: 1000.0, label: 'A cada 1 km', hint: null),
+              (value: 5000.0, label: 'A cada 5 km', hint: null),
+              if (bike || _autoLap == 10000) (value: 10000.0, label: 'A cada 10 km', hint: null),
+            ],
+            onChanged: (v) => upd(() => _autoLap = v),
+          ),
+          SettingSwitch(
+            title: 'Avisos por voz',
+            subtitle: bike ? 'Tempo, distância, velocidade e incentivo' : 'Tempo, distância, ritmo e incentivo',
+            value: _voice,
+            onChanged: (v) => upd(() => _voice = v),
+          ),
+          if (_voice)
+            bike
+                ? VoiceEveryRow(value: app.bikeVoiceEveryKm, onChanged: app.setBikeVoiceEveryKm, options: VoiceEveryRow.bikeOptions)
+                : VoiceEveryRow(value: app.voiceEveryKm, onChanged: app.setVoiceEveryKm),
+          SettingChoice<CoachStyle>(
+            title: 'Incentivo',
+            subtitle: app.coachStyle.hint,
+            value: app.coachStyle,
+            options: [for (final s in CoachStyle.values) (value: s, label: s.label.split(' ').first, hint: s.hint)],
+            onChanged: app.setCoachStyle,
+          ),
+        ],
       ),
     );
   }
@@ -570,8 +401,6 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     WidgetsBinding.instance.removeObserver(this);
     _preview?.cancel();
     _clock?.cancel();
-    _scroll.dispose();
-    _scrollPos.dispose();
     super.dispose();
   }
 
@@ -749,97 +578,56 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     final go = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      showDragHandle: true,
-      backgroundColor: PaceColors.bgDark,
-      builder: (ctx) => Theme(
-        data: glassTheme,
-        child: StatefulBuilder(builder: (ctx, set) {
-          final pending = checks.where((c) => !c.ok && c.critical).length;
-          return SafeArea(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(18, 0, 18, 16),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  const Row(
-                    children: [
-                      Icon(Icons.verified_user_rounded, color: PaceColors.mintBright),
-                      SizedBox(width: 10),
-                      Text('Modo prioridade', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: Colors.white)),
-                    ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    pending == 0
-                        ? 'Tudo pronto! A gravação vai até o fim.'
-                        : 'Ajuste ${pending == 1 ? 'este item' : 'estes $pending itens'} para o treino não se perder no meio:',
-                    style: const TextStyle(color: Color(0xFFB8C1D1), height: 1.35),
-                  ),
-                  const SizedBox(height: 12),
-                  for (final c in checks)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Container(
-                        padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white.withValues(alpha: 0.05),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(
-                            color: c.ok
-                                ? PaceColors.mintBright.withValues(alpha: 0.35)
-                                : (c.critical ? PaceColors.orange : Colors.white24),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(
-                              c.ok ? Icons.check_circle_rounded : (c.critical ? Icons.error_outline_rounded : Icons.info_outline_rounded),
-                              color: c.ok ? PaceColors.mintBright : (c.critical ? PaceColors.orange : const Color(0xFFB8C1D1)),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(c.title, style: const TextStyle(fontWeight: FontWeight.w800, color: Colors.white)),
-                                  Text(c.detail, style: const TextStyle(fontSize: 12.5, color: Color(0xFFB8C1D1))),
-                                ],
-                              ),
-                            ),
-                            if (!c.ok)
-                              TextButton(
-                                onPressed: () async {
-                                  await c.fix();
-                                  // Volta dos ajustes do sistema: confere de novo.
-                                  await Future<void>.delayed(const Duration(milliseconds: 400));
-                                  final again = await run();
-                                  set(() => checks = again);
-                                },
-                                child: Text(c.fixLabel),
-                              ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 8),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: Text(pending == 0 ? 'Iniciar' : 'Iniciar mesmo assim'),
-                  ),
-                  TextButton(
-                    onPressed: () async {
-                      final again = await run();
-                      set(() => checks = again);
-                    },
-                    child: const Text('Conferir de novo'),
-                  ),
-                ],
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        final p = Pal.of(ctx);
+        final pending = checks.where((c) => !c.ok && c.critical).length;
+        return SheetBody(
+          title: 'Para gravar até o fim',
+          subtitle: pending == 0
+              ? 'Tudo pronto. O treino não vai se perder no meio.'
+              : 'Falta ajustar ${pending == 1 ? 'um item' : '$pending itens'} no celular.',
+          footer: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(pending == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
+              TextButton(
+                onPressed: () async {
+                  final again = await run();
+                  set(() => checks = again);
+                },
+                child: const Text('Conferir de novo'),
               ),
-            ),
-          );
-        }),
-      ),
+            ],
+          ),
+          child: SettingGroup(
+            children: [
+              for (final c in checks)
+                SettingRow(
+                  leading: Icon(
+                    c.ok ? Icons.check_circle_rounded : (c.critical ? Icons.error_rounded : Icons.info_rounded),
+                    size: 28,
+                    color: c.ok ? p.mintBar : (c.critical ? p.you : p.muted),
+                  ),
+                  title: c.title,
+                  subtitle: c.detail,
+                  trailing: c.ok
+                      ? null
+                      : TextButton(
+                          onPressed: () async {
+                            await c.fix();
+                            // Volta dos ajustes do sistema: confere de novo.
+                            await Future<void>.delayed(const Duration(milliseconds: 400));
+                            final again = await run();
+                            set(() => checks = again);
+                          },
+                          child: Text(c.fixLabel),
+                        ),
+                ),
+            ],
+          ),
+        );
+      }),
     );
     await _refreshStatus();
     return go == true;
@@ -883,7 +671,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       if (!go) return;
     }
     if (!mounted) return;
-    if (!await showStartCountdown(context)) return;
+    if (!await showStartCountdown(context, sky: skyNow(context.read<AppState>(), RunSetupScreen.clock()).sky)) return;
     if (!mounted) return;
     setState(() => _starting = true);
     try {
@@ -934,54 +722,15 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       });
     }
 
-    final cs = Theme.of(context).colorScheme;
-    if (rec.isActive) {
-      return Scaffold(
-        body: SafeArea(
-          child: Center(
-            child: EmptyState(
-              icon: Icons.directions_run,
-              art: const Guara(pose: GuaraPose.run, size: 130),
-              title: 'Corrida em andamento',
-              message: 'Volte para a tela da corrida para ver tempo, distância e controles.',
-              actions: [
-                FilledButton(
-                  onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
-                  child: const Text('Abrir corrida'),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    final quality = GpsFilter.quality(_accuracy);
-    final qColor = _accuracy == null
-        ? cs.onSurfaceVariant
-        : (_accuracy! <= 8 ? Pal.of(context).mintText : (_accuracy! <= 20 ? PaceColors.mintDark : PaceColors.orange));
-
     final now = RunSetupScreen.clock();
     final app = context.watch<AppState>();
-    var lat = SkyInfo.defaultLat, lon = SkyInfo.defaultLon;
-    for (final a in app.activities) {
-      final first = a.preview.split(';').first.split(',');
-      if (first.length == 2) {
-        final la = double.tryParse(first[0]), lo = double.tryParse(first[1]);
-        if (la != null && lo != null) {
-          lat = la;
-          lon = lo;
-          break;
-        }
-      }
-    }
+    final at = skyNow(app, now);
+    final sky = at.sky;
     _persist(app);
-    final w = app.weather;
-    final sky = SkyInfo.at(now, lat: lat, lon: lon).withWeather(w);
     // Previsão do tempo (a cada 30 min, só com a tela visível).
     if (widget.active) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) context.read<AppState>().refreshWeather(lat, lon);
+        if (mounted) context.read<AppState>().refreshWeather(at.lat, at.lon);
       });
     }
     // Treino escolhido num plano: preenche tipo e meta uma vez.
@@ -1001,563 +750,325 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         _goalKm = preset.value;
       }
     }
-    final onSky = sky.onSky;
-    final base = Theme.of(context);
-    final mq = MediaQuery.of(context);
-    // Os morros ficam logo abaixo do botão Iniciar.
-    // Os morros ficam um pouco acima do centro do botão (ele "pousa" na paisagem).
-    final horizon = (_btnCenter ?? mq.padding.top + 264) - 4;
-    WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
-    return Scaffold(
-      backgroundColor: sky.look.ground,
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: SkyScene(info: sky, lat: lat, scroll: _scrollPos, horizon: horizon, animate: widget.active),
-          ),
-          SafeArea(
-            bottom: false,
-            child: Theme(
-              data: base.copyWith(
-                colorScheme: base.colorScheme.copyWith(onSurface: sky.onGround),
-                textTheme: base.textTheme.apply(bodyColor: sky.onGround, displayColor: sky.onGround),
+
+    final bike = app.sport == Sport.bike;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Pal.of(context).card),
+      child: Scaffold(
+        backgroundColor: sky.look.grass,
+        body: LayoutBuilder(builder: (context, c) {
+          final horizon = (c.maxHeight * 0.455).clamp(210.0, 460.0);
+          return Stack(
+            children: [
+              Positioned.fill(
+                child: AnimatedSwitcher(
+                  duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
+                  child: StillScene(
+                    key: ValueKey(bike),
+                    sceneKey: (skyKey(sky), bike, horizon.round()),
+                    paint: (g, s) {
+                      paintSky(g, s, horizon, sky);
+                      paintSerra(g, s, horizon, sky);
+                      paintField(g, s, horizon, sky.look);
+                      bike ? paintRoad(g, s, horizon, sky.look) : paintStraight(g, s, horizon, sky.look);
+                      paintPoles(g, s, horizon, sky.look);
+                    },
+                  ),
+                ),
               ),
-              child: ListView(
-        controller: _scroll,
-        padding: const EdgeInsets.fromLTRB(18, 14, 18, 0),
-        children: [
-          Appear(
-            child: Row(
-              children: [
-                Text(app.sport.verb, style: numStyle(28, color: onSky)),
-                const SizedBox(width: 10),
-                // Sinal do GPS: só um pontinho colorido (toque para ver a precisão).
-                if (_hasPermission && _serviceOn)
-                  Tooltip(
-                    triggerMode: TooltipTriggerMode.tap,
-                    showDuration: const Duration(seconds: 3),
-                    message: _accuracy == null ? 'Procurando GPS…' : 'GPS ${quality.toLowerCase()} · precisão de ${_accuracy!.round()} m',
-                    child: Semantics(
-                      label: _accuracy == null ? 'Procurando GPS' : 'GPS ${quality.toLowerCase()}',
-                      child: Container(
-                        padding: const EdgeInsets.all(5),
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: Colors.white.withValues(alpha: 0.55),
+              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active)),
+              SafeArea(
+                bottom: false,
+                child: LayoutBuilder(
+                  builder: (context, box) => SingleChildScrollView(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: box.maxHeight),
+                      child: IntrinsicHeight(
+                        child: Padding(
+                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              _header(app, sky.weather, sportPhrase(sky.phrase, app.sport), Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label),
+                              const Spacer(),
+                              const SizedBox(height: 24),
+                              if (rec.isActive) _active(rec) else ..._ready(app, now),
+                            ],
+                          ),
                         ),
-                        child: _Blink(color: qColor),
                       ),
                     ),
                   ),
-                const Spacer(),
-                _SportSwitch(
-                  value: app.sport,
-                  onChanged: _applied != null && app.sport == Sport.run
-                      ? null
-                      : (s) {
-                          HapticFeedback.selectionClick();
-                          app.setSport(s);
-                        },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          Appear(
-            key: _topKey,
-            delayMs: 60,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  runSpacing: 4,
-                  children: [
-                    Text('${Fmt.weekdayDate(now.toUtc()).split(',').first} · ${sky.label}',
-                        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: onSky.withValues(alpha: 0.75))),
-                    if (w != null) _WeatherChip(w: w),
-                  ],
-                ),
-                const SizedBox(height: 2),
-                SizedBox(
-                  width: 270,
-                  child: Text(sportPhrase(sky.phrase, app.sport), style: numStyle(30, color: onSky, height: 1.1)),
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: _gapTop),
-          Column(
-            key: _bottomKey,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-          if (!_hasPermission)
-            _Banner(
-              icon: Icons.location_off,
-              color: PaceColors.orange,
-              text: 'Permita a localização para gravar seus treinos com GPS.',
-              action: 'Permitir',
-              onTap: _askLocation,
-            )
-          else if (!_serviceOn)
-            _Banner(
-              icon: Icons.location_disabled,
-              color: PaceColors.orange,
-              text: 'A localização do celular está desligada.',
-              action: 'Ligar',
-              onTap: () async {
-                await Geolocator.openLocationSettings();
-              },
-            ),
-          if (_batteryOk == false) ...[
-            const SizedBox(height: 10),
-            _Banner(
-              icon: Icons.battery_alert,
-              color: PaceColors.blue,
-              text: 'Para não interromper a gravação com a tela bloqueada, desative a otimização de bateria para o PACE.',
-              action: 'Ajustar',
-              onTap: _askBattery,
-            ),
-          ],
-          if (_applied != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
-                decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(color: PaceColors.mint.withValues(alpha: 0.5)),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.event_note_rounded, color: PaceColors.mintDark),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text('Treino do plano · ${_applied!.label}',
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: PaceColors.mintDark)),
-                          Text(
-                            context.read<AppState>().plan?.plan?.sessions[_applied!.sessionIndex].detail ?? '',
-                            style: const TextStyle(fontSize: 13, color: PaceColors.ink, height: 1.3),
-                          ),
-                        ],
-                      ),
-                    ),
-                    IconButton(
-                      tooltip: 'Correr sem o plano',
-                      onPressed: () {
-                        context.read<AppState>().clearPreset();
-                        setState(() {
-                          _applied = null;
-                          _goal = GoalType.none;
-                          _typeBy[Sport.run] = trainingTypes.first;
-                        });
-                      },
-                      icon: const Icon(Icons.close_rounded, color: PaceColors.muted),
-                    ),
-                  ],
                 ),
               ),
+            ],
+          );
+        }),
+      ),
+    );
+  }
+
+  Widget _header(AppState app, WeatherNow? w, String phrase, String day, String moment) {
+    final wind = w != null && w.windy && !w.wet ? ', vento forte' : '';
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                w == null ? '$day, $moment' : '$day, ${w.tempC.round()}°, ${w.label.toLowerCase()}$wind',
+                style: const TextStyle(fontSize: 14.5, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white),
+              ),
+              const SizedBox(height: 4),
+              Text(phrase, style: wideStyle(26, color: Colors.white)),
+            ],
+          ),
+        ),
+        const SizedBox(width: 12),
+        Opacity(
+          opacity: _applied != null && app.sport == Sport.run ? 0.5 : 1,
+          child: SizedBox(
+            width: 104,
+            child: LaneSwitch<Sport>(
+              onScene: true,
+              iconsOnly: true,
+              height: 46,
+              options: const [
+                (value: Sport.run, label: 'Corrida', icon: Icons.directions_run_rounded),
+                (value: Sport.bike, label: 'Pedal', icon: Icons.directions_bike_rounded),
+              ],
+              value: app.sport,
+              onChanged: (s) {
+                // Com um treino do plano carregado, a modalidade é corrida.
+                if (_applied != null && app.sport == Sport.run) return;
+                app.setSport(s);
+              },
             ),
-          Appear(
-            delayMs: 120,
-            child: Center(
-              // Largura extra dos dois lados para a engrenagem caber (e receber o toque).
-              child: Stack(
-                alignment: Alignment.center,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Já existe um treino gravando: o botão volta para ele.
+  Widget _active(Recorder rec) => Padding(
+        padding: const EdgeInsets.only(bottom: 20),
+        child: Slab(
+          color: const Color(0xE607140F),
+          radius: Radii.sheet,
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
                 children: [
-                  const SizedBox(width: 290, height: 176),
-                  Builder(builder: (context) {
-                if (app.sport == Sport.bike) {
-                  final wk = PeriodStats.of(Periods.between(app.rides, Periods.weekStart(now), now.add(const Duration(days: 1)))).distanceM;
-                  final caption = wk <= 0 ? 'Bora pedalar?' : '${Fmt.km(wk, decimals: 1)} km\npedalados na semana';
-                  return _StartButton(key: _btnKey, onTap: _starting ? null : () => _start(), progress: 0, caption: caption, bike: true);
-                }
-                final goal = app.profile.weeklyGoalKm;
-                final km = app.weekStats(now).distanceM / 1000;
-                final prog = goal > 0 ? km / goal : 0.0;
-                final caption = goal <= 0
-                    ? 'Bora correr?'
-                    : prog >= 1
-                        ? 'Meta da semana\nbatida!'
-                        : '${Fmt.km(km * 1000, decimals: 1)} de '
-                            '${goal == goal.roundToDouble() ? goal.toInt() : Fmt.km(goal * 1000, decimals: 1)} km\nna semana';
-                return _StartButton(key: _btnKey, onTap: _starting ? null : () => _start(), progress: prog, caption: caption);
-              }),
-                  // Engrenagem: abre treino e ajustes.
-                  Positioned(
-                    right: 0,
-                    bottom: 26,
-                    child: IconButton(
-                      key: const ValueKey('run-settings'),
-                      tooltip: 'Treino e ajustes',
-                      onPressed: _openSettings,
-                      icon: Icon(Icons.settings_rounded, size: 30, color: onSky.withValues(alpha: 0.92), shadows: const [
-                        Shadow(color: Color(0x55000000), blurRadius: 8),
-                      ]),
+                  const Guara(pose: GuaraPose.run, size: 84, shadow: false),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('${rec.isBike ? 'Pedal' : 'Corrida'} em andamento', style: wideStyle(18, color: Colors.white)),
+                        Text('${Fmt.km(rec.distance)} km', style: numStyle(40, color: Colors.white, height: 1.1)),
+                      ],
                     ),
                   ),
                 ],
               ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Center(
-            child: _SummaryPill(text: _summary(app), onTap: _openSettings),
-          ),
+              const SizedBox(height: 14),
+              FilledButton(
+                onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
+                child: Text(rec.isBike ? 'Abrir pedal' : 'Abrir corrida'),
+              ),
             ],
           ),
-          SizedBox(height: _navGap),
-        ],
-      ),
+        ),
+      );
+
+  List<Widget> _ready(AppState app, DateTime now) {
+    final bike = app.sport == Sport.bike;
+    final double prog;
+    final String caption, say;
+    if (bike) {
+      final wk = PeriodStats.of(Periods.between(app.rides, Periods.weekStart(now), now.add(const Duration(days: 1)))).distanceM;
+      prog = 0;
+      caption = wk <= 0 ? '' : '${Fmt.kmShort(wk)} km na semana';
+      say = 'Iniciar pedal. $caption';
+    } else {
+      final goal = app.profile.weeklyGoalKm;
+      final km = app.weekStats(now).distanceM / 1000;
+      prog = goal > 0 ? km / goal : 0;
+      caption = goal <= 0 ? '' : (prog >= 1 ? 'Meta batida' : '${Fmt.kmShort(km * 1000)} de ${Fmt.kmShort(goal * 1000)} km');
+      say = 'Iniciar corrida. Na semana: $caption';
+    }
+    return [
+      if (!_hasPermission)
+        _Notice(text: 'Permita a localização para gravar seus treinos com GPS.', action: 'Permitir', onTap: _askLocation)
+      else if (!_serviceOn)
+        _Notice(
+          text: 'A localização do celular está desligada.',
+          action: 'Ligar',
+          onTap: () async {
+            await Geolocator.openLocationSettings();
+          },
+        ),
+      if (_batteryOk == false)
+        _Notice(
+          text: 'A economia de bateria pode parar a gravação com a tela bloqueada.',
+          action: 'Ajustar',
+          onTap: _askBattery,
+        ),
+      if (_applied != null) _planCard(app),
+      Center(child: _SummaryPill(text: _summary(app), onTap: _openSettings)),
+      const SizedBox(height: 4),
+      Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: const Alignment(-0.35, 0),
+              child: _GpsMeter(accuracy: _hasPermission && _serviceOn ? _accuracy : null, off: !_hasPermission || !_serviceOn),
             ),
           ),
-        ],
-      ),
-    );
-  }
-}
-
-/// Botão grande de iniciar, com pulso suave.
-class _StartButton extends StatefulWidget {
-  final VoidCallback? onTap;
-
-  /// Progresso da meta da semana (0 a 1) e o texto embaixo de "INICIAR".
-  final double progress;
-  final String caption;
-  final bool bike;
-  const _StartButton({super.key, required this.onTap, required this.progress, required this.caption, this.bike = false});
-
-  @override
-  State<_StartButton> createState() => _StartButtonState();
-}
-
-class _StartButtonState extends State<_StartButton> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2400));
-  bool _down = false;
-
-  static const orb = 136.0;
-  static const ring = 152.0;
-  static const box = 176.0;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (motionOn(context)) {
-      if (!_c.isAnimating) _c.repeat();
-    } else {
-      _c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final done = widget.progress >= 1;
-    final orbChild = Container(
-      width: orb,
-      height: orb,
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xF02B3340), Color(0xF5121720)],
-        ),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.16)),
-        boxShadow: [
-          BoxShadow(color: PaceColors.mintBright.withValues(alpha: 0.28), blurRadius: 26, offset: const Offset(0, 8)),
-          const BoxShadow(color: Color(0x330F172A), blurRadius: 10, offset: Offset(0, 4)),
-        ],
-      ),
-      child: Stack(
-        children: [
-          // Reflexo do vidro: um brilho suave no alto, à esquerda.
-          Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                gradient: RadialGradient(
-                  center: const Alignment(-0.45, -0.6),
-                  radius: 0.75,
-                  colors: [Colors.white.withValues(alpha: 0.13), Colors.white.withValues(alpha: 0)],
-                ),
+          StartButton(onTap: _starting ? null : () => _start(), progress: prog, caption: caption, semantics: say),
+          Expanded(
+            child: Align(
+              alignment: const Alignment(0.35, 0),
+              child: _SideAction(
+                key: const ValueKey('run-settings'),
+                icon: Icons.settings_rounded,
+                label: 'Ajustes',
+                tooltip: 'Treino e ajustes',
+                onTap: _openSettings,
               ),
             ),
           ),
-          // Fio de luz na borda de cima.
-          Positioned.fill(child: CustomPaint(painter: _RimPainter())),
-          Center(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Icon(Icons.play_arrow_rounded, size: 44, color: PaceColors.mintBright),
-                Text('INICIAR', style: numStyle(16, color: Colors.white).copyWith(letterSpacing: 2)),
-                const SizedBox(height: 3),
-                SizedBox(
-                  width: 104,
-                  child: Text(
-                    widget.caption,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 11,
-                      height: 1.25,
-                      color: Colors.white.withValues(alpha: 0.75),
-                      fontWeight: FontWeight.w600,
+        ],
+      ),
+    ];
+  }
+
+  Widget _planCard(AppState app) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Panel(
+          padding: const EdgeInsets.fromLTRB(18, 12, 6, 14),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(_applied!.label, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: PaceColors.mintDark)),
+                    const SizedBox(height: 2),
+                    Text(
+                      app.plan?.plan?.sessions[_applied!.sessionIndex].detail ?? '',
+                      style: const TextStyle(fontSize: 15, height: 1.35, color: PaceColors.ink),
                     ),
-                  ),
+                  ],
                 ),
+              ),
+              IconButton(
+                tooltip: 'Correr sem o plano',
+                onPressed: () {
+                  app.clearPreset();
+                  setState(() {
+                    _applied = null;
+                    _goal = GoalType.none;
+                    _typeBy[Sport.run] = trainingTypes.first;
+                  });
+                },
+                icon: const Icon(Icons.close_rounded, color: PaceColors.muted),
+              ),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Aviso que pede uma providência antes da largada.
+class _Notice extends StatelessWidget {
+  final String text;
+  final String action;
+  final VoidCallback onTap;
+  const _Notice({required this.text, required this.action, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.only(bottom: 14),
+        child: Panel(
+          padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
+          child: Row(
+            children: [
+              const Icon(Icons.error_rounded, color: PaceColors.you, size: 26),
+              const SizedBox(width: 12),
+              Expanded(child: Text(text, style: const TextStyle(color: PaceColors.ink, fontSize: 15, height: 1.35))),
+              TextButton(onPressed: onTap, child: Text(action)),
+            ],
+          ),
+        ),
+      );
+}
+
+/// Ação ao lado do botão de largada: ícone solto, com o nome embaixo.
+class _SideAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final String tooltip;
+  final VoidCallback onTap;
+  const _SideAction({super.key, required this.icon, required this.label, required this.tooltip, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: InkResponse(
+          onTap: onTap,
+          radius: 44,
+          child: SizedBox(
+            width: 68,
+            height: 68,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 32, color: Colors.white),
+                const SizedBox(height: 3),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white))),
               ],
             ),
           ),
-        ],
-      ),
-    );
-    return Semantics(
-      button: true,
-      label: '${widget.bike ? 'Iniciar pedal' : 'Iniciar corrida'}. ${widget.caption.replaceAll('\n', ' ')}',
-      child: GestureDetector(
-        onTapDown: (_) => setState(() => _down = true),
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
-        onTap: widget.onTap,
-        child: AnimatedScale(
-          scale: _down ? 0.94 : 1,
-          duration: const Duration(milliseconds: 120),
-          child: AnimatedBuilder(
-            animation: _c,
-            builder: (context, child) {
-              final t = _c.value;
-              return SizedBox(
-                width: box,
-                height: box,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                    // Onda suave saindo do anel.
-                    Container(
-                      width: ring + 24 * t,
-                      height: ring + 24 * t,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: PaceColors.mintBright.withValues(alpha: 0.45 * (1 - t)),
-                          width: 2,
-                        ),
-                      ),
-                    ),
-                    CustomPaint(
-                      size: const Size(ring, ring),
-                      painter: _GoalRingPainter(widget.progress.clamp(0.0, 1.0), done ? 0.6 + 0.4 * (1 - t) : 0),
-                    ),
-                    child!,
-                  ],
-                ),
-              );
-            },
-            child: orbChild,
-          ),
         ),
-      ),
-    );
-  }
-}
-
-class _RimPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = (Offset.zero & size).deflate(1.5);
-    canvas.drawArc(
-      rect,
-      math.pi * 1.1,
-      math.pi * 0.8,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 1.4
-        ..strokeCap = StrokeCap.round
-        ..shader = SweepGradient(
-          startAngle: math.pi * 1.1,
-          endAngle: math.pi * 1.9,
-          colors: [Colors.white.withValues(alpha: 0), Colors.white.withValues(alpha: 0.45), Colors.white.withValues(alpha: 0)],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_RimPainter o) => false;
-}
-
-/// Anel da meta semanal em volta do botão.
-class _GoalRingPainter extends CustomPainter {
-  final double progress;
-  final double glow;
-  _GoalRingPainter(this.progress, this.glow);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final c = size.center(Offset.zero);
-    final r = size.width / 2 - 4;
-    canvas.drawCircle(
-      c,
-      r,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..color = Colors.white.withValues(alpha: 0.32),
-    );
-    if (progress <= 0) return;
-    final rect = Rect.fromCircle(center: c, radius: r);
-    if (glow > 0) {
-      canvas.drawCircle(
-        c,
-        r,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 14
-          ..color = PaceColors.mintBright.withValues(alpha: 0.25 * glow)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 6),
       );
-    }
-    canvas.drawArc(
-      rect,
-      -math.pi / 2,
-      2 * math.pi * progress,
-      false,
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 6
-        ..strokeCap = StrokeCap.round
-        ..shader = const SweepGradient(
-          startAngle: -math.pi / 2,
-          endAngle: 3 * math.pi / 2,
-          colors: [Color(0xFF14B887), PaceColors.mintBright, Color(0xFF14B887)],
-        ).createShader(rect),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_GoalRingPainter o) => o.progress != progress || o.glow != glow;
 }
 
-/// Contagem 3-2-1 com o Guará correndo; um toque cancela. Devolve true se completou.
-Future<bool> showStartCountdown(BuildContext context) async {
-  final r = await showGeneralDialog<bool>(
-    context: context,
-    barrierDismissible: false,
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 220),
-    pageBuilder: (ctx, a1, a2) => const _Countdown(),
-    transitionBuilder: (ctx, a, a2, child) => FadeTransition(opacity: a, child: child),
-  );
-  return r ?? false;
+/// Sinal do GPS em arcos; toque para ver a precisão em metros.
+class _GpsMeter extends StatefulWidget {
+  final double? accuracy;
+  final bool off;
+  const _GpsMeter({required this.accuracy, required this.off});
+
+  @override
+  State<_GpsMeter> createState() => _GpsMeterState();
 }
 
-class _Countdown extends StatefulWidget {
-  const _Countdown();
-
-  @override
-  State<_Countdown> createState() => _CountdownState();
-}
-
-class _CountdownState extends State<_Countdown> {
-  int _n = 3;
-  Timer? _t;
-
-  @override
-  void initState() {
-    super.initState();
-    HapticFeedback.mediumImpact();
-    _t = Timer.periodic(const Duration(milliseconds: 850), (_) {
-      if (!mounted) return;
-      if (_n > 1) {
-        setState(() => _n--);
-        HapticFeedback.mediumImpact();
-      } else if (_n == 1) {
-        setState(() => _n = 0);
-        HapticFeedback.heavyImpact();
-      } else {
-        _t?.cancel();
-        Navigator.of(context).pop(true);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    _t?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final motion = motionOn(context);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: () {
-        _t?.cancel();
-        Navigator.of(context).pop(false);
-      },
-      child: Material(
-        color: const Color(0xD90B1220),
-        child: SafeArea(
-          child: Column(
-            children: [
-              const Spacer(flex: 3),
-              AnimatedSwitcher(
-                duration: Duration(milliseconds: motion ? 320 : 0),
-                transitionBuilder: (c, a) => ScaleTransition(
-                  scale: Tween(begin: 1.6, end: 1.0).animate(CurvedAnimation(parent: a, curve: Curves.easeOutBack)),
-                  child: FadeTransition(opacity: a, child: c),
-                ),
-                child: Text(
-                  _n == 0 ? 'Bora!' : '$_n',
-                  key: ValueKey(_n),
-                  style: numStyle(_n == 0 ? 64 : 120, color: _n == 0 ? PaceColors.mintBright : Colors.white),
-                ),
-              ),
-              const SizedBox(height: 24),
-              const Guara(pose: GuaraPose.run, size: 120),
-              const Spacer(flex: 2),
-              Text('Toque para cancelar', style: TextStyle(color: Colors.white.withValues(alpha: 0.7), fontSize: 14)),
-              const SizedBox(height: 36),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-
-/// Ponto piscando (sinal de GPS).
-class _Blink extends StatefulWidget {
-  final Color color;
-  const _Blink({required this.color});
-
-  @override
-  State<_Blink> createState() => _BlinkState();
-}
-
-class _BlinkState extends State<_Blink> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 1600), lowerBound: 0.35, upperBound: 1);
+class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (motionOn(context) && !_c.isAnimating) _c.repeat(reverse: true);
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(_GpsMeter old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    final seek = widget.accuracy == null && !widget.off && motionOn(context);
+    if (seek && !_c.isAnimating) _c.repeat();
+    if (!seek && _c.isAnimating) _c.stop();
   }
 
   @override
@@ -1567,79 +1078,23 @@ class _BlinkState extends State<_Blink> with SingleTickerProviderStateMixin {
   }
 
   @override
-  Widget build(BuildContext context) => FadeTransition(
-        opacity: _c,
-        child: Container(width: 8, height: 8, decoration: BoxDecoration(color: widget.color, shape: BoxShape.circle)),
-      );
-}
-
-/// Pílula do tipo de treino.
-class _TypePill extends StatelessWidget {
-  final String text;
-  final bool selected;
-  final VoidCallback onTap;
-  const _TypePill({required this.text, required this.selected, required this.onTap});
-
-  @override
   Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-        decoration: BoxDecoration(
-          color: selected ? Colors.white : Colors.white.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? Colors.white : Colors.white.withValues(alpha: 0.14)),
-        ),
-        child: Text(text,
-            style: TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 13.5,
-              color: selected ? PaceColors.ink : Colors.white.withValues(alpha: 0.85),
-            )),
-      ),
-      ),
-    );
-  }
-}
-
-/// Clima agora, ao lado do dia da semana.
-class _WeatherChip extends StatelessWidget {
-  final WeatherNow w;
-  const _WeatherChip({required this.w});
-
-  IconData get _icon => switch (w.kind) {
-        WeatherKind.clear => w.hot ? Icons.wb_sunny_rounded : Icons.wb_sunny_outlined,
-        WeatherKind.partly => Icons.wb_cloudy_outlined,
-        WeatherKind.cloudy => Icons.cloud_rounded,
-        WeatherKind.fog => Icons.foggy,
-        WeatherKind.drizzle => Icons.grain_rounded,
-        WeatherKind.rain => Icons.umbrella_rounded,
-        WeatherKind.storm => Icons.thunderstorm_rounded,
-        WeatherKind.snow => Icons.ac_unit_rounded,
-      };
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      label: 'Tempo agora: ${w.label}, ${w.tempC.round()} graus',
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(8, 4, 10, 4),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.88),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
+    final a = widget.accuracy;
+    final level = a == null ? 0 : (a <= 8 ? 3 : (a <= 20 ? 2 : 1));
+    final label = widget.off ? 'Sem GPS' : (a == null ? 'Buscando' : 'GPS ${GpsFilter.quality(a).toLowerCase()}');
+    return Tooltip(
+      triggerMode: TooltipTriggerMode.tap,
+      showDuration: const Duration(seconds: 3),
+      message: widget.off ? 'Localização desligada ou sem permissão' : (a == null ? 'Procurando os satélites' : 'Precisão de ${a.round()} m'),
+      child: SizedBox(
+        width: 68,
+        height: 68,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(_icon, size: 15, color: PaceColors.mintDark),
-            const SizedBox(width: 4),
-            Text('${w.tempC.round()}° · ${w.label}${w.windy && !w.wet ? ' · vento' : ''}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: PaceColors.ink)),
+            CustomPaint(size: const Size(34, 32), painter: _GpsPainter(level, widget.off, _c)),
+            const SizedBox(height: 3),
+            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white))),
           ],
         ),
       ),
@@ -1647,151 +1102,111 @@ class _WeatherChip extends StatelessWidget {
   }
 }
 
-class _Banner extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final String text;
-  final String action;
-  final VoidCallback onTap;
-
-  const _Banner({required this.icon, required this.color, required this.text, required this.action, required this.onTap});
+class _GpsPainter extends CustomPainter {
+  final int level;
+  final bool off;
+  final Animation<double> t;
+  _GpsPainter(this.level, this.off, this.t) : super(repaint: t);
 
   @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.92),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: color.withValues(alpha: 0.35)),
-        boxShadow: const [BoxShadow(color: Color(0x220F172A), blurRadius: 14, offset: Offset(0, 6))],
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: color),
-          const SizedBox(width: 10),
-          Expanded(child: Text(text, style: const TextStyle(color: PaceColors.ink, fontSize: 14, height: 1.3))),
-          TextButton(
-            onPressed: onTap,
-            child: Text(action, style: const TextStyle(color: PaceColors.mintDark, fontWeight: FontWeight.w700)),
-          ),
-        ],
-      ),
-    );
+  void paint(Canvas g, Size s) {
+    final c = Offset(s.width / 2, s.height * 0.86);
+    final dot = level == 0 ? Colors.white.withValues(alpha: off ? 0.5 : 1) : Colors.white;
+    g.drawCircle(c, 3.6, Paint()..color = dot);
+    for (var i = 0; i < 3; i++) {
+      final on = i < level;
+      final seek = level == 0 && !off ? (0.35 + 0.65 * (1 - ((t.value * 3 - i).abs() / 1.2)).clamp(0.0, 1.0)) : 0.35;
+      g.drawArc(
+        Rect.fromCircle(center: c, radius: 9.5 + i * 7.0),
+        -2.36,
+        1.58,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 3.4
+          ..strokeCap = StrokeCap.round
+          ..color = Colors.white.withValues(alpha: on ? 1 : seek),
+      );
+    }
+    if (off) {
+      g.drawLine(const Offset(5, 4), Offset(s.width - 5, s.height - 2), Paint()
+        ..color = PaceColors.youBright
+        ..strokeWidth = 3.2
+        ..strokeCap = StrokeCap.round);
+    }
   }
+
+  @override
+  bool shouldRepaint(_GpsPainter o) => o.level != level || o.off != off;
 }
 
 /// Adapta a frase do céu para o pedal ("correr" vira "pedalar").
 String sportPhrase(String s, Sport sport) {
   if (sport == Sport.run) return s;
   const map = {
-    'Corrida noturna?': 'Pedal noturno?',
+    'Corrida noturna pede roupa refletiva': 'Pedal noturno pede luz e refletivo',
     'Corra com': 'Pedale com',
     'correndo': 'pedalando',
     'correr': 'pedalar',
-    'Use roupa refletiva.': 'Use luz e refletivo.',
   };
   var out = s;
   map.forEach((k, v) => out = out.replaceAll(k, v));
   return out;
 }
 
-/// Seletor Corrida | Pedal (vidro sobre o céu).
-class _SportSwitch extends StatelessWidget {
-  final Sport value;
-  final ValueChanged<Sport>? onChanged;
-  const _SportSwitch({required this.value, required this.onChanged});
-
-  @override
-  Widget build(BuildContext context) {
-    Widget item(Sport s, IconData icon) {
-      final sel = s == value;
-      return Semantics(
-        selected: sel,
-        button: true,
-        label: s.label,
-        child: GestureDetector(
-          onTap: onChanged == null || sel ? null : () => onChanged!(s),
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOutCubic,
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-            decoration: BoxDecoration(
-              color: sel ? PaceColors.bgDark.withValues(alpha: 0.82) : Colors.transparent,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, size: 17, color: sel ? PaceColors.mintBright : PaceColors.ink.withValues(alpha: 0.7)),
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 220),
-                  child: sel
-                      ? Padding(
-                          padding: const EdgeInsets.only(left: 5),
-                          child: Text(s.label,
-                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white)),
-                        )
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-
-    return Opacity(
-      opacity: onChanged == null ? 0.6 : 1,
-      child: Container(
-        padding: const EdgeInsets.all(3),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.62),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.7)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            item(Sport.run, Icons.directions_run_rounded),
-            item(Sport.bike, Icons.directions_bike_rounded),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Resumo do treino escolhido (toque abre a engrenagem).
+/// Resumo do treino escolhido (toque abre os ajustes).
 class _SummaryPill extends StatelessWidget {
   final String text;
   final VoidCallback onTap;
   const _SummaryPill({required this.text, required this.onTap});
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: 'Treino: $text. Toque para ajustar.',
-      child: GestureDetector(
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        label: 'Treino: $text. Toque para ajustar.',
+        excludeSemantics: true,
         onTap: onTap,
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 330),
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          decoration: BoxDecoration(
-            color: PaceColors.bgDark.withValues(alpha: 0.55),
-            borderRadius: BorderRadius.circular(999),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.18)),
-          ),
-          child: Text(
-            text,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Colors.white),
+        child: Material(
+          color: const Color(0xB307211A),
+          borderRadius: BorderRadius.circular(23),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+              child: Text(
+                text,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white),
+              ),
+            ),
           ),
         ),
-      ),
+      );
+}
+
+/// Passo do ritmo-alvo.
+class _PaceStep extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final VoidCallback? onTap;
+  const _PaceStep({required this.icon, required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return IconButton(
+      tooltip: label,
+      onPressed: onTap == null
+          ? null
+          : () {
+              HapticFeedback.selectionClick();
+              onTap!();
+            },
+      style: IconButton.styleFrom(backgroundColor: p.mintSoft, foregroundColor: p.mintText, fixedSize: const Size(58, 58)),
+      icon: Icon(icon, size: 28),
     );
   }
 }
@@ -1810,29 +1225,16 @@ class _Check {
 /// Treino na lista de escolha do fantasma.
 class _GhostRunTile extends StatelessWidget {
   final Activity a;
-  final String? highlight;
   final bool selected;
   final VoidCallback onTap;
-  const _GhostRunTile({required this.a, required this.onTap, this.highlight, this.selected = false});
+  const _GhostRunTile({required this.a, required this.onTap, this.selected = false});
 
   @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Material(
-        color: selected || highlight != null ? PaceColors.mintBright.withValues(alpha: 0.12) : Colors.white.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(16),
-        child: ListTile(
-          onTap: onTap,
-          leading: RouteThumbnail(points: a.previewPoints, size: 42, strokeWidth: 2, color: PaceColors.mintBright),
-          title: Text('${Fmt.kmUnit(a.distanceM)} · ${Fmt.duration(a.movingSec)}', style: const TextStyle(fontWeight: FontWeight.w800)),
-          subtitle: Text(
-            highlight ?? '${Fmt.date(a.start)} · ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
-            style: TextStyle(fontSize: 12.5, color: highlight != null ? PaceColors.mintBright : const Color(0xFFB4C0D0)),
-          ),
-          trailing: selected ? const Icon(Icons.check_circle_rounded, color: PaceColors.mintBright) : null,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => SettingRow(
+        onTap: onTap,
+        leading: RouteThumbnail(points: a.previewPoints, size: 46, strokeWidth: 2.4),
+        title: '${Fmt.km(a.distanceM)} km em ${Fmt.duration(a.movingSec)}',
+        subtitle: '${Fmt.day(a.start, DateTime.now())}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
+        trailing: selected ? Icon(Icons.check_circle_rounded, color: Pal.of(context).mintBar) : null,
+      );
 }

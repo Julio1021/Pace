@@ -1,0 +1,165 @@
+import 'dart:math' as math;
+
+import 'package:flutter/material.dart';
+
+import '../../core/theme.dart';
+import 'pace_ui.dart';
+
+/// Botão de largada: um disco de pista. As raias em volta mostram a volta da
+/// semana; uma onda discreta chama para o toque.
+class StartButton extends StatefulWidget {
+  final VoidCallback? onTap;
+
+  /// Progresso da meta da semana (0 a 1) e a linha embaixo de "Iniciar".
+  final double progress;
+  final String caption;
+  final String semantics;
+  const StartButton({super.key, required this.onTap, required this.progress, required this.caption, required this.semantics});
+
+  static const box = 196.0;
+
+  @override
+  State<StartButton> createState() => _StartButtonState();
+}
+
+class _StartButtonState extends State<StartButton> with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
+  bool _down = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (motionOn(context)) {
+      if (!_c.isAnimating) _c.repeat();
+    } else {
+      _c.stop();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final motion = motionOn(context);
+    return Semantics(
+      button: true,
+      label: widget.semantics,
+      onTap: widget.onTap,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: (_) => setState(() => _down = true),
+        onTapCancel: () => setState(() => _down = false),
+        onTapUp: (_) => setState(() => _down = false),
+        onTap: widget.onTap,
+        child: SizedBox.square(
+          dimension: StartButton.box,
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              if (motion)
+                Positioned.fill(
+                  child: RepaintBoundary(child: CustomPaint(painter: _WavePainter(_c))),
+                ),
+              AnimatedScale(
+                scale: _down ? 0.95 : 1,
+                duration: const Duration(milliseconds: 110),
+                child: SizedBox.square(
+                  dimension: 172,
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      Positioned.fill(child: CustomPaint(painter: _DiscPainter(widget.progress.clamp(0.0, 1.0)))),
+                      SizedBox(
+                        width: 102,
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar', style: wideStyle(23, color: Colors.white, height: 1.1))),
+                            if (widget.caption.isNotEmpty) ...[
+                              const SizedBox(height: 3),
+                              SizedBox(
+                                width: 88,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(widget.caption, maxLines: 1, style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w600, color: Colors.white)),
+                                ),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  final Animation<double> t;
+  _WavePainter(this.t) : super(repaint: t);
+
+  @override
+  void paint(Canvas g, Size s) {
+    final v = Curves.easeOut.transform(t.value);
+    g.drawCircle(
+      s.center(Offset.zero),
+      85 + 12 * v,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2.4
+        ..color = Colors.white.withValues(alpha: 0.65 * (1 - v)),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter o) => false;
+}
+
+class _DiscPainter extends CustomPainter {
+  final double progress;
+  _DiscPainter(this.progress);
+
+  @override
+  void paint(Canvas g, Size s) {
+    final c = s.center(Offset.zero), r = s.width / 2;
+    g.drawCircle(c + const Offset(0, 9), r - 2, Paint()
+      ..color = const Color(0x5204231A)
+      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
+    g.drawCircle(c, r, Paint()..color = Colors.white);
+    g.drawCircle(c, r - 6, Paint()..color = PaceColors.mint);
+    final lane = Paint()
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.1
+      ..color = Colors.white.withValues(alpha: 0.55);
+    for (final k in const [14.5, 23.0]) {
+      g.drawCircle(c, r - k, lane);
+    }
+    if (progress > 0) {
+      g.drawArc(
+        Rect.fromCircle(center: c, radius: r - 18.75),
+        -math.pi / 2,
+        2 * math.pi * progress,
+        false,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 8.5
+          ..color = Colors.white,
+      );
+    }
+    g.drawCircle(c, r - 28, Paint()..color = PaceColors.mintInk);
+  }
+
+  @override
+  bool shouldRepaint(_DiscPainter o) => o.progress != progress;
+}

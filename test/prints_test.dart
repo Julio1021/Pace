@@ -39,7 +39,7 @@ import 'package:pace/ui/screens/onboarding_screen.dart';
 import 'package:pace/ui/screens/run_setup_screen.dart';
 import 'package:pace/ui/shell.dart';
 import 'package:pace/ui/widgets/route_widgets.dart';
-import 'package:pace/ui/widgets/sky_scene.dart';
+import 'package:pace/ui/world/sky.dart';
 import 'package:provider/provider.dart';
 
 import 'helpers.dart';
@@ -60,11 +60,18 @@ Future<void> _loadFonts() async {
   }
   await roboto.load();
   await icons.load();
-  final sg = FontLoader('SpaceGrotesk');
-  for (final f in ['assets/fonts/SpaceGrotesk-Medium.ttf', 'assets/fonts/SpaceGrotesk-Bold.ttf']) {
-    sg.addFont(File(f).readAsBytes().then((b) => ByteData.view(b.buffer)));
+  const own = {
+    'Archivo': ['Regular', 'Medium', 'SemiBold', 'Bold'],
+    'ArchivoWide': ['SemiBold', 'Bold'],
+    'ArchivoNum': ['Medium', 'Bold'],
+  };
+  for (final e in own.entries) {
+    final f = FontLoader(e.key);
+    for (final w in e.value) {
+      f.addFont(File('assets/fonts/${e.key}-$w.ttf').readAsBytes().then((b) => ByteData.view(b.buffer)));
+    }
+    await f.load();
   }
-  await sg.load();
 }
 
 class _Env {

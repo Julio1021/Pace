@@ -1,167 +1,251 @@
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
 
 /// Animações ligadas? (respeita "remover animações" da acessibilidade).
 bool motionOn(BuildContext context) => !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
 
-/// Entrada suave (sobe e aparece), tocada uma única vez.
-class Appear extends StatefulWidget {
-  final Widget child;
-  final int delayMs;
-  const Appear({super.key, required this.child, this.delayMs = 0});
+/// Tema da noite: tela ao vivo, maquete do percurso, painéis sobre o céu.
+final ThemeData nightTheme = buildTheme(Brightness.dark);
 
-  @override
-  State<Appear> createState() => _AppearState();
-}
-
-class _AppearState extends State<Appear> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 550));
-  bool _started = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_started) return;
-    _started = true;
-    if (!motionOn(context)) {
-      _c.value = 1;
-    } else {
-      Future<void>.delayed(Duration(milliseconds: widget.delayMs), () {
-        if (mounted) _c.forward();
-      });
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final curve = CurvedAnimation(parent: _c, curve: Curves.easeOutCubic);
-    return AnimatedBuilder(
-      animation: curve,
-      child: widget.child,
-      builder: (context, child) => Opacity(
-        opacity: curve.value,
-        child: Transform.translate(offset: Offset(0, 14 * (1 - curve.value)), child: child),
-      ),
-    );
-  }
-}
-
-/// Tema escuro usado dentro dos cartões de vidro fumê (textos claros).
-final ThemeData glassTheme = buildTheme(Brightness.dark);
-
-/// Cartão de "vidro fumê": grafite translúcido com brilho diagonal suave,
-/// filete de luz no topo e borda fina. O conteúdo usa o tema escuro.
-class GlassCard extends StatelessWidget {
+/// Peça clara de papel. Sem sombra nem borda: o branco sobre o papel basta.
+class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
+  final Color? color;
   final double radius;
-  final bool blur;
 
-  /// Opacidade do vidro (1 = padrão; menor deixa o fundo aparecer mais).
-  final double tint;
-
-  const GlassCard({
+  const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
     this.onTap,
-    this.radius = 24,
-    this.blur = true,
-    this.tint = 1,
+    this.color,
+    this.radius = Radii.panel,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+        color: color ?? Pal.of(context).card,
+        borderRadius: BorderRadius.circular(radius),
+        clipBehavior: Clip.antiAlias,
+        child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+      );
+}
+
+/// Peça escura (placar), com o tema da noite dentro.
+class Slab extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final double radius;
+  final Color color;
+
+  const Slab({
+    super.key,
+    required this.child,
+    this.padding = const EdgeInsets.all(18),
+    this.onTap,
+    this.radius = Radii.panel,
+    this.color = PaceColors.cardDark,
+  });
+
+  @override
+  Widget build(BuildContext context) => Theme(
+        data: nightTheme,
+        child: Material(
+          color: color,
+          borderRadius: BorderRadius.circular(radius),
+          clipBehavior: Clip.antiAlias,
+          child: DefaultTextStyle.merge(
+            style: const TextStyle(color: Color(0xFFF2FAF6)),
+            child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+          ),
+        ),
+      );
+}
+
+/// Folha de papel que sobe por cima da cena, com o topo arredondado.
+class PaperSheet extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  const PaperSheet({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(20, 24, 20, 0)});
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+        decoration: BoxDecoration(
+          color: Pal.of(context).bg,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
+        ),
+        child: Padding(padding: padding, child: child),
+      );
+}
+
+/// Opção de um [LaneSwitch].
+typedef LaneOption<T> = ({T value, String label, IconData? icon});
+
+/// Seletor em forma de pista: a cápsula corre até a opção tocada.
+class LaneSwitch<T> extends StatelessWidget {
+  final List<LaneOption<T>> options;
+  final T value;
+  final ValueChanged<T> onChanged;
+
+  /// Só o ícone (o rótulo vira dica para o leitor de tela).
+  final bool iconsOnly;
+  final double height;
+
+  /// Sobre a cena, o trilho é escuro e translúcido.
+  final bool onScene;
+
+  const LaneSwitch({
+    super.key,
+    required this.options,
+    required this.value,
+    required this.onChanged,
+    this.iconsOnly = false,
+    this.height = 48,
+    this.onScene = false,
   });
 
   @override
   Widget build(BuildContext context) {
-    final r = BorderRadius.circular(radius);
-    final body = Theme(
-      data: glassTheme,
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          splashColor: Colors.white.withValues(alpha: 0.06),
-          highlightColor: Colors.white.withValues(alpha: 0.04),
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-    final tinted = DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            const Color(0xFF222934).withValues(alpha: 0.84 * tint),
-            const Color(0xFF121720).withValues(alpha: 0.9 * tint),
-          ],
-        ),
-      ),
-      child: DecoratedBox(
-        // Brilho diagonal do vidro.
-        decoration: BoxDecoration(
-          borderRadius: r,
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: const Alignment(0.2, 0.4),
-            colors: [Colors.white.withValues(alpha: 0.10), Colors.white.withValues(alpha: 0.0)],
+    final p = Pal.of(context);
+    final rail = onScene ? const Color(0x8007211A) : p.faint;
+    final pill = onScene ? Colors.white : (p.dark ? PaceColors.mintBright : Colors.white);
+    final on = onScene ? PaceColors.mintDark : (p.dark ? PaceColors.bgDark : p.ink);
+    final off = onScene ? Colors.white : p.muted;
+    final i = math.max(0, options.indexWhere((o) => o.value == value));
+    final n = options.length;
+    final k = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final h = iconsOnly ? height : height * k.clamp(1.0, 1.5);
+    return Container(
+      height: h,
+      decoration: BoxDecoration(color: rail, borderRadius: BorderRadius.circular(h / 2)),
+      padding: const EdgeInsets.all(4),
+      child: Stack(
+        children: [
+          AnimatedAlign(
+            alignment: Alignment(n == 1 ? 0 : -1 + 2 * i / (n - 1), 0),
+            duration: motionOn(context) ? const Duration(milliseconds: 260) : Duration.zero,
+            curve: Curves.easeOutCubic,
+            child: FractionallySizedBox(
+              widthFactor: 1 / n,
+              heightFactor: 1,
+              child: DecoratedBox(decoration: BoxDecoration(color: pill, borderRadius: BorderRadius.circular(h / 2))),
+            ),
           ),
-        ),
-        child: body,
-      ),
-    );
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        borderRadius: r,
-        boxShadow: const [
-          BoxShadow(color: Color(0x1F0F172A), blurRadius: 18, offset: Offset(0, 8)),
-          BoxShadow(color: Color(0x140F172A), blurRadius: 4, offset: Offset(0, 1)),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: r,
-        child: DecoratedBox(
-          position: DecorationPosition.foreground,
-          decoration: BoxDecoration(
-            borderRadius: r,
-            border: Border.all(color: Colors.white.withValues(alpha: 0.09)),
-          ),
-          child: Stack(
-            // Passa a largura do pai: sem isso o vidro encolhia até o conteúdo
-            // e a sombra ficava "sobrando" ao lado (cards Tempo/Pace/kcal).
-            fit: StackFit.passthrough,
+          Row(
             children: [
-              blur ? BackdropFilter(filter: ui.ImageFilter.blur(sigmaX: 10, sigmaY: 10), child: tinted) : tinted,
-              // Filete de luz no topo (borda do vidro).
-              Positioned(
-                left: radius * 0.6,
-                right: radius * 0.6,
-                top: 0,
-                child: Container(
-                  height: 1,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: [
-                      Colors.white.withValues(alpha: 0),
-                      Colors.white.withValues(alpha: 0.28),
-                      Colors.white.withValues(alpha: 0),
-                    ]),
+              for (final (j, o) in options.indexed)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: j == i,
+                    label: iconsOnly ? o.label : null,
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (j == i) return;
+                        HapticFeedback.selectionClick();
+                        onChanged(o.value);
+                      },
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (o.icon != null) Icon(o.icon, size: iconsOnly ? 22 : 18, color: j == i ? on : off),
+                                if (o.icon != null && !iconsOnly) const SizedBox(width: 6),
+                                if (!iconsOnly)
+                                  Text(
+                                    o.label,
+                                    maxLines: 1,
+                                    style: TextStyle(fontSize: 14.5, height: 1.1, fontWeight: j == i ? FontWeight.w700 : FontWeight.w600, color: j == i ? on : off),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                   ),
                 ),
-              ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Número de placar com o nome embaixo.
+class Figure extends StatelessWidget {
+  final String value;
+  final String label;
+  final double size;
+  final Color? color;
+  final CrossAxisAlignment align;
+
+  const Figure({super.key, required this.value, required this.label, this.size = 34, this.color, this.align = CrossAxisAlignment.start});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    return Column(
+      crossAxisAlignment: align,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: switch (align) {
+            CrossAxisAlignment.center => Alignment.center,
+            CrossAxisAlignment.end => Alignment.centerRight,
+            _ => Alignment.centerLeft,
+          },
+          child: Text(value, maxLines: 1, style: numStyle(size, color: color ?? p.ink, height: 1.05)),
         ),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          maxLines: 2,
+          overflow: TextOverflow.ellipsis,
+          textAlign: align == CrossAxisAlignment.center ? TextAlign.center : TextAlign.start,
+          style: TextStyle(fontSize: 13, height: 1.25, color: p.muted, fontWeight: FontWeight.w500),
+        ),
+      ],
+    );
+  }
+}
+
+/// Fileira de números, separados por fios como as raias da pista.
+class FigureRow extends StatelessWidget {
+  final List<Widget> children;
+  final double gap;
+  const FigureRow({super.key, required this.children, this.gap = 14});
+
+  @override
+  Widget build(BuildContext context) {
+    final line = Pal.of(context).border;
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (i, c) in children.indexed) ...[
+            if (i > 0) ...[
+              SizedBox(width: gap * 0.7),
+              Container(width: 1.4, margin: const EdgeInsets.symmetric(vertical: 3), color: line),
+              SizedBox(width: gap),
+            ],
+            Expanded(child: c),
+          ],
+        ],
       ),
     );
   }
@@ -188,7 +272,66 @@ class CountUp extends StatelessWidget {
   }
 }
 
-/// Anel de progresso animado.
+/// Barra de progresso em forma de raia.
+class LaneBar extends StatelessWidget {
+  final double progress; // 0..1
+  final double height;
+  final Color? color;
+  final Color? track;
+
+  /// Marca de "onde deveria estar hoje" (0..1).
+  final double? pacer;
+  const LaneBar({super.key, required this.progress, this.height = 14, this.color, this.track, this.pacer});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final v = progress.clamp(0.0, 1.0);
+    Widget bar(double v) => CustomPaint(
+          size: Size.fromHeight(height),
+          painter: _LaneBarPainter(v, color ?? p.mint, track ?? p.faint, pacer, p.ink),
+        );
+    if (!motionOn(context)) return bar(v);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: v),
+      duration: const Duration(milliseconds: 900),
+      curve: Curves.easeOutCubic,
+      builder: (context, x, _) => bar(x),
+    );
+  }
+}
+
+class _LaneBarPainter extends CustomPainter {
+  final double v;
+  final Color color, track, ink;
+  final double? pacer;
+  _LaneBarPainter(this.v, this.color, this.track, this.pacer, this.ink);
+
+  @override
+  void paint(Canvas g, Size s) {
+    final r = Radius.circular(s.height / 2);
+    final all = RRect.fromRectAndRadius(Offset.zero & s, r);
+    g.drawRRect(all, Paint()..color = track);
+    if (v > 0) {
+      g.save();
+      g.clipRRect(all);
+      g.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, math.max(s.height, s.width * v), s.height), r), Paint()..color = color);
+      g.restore();
+    }
+    final k = pacer;
+    if (k != null && k > 0 && k < 1) {
+      g.drawRRect(
+        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s.width * k, s.height / 2), width: 3, height: s.height + 8), const Radius.circular(1.5)),
+        Paint()..color = ink,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.track != track || o.pacer != pacer || o.ink != ink;
+}
+
+/// Anel de progresso.
 class ProgressRing extends StatelessWidget {
   final double progress; // 0..1
   final double size;
@@ -254,41 +397,6 @@ class _RingPainter extends CustomPainter {
   bool shouldRepaint(_RingPainter o) => o.v != v || o.color != color || o.track != track;
 }
 
-/// Cartão de medida com ícone colorido (tempo, pace, calorias…).
-class MetricCard extends StatelessWidget {
-  final IconData icon;
-  final Color color;
-  final Color soft;
-  final Widget value;
-  final String label;
-
-  const MetricCard({super.key, required this.icon, required this.color, required this.soft, required this.value, required this.label});
-
-  @override
-  Widget build(BuildContext context) {
-    const p = Pal(true);
-    return GlassCard(
-      radius: 20,
-      padding: const EdgeInsets.fromLTRB(12, 14, 10, 14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: soft, borderRadius: BorderRadius.circular(10)),
-            child: Icon(icon, size: 17, color: color),
-          ),
-          const SizedBox(height: 10),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: value),
-          const SizedBox(height: 2),
-          Text(label, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w500)),
-        ],
-      ),
-    );
-  }
-}
-
 /// Selo arredondado (pílula).
 class Pill extends StatelessWidget {
   final String text;
@@ -305,10 +413,10 @@ class Pill extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[Icon(icon, size: 13, color: fg), const SizedBox(width: 5)],
+          if (icon != null) ...[Icon(icon, size: 15, color: fg), const SizedBox(width: 5)],
           Flexible(
             child: Text(text,
-                maxLines: 2, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: fg)),
+                maxLines: 2, style: TextStyle(fontSize: 13, height: 1.2, fontWeight: FontWeight.w600, color: fg)),
           ),
         ],
       ),
@@ -316,25 +424,31 @@ class Pill extends StatelessWidget {
   }
 }
 
-/// Título de tela grande (Space Grotesk).
+/// Título de tela, com uma linha de apoio embaixo e ações à direita.
 class ScreenTitle extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Widget? trailing;
-  const ScreenTitle(this.title, {super.key, this.subtitle, this.trailing});
+  final Color? color;
+  final double size;
+  const ScreenTitle(this.title, {super.key, this.subtitle, this.trailing, this.color, this.size = 27});
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              Text(title, style: wideStyle(size, color: color ?? p.ink)),
               if (subtitle != null)
-                Text(subtitle!, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: p.muted)),
-              Text(title, style: numStyle(28, color: p.ink)),
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(subtitle!, style: TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: color ?? p.muted)),
+                ),
             ],
           ),
         ),
@@ -342,117 +456,6 @@ class ScreenTitle extends StatelessWidget {
       ],
     );
   }
-}
-
-// ---------------------------------------------------------------------------
-// Fundos
-// ---------------------------------------------------------------------------
-
-/// Fundo "Rota viva": o traçado da última corrida desenhado ao fundo, com um
-/// ponto percorrendo o caminho. Sem rota, mostra só o fundo neutro.
-class RouteBackground extends StatefulWidget {
-  final List<List<double>> points;
-  final double height;
-  const RouteBackground({super.key, required this.points, this.height = 620});
-
-  @override
-  State<RouteBackground> createState() => _RouteBackgroundState();
-}
-
-class _RouteBackgroundState extends State<RouteBackground> with TickerProviderStateMixin {
-  late final AnimationController _trace = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
-  late final AnimationController _dot = AnimationController(vsync: this, duration: const Duration(seconds: 14));
-  bool _init = false;
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_init) return;
-    _init = true;
-    if (motionOn(context)) {
-      _trace.forward().then((_) {
-        if (mounted) _dot.repeat();
-      });
-    } else {
-      _trace.value = 1;
-    }
-  }
-
-  @override
-  void dispose() {
-    _trace.dispose();
-    _dot.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Pal.of(context);
-    if (widget.points.length < 2) return const SizedBox.shrink();
-    return IgnorePointer(
-      child: SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: RepaintBoundary(
-          child: AnimatedBuilder(
-            animation: Listenable.merge([_trace, _dot]),
-            builder: (context, _) => CustomPaint(
-              painter: _RouteBgPainter(
-                widget.points,
-                p.mint,
-                Curves.easeOutCubic.transform(_trace.value),
-                _trace.isCompleted ? _dot.value : null,
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _RouteBgPainter extends CustomPainter {
-  final List<List<double>> pts;
-  final Color color;
-  final double t;
-  final double? dot;
-  _RouteBgPainter(this.pts, this.color, this.t, this.dot);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final path = fitRoutePath(pts, size, pad: size.width * 0.12);
-    if (path == null) return;
-    canvas.drawPath(
-      path,
-      Paint()
-        ..color = color.withValues(alpha: 0.12)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 16
-        ..strokeCap = StrokeCap.round
-        ..strokeJoin = StrokeJoin.round,
-    );
-    final line = Paint()
-      ..color = color.withValues(alpha: 0.45)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2.5
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    for (final m in path.computeMetrics()) {
-      canvas.drawPath(m.extractPath(0, m.length * t), line);
-      final d = dot;
-      if (d != null) {
-        final pos = m.getTangentForOffset(m.length * d)?.position;
-        if (pos != null) {
-          canvas.drawCircle(pos, 11, Paint()..color = color.withValues(alpha: 0.18));
-          canvas.drawCircle(pos, 5.5, Paint()..color = color);
-        }
-      }
-      break;
-    }
-  }
-
-  @override
-  bool shouldRepaint(_RouteBgPainter o) => o.t != t || o.dot != dot || o.color != color || o.pts != pts;
 }
 
 /// Ajusta um trajeto (lat/lon) ao tamanho dado, mantendo a proporção.
@@ -537,89 +540,38 @@ class YearMosaic extends StatelessWidget {
   }
 }
 
-/// Fundo "Degradê vivo": manchas de menta, azul-céu, lilás e pêssego se
-/// fundindo e se movendo devagar atrás dos cartões de vidro.
-class MeshBackground extends StatefulWidget {
+// ---------------------------------------------------------------------------
+// Peças antigas, em uso só até cada tela ser refeita.
+// ---------------------------------------------------------------------------
+
+class Appear extends StatelessWidget {
+  final Widget child;
+  final int delayMs;
+  const Appear({super.key, required this.child, this.delayMs = 0});
+
+  @override
+  Widget build(BuildContext context) => child;
+}
+
+ThemeData get glassTheme => nightTheme;
+
+class GlassCard extends StatelessWidget {
+  final Widget child;
+  final EdgeInsetsGeometry padding;
+  final VoidCallback? onTap;
+  final double radius;
+  final bool blur;
+  final double tint;
+  const GlassCard({super.key, required this.child, this.padding = const EdgeInsets.all(18), this.onTap, this.radius = 24, this.blur = true, this.tint = 1});
+
+  @override
+  Widget build(BuildContext context) => Slab(padding: padding, onTap: onTap, radius: radius, child: child);
+}
+
+class MeshBackground extends StatelessWidget {
   final double height;
   const MeshBackground({super.key, this.height = 720});
 
   @override
-  State<MeshBackground> createState() => _MeshBackgroundState();
-}
-
-class _MeshBackgroundState extends State<MeshBackground> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(seconds: 18));
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (motionOn(context)) {
-      if (!_c.isAnimating) _c.repeat();
-    } else {
-      _c.stop();
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: RepaintBoundary(
-          child: ImageFiltered(
-            imageFilter: ui.ImageFilter.blur(sigmaX: 48, sigmaY: 48, tileMode: TileMode.decal),
-            child: AnimatedBuilder(
-              animation: _c,
-              builder: (context, _) => CustomPaint(painter: _MeshPainter(_c.value)),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MeshPainter extends CustomPainter {
-  final double t;
-  _MeshPainter(this.t);
-
-  static const _blobs = [
-    (color: Color(0xFF8EE6C4), x: 0.05, y: 0.04, r: 0.42, ax: 0.16, ay: 0.08, ph: 0.0, a: 0.75),
-    (color: Color(0xFFA9C9FF), x: 0.95, y: 0.08, r: 0.38, ax: -0.18, ay: 0.07, ph: 1.7, a: 0.55),
-    (color: Color(0xFFD8C8FF), x: 0.9, y: 0.48, r: 0.36, ax: -0.12, ay: -0.1, ph: 3.1, a: 0.55),
-    (color: Color(0xFFFFD6BC), x: 0.08, y: 0.6, r: 0.34, ax: 0.14, ay: -0.08, ph: 4.4, a: 0.5),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final w = s.width;
-    final ang = t * 2 * math.pi;
-    for (final b in _blobs) {
-      final cx = (b.x + b.ax * math.sin(ang + b.ph)) * w;
-      final cy = (b.y + b.ay * math.cos(ang * 1.3 + b.ph)) * s.height;
-      final r = b.r * w * (1 + 0.1 * math.sin(ang * 0.7 + b.ph));
-      canvas.drawCircle(Offset(cx, cy), r, Paint()..color = b.color.withValues(alpha: b.a));
-    }
-    // Some suavemente para a cor de fundo na parte de baixo.
-    final fade = Rect.fromLTWH(0, s.height * 0.55, w, s.height * 0.45);
-    canvas.drawRect(
-      fade,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0x00F4F6F9), PaceColors.bgLight],
-        ).createShader(fade),
-    );
-  }
-
-  @override
-  bool shouldRepaint(_MeshPainter o) => o.t != t;
+  Widget build(BuildContext context) => const SizedBox.shrink();
 }

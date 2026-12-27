@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'pace_ui.dart';
 
-/// Cartão padrão com cantos arredondados e espaçamento interno.
+/// Peça de papel com espaçamento padrão.
 class PaceCard extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
@@ -13,25 +13,7 @@ class PaceCard extends StatelessWidget {
   const PaceCard({super.key, required this.child, this.padding = const EdgeInsets.all(16), this.onTap, this.color});
 
   @override
-  Widget build(BuildContext context) {
-    final c = color;
-    if (c == null) {
-      // Padrão do app: vidro fumê.
-      return GlassCard(padding: padding, onTap: onTap, radius: 22, child: child);
-    }
-    final p = Pal.of(context);
-    return DecoratedBox(
-      decoration: BoxDecoration(borderRadius: BorderRadius.circular(22), boxShadow: p.shadow),
-      child: Card(
-        color: c,
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: Padding(padding: padding, child: child),
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Panel(padding: padding, onTap: onTap, color: color, child: child);
 }
 
 /// Valor grande com rótulo pequeno embaixo.
@@ -139,10 +121,10 @@ class SectionTitle extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(4, 20, 4, 10),
+      padding: const EdgeInsets.fromLTRB(0, 30, 0, 12),
       child: Row(
         children: [
-          Expanded(child: Text(text, style: numStyle(18, color: Theme.of(context).colorScheme.onSurface))),
+          Expanded(child: Text(text, style: wideStyle(19, weight: FontWeight.w600, color: Theme.of(context).colorScheme.onSurface))),
           if (trailing != null) trailing!,
         ],
       ),
@@ -224,17 +206,17 @@ class ChangeBadge extends StatelessWidget {
     final good = higherIsBetter ? v > 0 : v < 0;
     final neutral = v == 0;
     final cs = Theme.of(context).colorScheme;
-    final color = neutral ? cs.onSurfaceVariant : (good ? Pal.of(context).mintText : const Color(0xFFDC2626));
-    final icon = neutral ? Icons.remove : (v > 0 ? Icons.arrow_upward : Icons.arrow_downward);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-      decoration: BoxDecoration(color: color.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+    final color = neutral ? cs.onSurfaceVariant : (good ? Pal.of(context).mintText : Pal.of(context).bad);
+    final icon = neutral ? Icons.remove_rounded : (v > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded);
+    return Semantics(
+      label: neutral ? 'sem variação' : '${v > 0 ? 'subiu' : 'caiu'} ${_label(r, v)}$suffix',
+      excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(icon, size: 12, color: color),
+          Icon(icon, size: 15, color: color),
           const SizedBox(width: 2),
-          Text(_label(r, v) + suffix, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: color)),
+          Text(_label(r, v) + suffix, style: numStyle(17, color: color, height: 1.1)),
         ],
       ),
     );
@@ -256,7 +238,7 @@ Future<bool> confirmDialog(
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
         FilledButton(
-          style: destructive ? FilledButton.styleFrom(backgroundColor: const Color(0xFFE5484D)) : null,
+          style: destructive ? FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E), foregroundColor: Colors.white) : null,
           onPressed: () => Navigator.pop(c, true),
           child: Text(confirm),
         ),

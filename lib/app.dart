@@ -1,17 +1,19 @@
-import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'core/theme.dart';
-import 'ui/widgets/guara_art.dart';
 import 'services/recorder.dart';
 import 'state/app_state.dart';
 import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
+import 'ui/widgets/guara.dart';
+import 'ui/world/sky.dart';
+import 'ui/world/world_paint.dart';
+import 'ui/world/world_scene.dart';
 
 class PaceApp extends StatelessWidget {
   const PaceApp({super.key});
@@ -91,83 +93,56 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 }
 
-/// Abertura enquanto o app carrega: fundo claro em degradê (igual ao Início),
-/// o Guará balançando, "PACE" e três pontinhos.
-class SplashScreen extends StatefulWidget {
+/// Abertura enquanto o app carrega: o céu de agora e o Guará já correndo.
+class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
-}
-
-class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1400))..repeat();
-
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
+    final sky = SkyInfo.at(DateTime.now());
     return Scaffold(
-      backgroundColor: const Color(0xFFEEF3FF),
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFFC9F2E2), Color(0xFFEEF3FF), Color(0xFFE7DCFF)],
-            stops: [0, 0.55, 1],
-          ),
-        ),
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) {
-            final t = _c.value;
-            return Stack(
-              children: [
-                Center(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Transform.translate(
-                        offset: Offset(0, -6 * math.sin(t * 2 * math.pi).abs()),
-                        child: SvgPicture.string(GuaraArt.head, width: 120, height: 120),
-                      ),
-                      const SizedBox(height: 14),
-                      Text('PACE', style: numStyle(34, color: PaceColors.ink).copyWith(letterSpacing: 8)),
-                      const SizedBox(height: 4),
-                      const Text('Bora correr?', style: TextStyle(color: PaceColors.muted, fontWeight: FontWeight.w600)),
-                    ],
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 72,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      for (var i = 0; i < 3; i++)
-                        Container(
-                          width: 8,
-                          height: 8,
-                          margin: const EdgeInsets.symmetric(horizontal: 4),
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: PaceColors.mint.withValues(alpha: 0.25 + 0.75 * (0.5 + 0.5 * math.sin((t - i * 0.18) * 2 * math.pi))),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            );
-          },
-        ),
-      ),
+      backgroundColor: sky.look.top,
+      body: LayoutBuilder(builder: (context, c) {
+        final horizon = c.maxHeight * 0.60;
+        const guara = 168.0;
+        return Stack(
+          children: [
+            Positioned.fill(
+              child: StillScene(
+                sceneKey: (skyKey(sky), 'abertura'),
+                paint: (g, s) {
+                  paintSky(g, s, horizon, sky);
+                  paintSerra(g, s, horizon, sky);
+                  paintField(g, s, horizon, sky.look);
+                  paintSideTrack(g, s, horizon + 34, sky.look);
+                  g.drawRect(
+                    Rect.fromLTWH(0, 0, s.width, horizon),
+                    Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, horizon), [const Color(0x59041510), const Color(0x00041510)]),
+                  );
+                },
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: c.maxHeight * 0.24,
+              child: Column(
+                children: [
+                  Text('PACE', style: wideStyle(56, color: Colors.white, height: 1)),
+                  const SizedBox(height: 6),
+                  const Text('Bora correr?', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              top: horizon + (c.maxHeight - horizon - 34) * 0.46 + 34 - guara * 170 / 160,
+              child: const Center(child: Guara(pose: GuaraPose.run, size: guara, semanticLabel: 'Carregando')),
+            ),
+          ],
+        );
+      }),
     );
   }
 }

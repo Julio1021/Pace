@@ -2,12 +2,11 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../core/format.dart';
 import '../../domain/achievements.dart';
 import '../../domain/records.dart';
-import 'guara_art.dart';
+import 'guara.dart';
 
 IconData badgeIcon(String name) => switch (name) {
       'flag' => Icons.flag_rounded,
@@ -164,7 +163,7 @@ class _BadgeMedalState extends State<BadgeMedal> with SingleTickerProviderStateM
                 top: cy - r * 0.74,
                 width: r * 1.04,
                 height: r * 1.04,
-                child: SvgPicture.string(GuaraArt.head, fit: BoxFit.contain),
+                child: const CustomPaint(painter: GuaraHeadPainter()),
               ),
           ],
         ),
@@ -394,7 +393,7 @@ class _MedalPainter extends CustomPainter {
       text: TextSpan(
         text: s,
         style: TextStyle(
-          fontFamily: 'SpaceGrotesk',
+          fontFamily: kNumFont,
           fontSize: size,
           fontWeight: weight,
           letterSpacing: spacing,

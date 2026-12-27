@@ -80,6 +80,30 @@ class Fmt {
   static String dayMonth(DateTime local) => DateFormat('dd/MM').format(local);
   static String weekdayShort(DateTime local) => _cap(DateFormat('E').format(local)).replaceAll('.', '');
 
+  /// Mês por extenso, em minúsculas: "dezembro".
+  static String month(DateTime local) => DateFormat('MMMM').format(local);
+
+  /// km com uma casa, sem o ",0" sobrando: "20", "11,2".
+  static String kmShort(double meters) {
+    final t = km(meters, decimals: 1);
+    return t.endsWith(',0') ? t.substring(0, t.length - 2) : t;
+  }
+
+  /// "Hoje", "Ontem" ou o dia por extenso (com o ano, se for outro).
+  static String day(DateTime utc, DateTime now) {
+    final d = utc.toLocal();
+    final gap = DateTime(now.year, now.month, now.day).difference(DateTime(d.year, d.month, d.day)).inHours / 24;
+    if (gap.round() == 0) return 'Hoje';
+    if (gap.round() == 1) return 'Ontem';
+    if (d.year == now.year) return weekdayDate(utc);
+    return DateFormat("d 'de' MMMM 'de' y").format(d);
+  }
+
+  /// Número por extenso no feminino, para "duas corridas".
+  static String countWord(int n) => const {1: 'uma', 2: 'duas', 3: 'três', 4: 'quatro', 5: 'cinco', 6: 'seis', 7: 'sete'}[n] ?? integer(n);
+
+  static String cap(String s) => _cap(s);
+
   static String percent(double ratio) {
     final v = (ratio * 100).round();
     return '$v%';
