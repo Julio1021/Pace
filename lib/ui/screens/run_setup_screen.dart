@@ -789,7 +789,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _header(app, sky.weather, sportPhrase(sky.phrase, app.sport), Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label),
+                              _header(app, sky.weather, sportPhrase(sky.phrase, app.sport), Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label, c.maxWidth - 40),
                               const Spacer(),
                               const SizedBox(height: 24),
                               if (rec.isActive) _active(rec) else ..._ready(app, now),
@@ -808,7 +808,8 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     );
   }
 
-  Widget _header(AppState app, WeatherNow? w, String phrase, String day, String moment) {
+  Widget _header(AppState app, WeatherNow? w, String phrase, String day, String moment, double width) {
+    final title = wideStyle(27, color: Colors.white);
     final wind = w != null && w.windy && !w.wet ? ', vento forte' : '';
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -846,8 +847,8 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           ],
         ),
         const SizedBox(height: 2),
-        // Largura toda para a frase: nenhuma palavra quebra no meio.
-        Text(phrase, style: wideStyle(27, color: Colors.white)),
+        // Largura toda para a frase: nenhuma palavra quebra no meio nem fica sozinha.
+        Text(balanceLines(phrase, title, width, MediaQuery.textScalerOf(context)), style: title),
       ],
     );
   }

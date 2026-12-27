@@ -198,7 +198,10 @@ class _FirstRun extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text('Sua primeira volta começa aqui', style: wideStyle(22, color: p.ink)),
+        LayoutBuilder(builder: (context, c) {
+          final title = wideStyle(22, color: p.ink);
+          return Text(balanceLines('Sua primeira volta começa aqui', title, c.maxWidth, MediaQuery.textScalerOf(context)), style: title);
+        }),
         const SizedBox(height: 8),
         Text(
           'Grave uma corrida com o GPS ou traga seu histórico de outros apps (.tcx ou .gpx).',

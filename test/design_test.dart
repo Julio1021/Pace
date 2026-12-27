@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +12,7 @@ import 'package:pace/domain/records.dart';
 import 'package:pace/domain/route_profile.dart';
 import 'package:pace/domain/year_review.dart';
 import 'package:pace/domain/year_story.dart';
+import 'package:pace/ui/widgets/pace_ui.dart';
 import 'package:pace/ui/world/year_range.dart';
 
 Activity _run(int id, DateTime local, double km, {int paceSec = 330, Sport sport = Sport.run}) => Activity(
@@ -29,6 +31,16 @@ void main() {
   setUpAll(() async {
     Intl.defaultLocale = 'pt_BR';
     await initializeDateFormatting('pt_BR');
+  });
+
+  // Na fonte dos testes cada letra tem a largura do corpo (10).
+  testWidgets('título em duas linhas não deixa palavra sozinha', (tester) async {
+    const st = TextStyle(fontSize: 10);
+    String b(String s, double w) => balanceLines(s, st, w, TextScaler.noScaling);
+    expect(b('Corra com o pôr do sol', 300), 'Corra com o pôr do sol');
+    expect(b('Corra com o pôr do sol', 200), 'Corra com o\npôr do sol');
+    expect(b('Bora correr', 60), 'Bora correr');
+    expect(b('Uma frase comprida demais para duas linhas', 90), 'Uma frase comprida demais para duas linhas');
   });
 
   test('tempo longo perde os minutos em centenas de horas', () {
