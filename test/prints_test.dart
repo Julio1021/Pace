@@ -652,6 +652,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('run-settings')));
     await _settle(tester);
     await shot('c-correr-ajustes');
+    await tester.tap(find.text('Pronto'));
+    await _settle(tester);
 
     late ActivityBundle b;
     await tester.runAsync(() async {
