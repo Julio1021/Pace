@@ -55,7 +55,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         final top = MediaQuery.paddingOf(context).top;
         final boardTop = top + 58;
         final boardH = row * EffortDistance.all.length + 18;
-        final horizon = boardTop + boardH + 44;
+        final horizon = boardTop + boardH + 54;
         final sheetTop = horizon + 34;
         return SceneScroll(
           sceneHeight: sheetTop + 46,
@@ -147,7 +147,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
                   subtitle: () {
                     final k = h.records.length - 1 - i;
                     final gain = k == 0 ? null : h.records[k - 1].sec - r.sec;
-                    final cut = gain == null ? 'primeira marca' : '${gain < 60 ? '$gain s' : Fmt.duration(gain)} a menos que a anterior';
+                    final cut = gain == null ? 'primeira marca' : '${gain < 60 ? '$gain s' : Fmt.duration(gain)} a menos';
                     return i == 0 ? '${Fmt.date(r.when)}, $cut' : Fmt.cap(cut);
                   }(),
                   trailing: Text(Fmt.duration(r.sec), style: numStyle(i == 0 ? 28 : 23, color: i == 0 ? p.ink : p.muted, height: 1)),

@@ -481,7 +481,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         icon: const Icon(Icons.location_on_outlined),
         title: const Text('Localização durante a corrida'),
         content: const Text(
-          'O PACE usa o GPS para medir distância, pace e desenhar o percurso. '
+          'O PACE usa o GPS para medir a distância e o ritmo e desenhar o percurso. '
           'A localização só é usada enquanto uma corrida está sendo gravada e fica salva apenas no seu celular.',
         ),
         actions: [

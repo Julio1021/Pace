@@ -133,7 +133,7 @@ void main() {
       final free = HomeWidgetData.week(runs: runs, goalKm: 0, now: now);
       expect(free.progress, -1);
       expect(free.title, 'Esta semana');
-      expect(free.sub, 'km · 1 corrida');
+      expect(free.sub, 'km, 1 corrida');
     });
 
     test('corrida ao vivo', () {

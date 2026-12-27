@@ -625,6 +625,7 @@ class _Splits extends StatelessWidget {
     final fastest = full.isEmpty ? 0.0 : full.reduce(math.min);
     final slowest = full.isEmpty ? 1.0 : full.reduce(math.max);
     final range = math.max(1.0, slowest - fastest);
+    final bestAt = full.length < 2 ? -1 : splits.indexWhere((s) => s.distM >= chunkM - 1 && s.paceSecPerKm == fastest);
     final k = MediaQuery.textScalerOf(context).scale(10) / 10;
     return Column(
       children: [
@@ -633,7 +634,7 @@ class _Splits extends StatelessWidget {
             final whole = s.distM >= chunkM - 1;
             final pace = s.paceSecPerKm;
             final frac = whole ? 0.42 + 0.58 * (1 - (pace - fastest) / range).clamp(0.0, 1.0) : 0.42 * (s.distM / chunkM).clamp(0.18, 1.0);
-            final best = whole && full.length > 1 && (pace - fastest).abs() < 0.5;
+            final best = i == bestAt;
             final prev = i > 0 ? splits[i - 1].paceSecPerKm : null;
             final diff = prev == null ? null : (pace - prev).round();
             final name = whole ? '${s.km}' : Fmt.km(s.distM);

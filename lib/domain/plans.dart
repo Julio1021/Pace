@@ -108,7 +108,7 @@ class TrainingPlan {
       id: 'primeiros5k',
       name: 'Primeiros 5 km',
       level: 'Iniciante',
-      summary: '8 semanas · 3 treinos por semana',
+      summary: '8 semanas, 3 treinos por semana',
       forWho: 'Para quem está começando ou voltando. Alterna corrida e caminhada até correr 5 km sem parar.',
       weeks: 8,
       sessions: _build([
@@ -135,7 +135,7 @@ class TrainingPlan {
       id: 'rapido5k',
       name: '5 km mais rápido',
       level: 'Intermediário',
-      summary: '6 semanas · 3 treinos por semana',
+      summary: '6 semanas, 3 treinos por semana',
       forWho: 'Para quem já corre 5 km e quer baixar o tempo com tiros e treinos de ritmo.',
       weeks: 6,
       sessions: _build([
@@ -175,7 +175,7 @@ class TrainingPlan {
       id: 'rumo10k',
       name: 'Rumo aos 10 km',
       level: 'Intermediário',
-      summary: '8 semanas · 3 treinos por semana',
+      summary: '8 semanas, 3 treinos por semana',
       forWho: 'Para quem já completa 5 km e quer chegar aos 10 km com segurança.',
       weeks: 8,
       sessions: _build([
@@ -204,7 +204,7 @@ class TrainingPlan {
       id: 'meia',
       name: 'Meia maratona',
       level: 'Avançado',
-      summary: '12 semanas · 3 treinos por semana',
+      summary: '12 semanas, 3 treinos por semana',
       forWho: 'Para quem já corre 10 km e quer completar os 21,1 km.',
       weeks: 12,
       sessions: _build([

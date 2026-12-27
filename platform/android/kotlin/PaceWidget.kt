@@ -65,7 +65,7 @@ class PaceWidget : AppWidgetProvider() {
             rv.setTextViewText(R.id.widget_value, p.getString("value", "—"))
             rv.setTextViewText(R.id.widget_sub, p.getString("sub", "Abra o PACE para começar"))
             rv.setTextViewText(R.id.widget_foot, p.getString("foot", "Bora correr?"))
-            rv.setTextViewText(R.id.widget_button, p.getString("button", "Correr  ▶"))
+            rv.setTextViewText(R.id.widget_button, p.getString("button", "Correr"))
             val progress = p.getInt("progress", -1)
             if (progress < 0) {
                 rv.setViewVisibility(R.id.widget_progress, View.GONE)
