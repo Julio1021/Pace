@@ -294,13 +294,14 @@ class _Numbers extends StatelessWidget {
             child: Column(
               children: [
                 SizedBox(
-                  height: 164 * k,
+                  height: 160 * k,
                   width: double.infinity,
                   child: FittedBox(
                     child: Text(km, maxLines: 1, textScaler: TextScaler.noScaling, style: numStyle(180, color: Colors.white, height: 0.94)),
                   ),
                 ),
-                const SizedBox(height: 4),
+                // A perna da vírgula passa da linha: a folga evita que ela encoste no nome.
+                SizedBox(height: 9 * k),
                 Text(
                   switch (cfg.goalType) {
                     GoalType.distance => goal != null && goal >= 1 ? 'quilômetros, meta batida' : 'de ${Fmt.kmShort(cfg.goalValue)} km',

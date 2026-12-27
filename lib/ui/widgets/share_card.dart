@@ -262,7 +262,7 @@ class ShareCard extends StatelessWidget {
           Positioned(
             left: 22,
             right: 22,
-            top: _story ? 40 : 16,
+            top: _story ? 34 : 9,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -271,6 +271,8 @@ class ShareCard extends StatelessWidget {
                   width: double.infinity,
                   child: FittedBox(alignment: Alignment.bottomLeft, child: Text(Fmt.km(a.distanceM), style: numStyle(170, color: ink, height: 0.90))),
                 ),
+                // Folga para a perna da vírgula do número.
+                SizedBox(height: _story ? 13 : 11),
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.baseline,
                   textBaseline: TextBaseline.alphabetic,
@@ -287,7 +289,7 @@ class ShareCard extends StatelessWidget {
             Positioned(
               left: 24,
               right: showGuara ? 96 : 24,
-              top: _story ? 246 : 204,
+              top: _story ? 272 : 206,
               bottom: strip + (_story ? 34 : (highlight == null ? 14 : 24)),
               child: CustomPaint(painter: _RoutePainter(pts, Colors.white, _story ? 9 : 7.5, end: ink)),
             ),

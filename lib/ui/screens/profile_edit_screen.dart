@@ -188,7 +188,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
           ),
           field(
             'Sexo',
-            pills<String?>(const [('Feminino', 'Feminino'), ('Masculino', 'Masculino'), (null, 'Prefiro não informar')], _sex, (v) => _sex = v),
+            pills<String?>(const [('Feminino', 'Feminino'), ('Masculino', 'Masculino'), (null, 'Prefiro não dizer')], _sex, (v) => _sex = v),
           ),
           field('Experiência', pills<String>([for (final l in levels) (l, l)], _level, (v) => _level = v)),
           field(

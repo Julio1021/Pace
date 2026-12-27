@@ -691,6 +691,15 @@ class _Highlights extends StatelessWidget {
   final bool fresh;
   const _Highlights({required this.activityId, required this.fresh});
 
+  /// A marca que valia antes. Semana e mês crescem a cada treino: se a marca
+  /// anterior já era deste mesmo período, o que conta é quanto ele tinha sem este.
+  static String _beforeText(PersonalRecord now, PersonalRecord? before) {
+    if (before == null) return 'Primeira vez nessa distância';
+    final period = now.kind == RecordKind.biggestWeek || now.kind == RecordKind.biggestMonth;
+    if (period && now.date.isAtSameMomentAs(before.date)) return 'Sem este treino eram ${recordValue(before)}';
+    return 'Antes: ${recordValue(before)}, ${recordWhen(before).toLowerCase()}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
@@ -713,7 +722,7 @@ class _Highlights extends StatelessWidget {
         if (b.before != null || hasOthers)
           _Line(
             title: b.now.label,
-            sub: b.before == null ? 'Primeira vez nessa distância' : 'Antes: ${recordValue(b.before!)}, ${recordWhen(b.before!).toLowerCase()}',
+            sub: _beforeText(b.now, b.before),
             value: recordValue(b.now),
             gold: true,
           ),

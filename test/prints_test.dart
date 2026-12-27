@@ -715,6 +715,9 @@ void main() {
         await _settle(tester);
       }
       await _shot(tester, '30-compartilhar-${st.name}', height: 844);
+      await tester.tap(find.text('Stories'));
+      await _settle(tester);
+      await _shot(tester, '30-compartilhar-${st.name}-stories', height: 844);
     }
     await tester.pumpWidget(_wrap(env, const HomeShell()));
     await _settle(tester);

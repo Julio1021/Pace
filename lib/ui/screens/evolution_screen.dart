@@ -381,6 +381,7 @@ class _Header extends StatelessWidget {
             ),
           ),
         ),
+        const SizedBox(height: 4),
         FittedBox(
           fit: BoxFit.scaleDown,
           child: Text(
