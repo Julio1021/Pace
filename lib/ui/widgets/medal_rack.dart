@@ -69,13 +69,17 @@ class _MedalRailState extends State<MedalRail> with SingleTickerProviderStateMix
     _last = now;
     final v = _pull / dt;
     _pull = 0;
-    final kick = -(v - _barSpeed) * 0.0011;
+    final kick = -(v - _barSpeed) * 0.0019;
     _barSpeed = v;
     var energy = 0.0;
     for (var i = 0; i < _angle.length; i++) {
       final w = 5.4 + 1.1 * hash01(i * 13 + 3);
       _speed[i] += kick - (w * w * math.sin(_angle[i]) + 1.35 * _speed[i]) * dt;
-      _angle[i] = (_angle[i] + _speed[i] * dt).clamp(-0.62, 0.62);
+      _angle[i] += _speed[i] * dt;
+      if (_angle[i].abs() > 0.62) {
+        _angle[i] = _angle[i].clamp(-0.62, 0.62);
+        _speed[i] *= -0.25;
+      }
       energy += _speed[i].abs() + _angle[i].abs() * 4;
     }
     _tick.value++;

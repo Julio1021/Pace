@@ -418,7 +418,7 @@ class MedalPainter extends CustomPainter {
 
   /// Desenha duas vezes (luz embaixo-direita, gravação em cima) para parecer cunhado.
   void _emboss(Canvas canvas, double w, void Function(Canvas, Color, bool) draw, Color engraved) {
-    final k = math.max(1.0, w / 110);
+    final k = math.max(1.0, w / 200);
     canvas.save();
     canvas.translate(0.9 * k, 1.1 * k);
     draw(canvas, Colors.white.withValues(alpha: 0.55), true);
