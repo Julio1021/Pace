@@ -109,7 +109,10 @@ class RouteMap extends StatelessWidget {
   /// Onde está o fantasma (treino anterior), desenhado como um Guará translúcido.
   final LatLng? ghost;
 
-  const RouteMap({super.key, required this.points, this.interactive = true, this.current, this.controller, this.ghost});
+  /// Ponto escolhido no gráfico (não mexe no enquadramento).
+  final LatLng? cursor;
+
+  const RouteMap({super.key, required this.points, this.interactive = true, this.current, this.controller, this.ghost, this.cursor});
 
   @override
   Widget build(BuildContext context) {
@@ -161,6 +164,7 @@ class RouteMap extends StatelessWidget {
                 height: 40,
                 child: const Opacity(opacity: 0.55, child: Guara(pose: GuaraPose.run, size: 40, semanticLabel: 'Fantasma')),
               ),
+            if (cursor != null) Marker(point: cursor!, width: 26, height: 26, child: _dot(PaceColors.you, big: true)),
             if (current != null) Marker(point: current!, width: 24, height: 24, child: _dot(PaceColors.you, big: true)),
           ],
         ),

@@ -251,6 +251,23 @@ class FigureRow extends StatelessWidget {
   }
 }
 
+/// Grade de números em três colunas, com um fio entre as linhas.
+class FigureGrid extends StatelessWidget {
+  final List<Widget> children;
+  final int columns;
+  const FigureGrid({super.key, required this.children, this.columns = 3});
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          for (var i = 0; i < children.length; i += columns) ...[
+            if (i > 0) const Divider(height: 30),
+            FigureRow(children: [for (var k = i; k < i + columns; k++) k < children.length ? children[k] : const SizedBox()]),
+          ],
+        ],
+      );
+}
+
 /// Número que "rola" até o valor final.
 class CountUp extends StatelessWidget {
   final double value;
