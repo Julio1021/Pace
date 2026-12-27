@@ -27,7 +27,7 @@ class PaceColors {
   static const mintInk = Color(0xFF0B7A57);
 
   /// "Você, agora".
-  static const you = Color(0xFFE2681B);
+  static const you = Color(0xFFF0690F);
   static const youBright = Color(0xFFFF9C55);
 
   static const ink = Color(0xFF10201C);
@@ -294,9 +294,9 @@ ThemeData buildTheme(Brightness b) {
       showCheckmark: false,
     ),
     switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) ? PaceColors.onVivid : Colors.white),
+      thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) && dark ? PaceColors.bgDark : Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? (dark ? PaceColors.mintBright : PaceColors.vivid) : (dark ? const Color(0xFF3A5A4E) : const Color(0xFFAEBFB8))),
+          (s) => s.contains(WidgetState.selected) ? (dark ? PaceColors.mintBright : const Color(0xFF12C28C)) : (dark ? const Color(0xFF3A5A4E) : const Color(0xFFAEBFB8))),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       thumbIcon: WidgetStateProperty.all(const Icon(Icons.circle, color: Colors.transparent)),
     ),
