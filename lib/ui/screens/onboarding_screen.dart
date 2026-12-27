@@ -256,7 +256,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     ],
                   ),
                 ),
-                _sceneText(pad.top),
+                _sceneText(pad.top, roomy: c.maxHeight / (MediaQuery.textScalerOf(context).scale(10) / 10) > 690),
                 if (_busy) const Positioned.fill(child: ColoredBox(color: Color(0x5907140F), child: Center(child: CircularProgressIndicator(color: Colors.white)))),
               ],
             );
@@ -267,7 +267,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   }
 
   /// O que vai escrito no céu: o nome do app na largada, a volta nas paradas.
-  Widget _sceneText(double top) {
+  Widget _sceneText(double top, {required bool roomy}) {
     if (_page > 0 && _page < _last) {
       return Positioned(
         top: top + 6,
@@ -285,8 +285,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             FittedBox(child: Text('PACE', style: wideStyle(84, color: Colors.white, height: 1))),
-            const SizedBox(height: 6),
-            const Text('Cada corrida, bem guardada.', style: TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
+            if (roomy) ...[
+              const SizedBox(height: 6),
+              const Text('Cada corrida, bem guardada.', style: TextStyle(fontSize: 19, height: 1.3, fontWeight: FontWeight.w600, color: Colors.white)),
+            ],
           ],
         ),
       ),
@@ -326,7 +328,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         actions: [
           FilledButton(onPressed: () => _go(1), child: const Text('Vamos começar')),
           const SizedBox(height: 4),
-          TextButton(onPressed: _busy ? null : _restoreSheet, child: const Text('Já uso o PACE: trazer meus treinos')),
+          TextButton(onPressed: _busy ? null : _restoreSheet, child: const Text('Já uso o PACE: trazer meus treinos', textAlign: TextAlign.center)),
         ],
       );
 

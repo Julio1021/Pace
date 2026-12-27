@@ -138,7 +138,13 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
           children: [
             IconButton(tooltip: 'Voltar', onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back_rounded, color: paper ? Pal.of(context).ink : Colors.white)),
             const SizedBox(width: 2),
-            Expanded(child: Text('Backup no pCloud', maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: wideStyle(paper ? 18 : 23, color: paper ? Pal.of(context).ink : Colors.white))),
+            Expanded(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text('Backup no pCloud', style: wideStyle(paper ? 18 : 23, color: paper ? Pal.of(context).ink : Colors.white)),
+              ),
+            ),
           ],
         ),
         scene: CloudScene(sky: sky, height: sheetTop + 46, topPad: top, title: title, detail: detail, safe: on && last != null && !app.cloudWaitingWifi, busy: on && app.cloudBusy),

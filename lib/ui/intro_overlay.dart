@@ -131,7 +131,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                     child: CustomMultiChildLayout(
                       delegate: SceneOverSheet(anchor),
                       children: [
-                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor)),
+                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225))),
                         LayoutId(id: 'sheet', child: _sheet(pad)),
                       ],
                     ),
@@ -153,11 +153,10 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
 
   // ---------------- Cena ----------------
 
-  Widget _scene(double w, double anchor) {
+  Widget _scene(double w, double anchor, double size) {
     final track = anchor - 96, horizon = anchor - 150;
-    const size = 186.0;
     final feet = anchor - 38;
-    final home = Offset(w * 0.52, feet);
+    final home = Offset(w * 0.55, feet);
     return Stack(
       clipBehavior: Clip.none,
       children: [
@@ -244,7 +243,9 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
       liveRegion: true,
       label: '${_msg.title} ${_msg.text}',
       child: ExcludeSemantics(
-        child: AnimatedBuilder(
+        child: MediaQuery.withClampedTextScaling(
+          maxScaleFactor: 1.15,
+          child: AnimatedBuilder(
           animation: _words,
           builder: (context, _) {
             final v = _words.value * (words.length + 4);
@@ -252,16 +253,16 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(_msg.title, style: wideStyle(32, color: at(0))),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_msg.title, style: wideStyle(32, color: at(0)))),
                 const SizedBox(height: 10),
                 Text.rich(
                   TextSpan(children: [for (final (i, x) in words.indexed) TextSpan(text: i == 0 ? x : ' $x', style: TextStyle(color: at(i + 2)))]),
-                  style: const TextStyle(fontSize: 21, height: 1.38, fontWeight: FontWeight.w600),
+                  style: TextStyle(fontSize: _msg.text.length > 95 ? 19 : 21, height: 1.38, fontWeight: FontWeight.w600),
                 ),
               ],
             );
           },
-        ),
+        )),
       ),
     );
   }
