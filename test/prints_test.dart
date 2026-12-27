@@ -29,6 +29,7 @@ import 'package:pace/domain/plans.dart';
 import 'package:pace/ui/widgets/achievement_widgets.dart';
 import 'package:pace/ui/widgets/share_card.dart';
 import 'package:pace/services/weather.dart';
+import 'package:pace/ui/screens/evolution_screen.dart';
 import 'package:pace/ui/screens/home_screen.dart';
 import 'package:pace/ui/screens/reminders_screen.dart';
 import 'package:pace/ui/screens/records_screen.dart';
@@ -41,6 +42,7 @@ import 'package:pace/ui/screens/live_run_screen.dart';
 import 'package:pace/ui/screens/onboarding_screen.dart';
 import 'package:pace/ui/screens/run_setup_screen.dart';
 import 'package:pace/ui/shell.dart';
+import 'package:pace/ui/widgets/medal_rack.dart';
 import 'package:pace/ui/widgets/route_widgets.dart';
 import 'package:pace/ui/world/sky.dart';
 import 'package:provider/provider.dart';
@@ -157,7 +159,7 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1}) => MultiProvider(
+Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1, bool still = true}) => MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: env.app),
         ChangeNotifierProvider.value(value: env.rec),
@@ -176,7 +178,7 @@ Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double te
         ],
         // Prints sem animação (mostra o estado final de cada efeito).
         builder: (c, child) => MediaQuery(
-          data: MediaQuery.of(c).copyWith(disableAnimations: true, textScaler: TextScaler.linear(textScale)),
+          data: MediaQuery.of(c).copyWith(disableAnimations: still, textScaler: TextScaler.linear(textScale)),
           child: child!,
         ),
         home: home,
@@ -619,6 +621,87 @@ void main() {
       await _settle(tester);
       await _shot(tester, '51-${e.key}', width: 360, height: e.value.$2);
     }
+  }, skip: !_enabled);
+
+  testWidgets('60 quadros em movimento', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    tester.view.physicalSize = const Size(780, 1688);
+    tester.view.devicePixelRatio = 2.0;
+    Future<void> run(int ms) async {
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      for (var t = 0; t < ms; t += 20) {
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump();
+    }
+
+    Future<void> frame(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('prints/60-$name.png'));
+    Future<void> open(String key, Widget w) => tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(key), child: w), still: false));
+
+    IntroOverlay intro(IntroEntrance e) => IntroOverlay(
+          onDone: () {},
+          message: IntroMessage(title: 'Bom dia, Júlio!', text: 'Faltam 8,3 km para a meta da semana. Você consegue!', tip: 'Aqueça de 5 a 10 minutos antes de acelerar.', tipIsAdvice: true, pose: GuaraPoseHint.wave, entrance: e),
+        );
+    await open('drop', intro(IntroEntrance.drop));
+    await run(1100);
+    await frame('abertura-paraquedas');
+    await run(960);
+    await frame('abertura-pouso');
+    await open('pop', intro(IntroEntrance.pop));
+    await run(900);
+    await frame('abertura-horizonte');
+    await open('peek', intro(IntroEntrance.peek));
+    await run(1500);
+    await frame('abertura-espiando');
+
+    await open('on', const OnboardingScreen());
+    await run(600);
+    await tester.tap(find.text('Vamos começar'));
+    await run(620);
+    await frame('cadastro-correndo');
+    await run(1400);
+
+    await open('rec', const RecordsScreen());
+    await run(720);
+    await frame('recordes-virando');
+
+    await open('med', const AchievementsScreen());
+    await run(1400);
+    final rail = find.descendant(of: find.byType(MedalRail).first, matching: find.byType(ListView));
+    await tester.fling(rail, const Offset(-200, 0), 1500);
+    await run(160);
+    await frame('medalhas-balancando');
+    await run(2500);
+    await tester.tap(find.text('Dez mil').first);
+    await run(2000);
+    await tester.drag(find.byType(MedalCoin), const Offset(64, 0));
+    await run(20);
+    await frame('medalha-girando');
+    await run(600);
+    await tester.tap(find.byType(MedalCoin));
+    await run(1600);
+    await frame('medalha-costas');
+    Navigator.of(tester.element(find.byType(AchievementsScreen, skipOffstage: false))).pop();
+    await run(500);
+
+    await open('ano', const YearReviewScreen(year: 2021));
+    await run(1500);
+    await tester.tapAt(const Offset(330, 420));
+    await run(600);
+    await frame('ano-passando');
+
+    await open('evo', const EvolutionScreen());
+    await run(620);
+    await frame('serra-subindo');
+
+    await open('det', ActivityDetailScreen(activityId: env.app.activities.first.id!));
+    await run(700);
+    await frame('maquete-subindo');
+    await run(3900);
+    await frame('maquete-replay');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 8));
   }, skip: !_enabled);
 
   testWidgets('30 compartilhar e anos', (tester) async {
