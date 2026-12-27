@@ -195,7 +195,7 @@ class PaceNavBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   const PaceNavBar({super.key, required this.index, required this.onSelect});
 
-  static const _items = [(Glyph.track, 'Início'), (Glyph.route, 'Histórico'), null, (Glyph.ridge, 'Evolução'), (Glyph.bib, 'Perfil')];
+  static const _items = [(Glyph.track, 'Início'), (Glyph.route, 'Histórico'), null, (Glyph.ridge, 'Evolução'), (Glyph.person, 'Perfil')];
 
   @override
   Widget build(BuildContext context) {

@@ -24,7 +24,7 @@ enum RouteHeight { altitude, pace, laps }
 class RouteProfile {
   final List<RouteSample> s;
 
-  /// Faixa de ritmo sem os extremos (5% mais rápidos e mais lentos).
+  /// Faixa de ritmo sem os extremos (2% mais rápidos e mais lentos).
   final double fast, slow;
   final double? minAlt, maxAlt;
   final RouteHeight height;
@@ -135,7 +135,8 @@ class RouteProfile {
     ];
 
     final sorted = [...smoothPace]..sort();
-    final fast = sorted[(n * 0.05).round()], slow = sorted[(n * 0.95).round()];
+    final p2 = sorted[(n * 0.02).round()], p98 = sorted[(n * 0.98).round()];
+    final fast = p2 - (p98 - p2) * 0.05, slow = p98 + (p98 - p2) * 0.05;
     double? minAlt, maxAlt;
     if (smoothAlt != null) {
       minAlt = smoothAlt.reduce(math.min);

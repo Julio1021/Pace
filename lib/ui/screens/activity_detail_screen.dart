@@ -329,7 +329,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
             Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: _headline(a, profile != null)),
             if (profile != null) ...[
               LayoutBuilder(builder: (context, c) {
-                return SizedBox(height: (c.maxWidth * 0.80).clamp(260.0, 420.0), child: _map ? _mapView(b) : _model(profile));
+                return SizedBox(height: (c.maxWidth * 0.90).clamp(290.0, 460.0), child: _map ? _mapView(b) : _model(profile));
               }),
               Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), child: _legend(profile)),
               Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 4), child: _readout(profile, a.isBike)),
@@ -530,7 +530,6 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
       Figure(value: a.calories == null ? '–' : Fmt.integer(a.calories!), label: 'kcal, estimadas'),
       Figure(value: Fmt.integer(a.elevGain), label: 'm de subida'),
       if (bike && a.elevLoss >= 1) Figure(value: Fmt.integer(a.elevLoss), label: 'm de descida'),
-      if (!bike) Figure(value: Fmt.speed(a.avgSpeed), label: 'km/h de média'),
       if (a.elapsedSec > a.movingSec + 30) Figure(value: Fmt.duration(a.elapsedSec), label: 'com as paradas'),
       if (a.avgHr != null) Figure(value: '${a.avgHr}', label: 'bpm de média'),
       if (a.maxHr != null) Figure(value: '${a.maxHr}', label: 'bpm de máxima'),
@@ -708,7 +707,7 @@ class _Highlights extends StatelessWidget {
         if (b.before != null || hasOthers)
           _Line(
             title: b.now.label,
-            sub: b.before == null ? 'Primeira vez nessa distância' : 'Antes: ${recordValue(b.before!)}, em ${recordWhen(b.before!)}',
+            sub: b.before == null ? 'Primeira vez nessa distância' : 'Antes: ${recordValue(b.before!)}, ${recordWhen(b.before!).toLowerCase()}',
             value: recordValue(b.now),
             gold: true,
           ),

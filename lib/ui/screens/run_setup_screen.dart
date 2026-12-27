@@ -1040,7 +1040,7 @@ class _SideAction extends StatelessWidget {
       );
 }
 
-/// Sinal do GPS em arcos; toque para ver a precisão em metros.
+/// Sinal do GPS; toque para ver a precisão em metros. Pulsa enquanto procura.
 class _GpsMeter extends StatefulWidget {
   final double? accuracy;
   final bool off;
@@ -1051,7 +1051,7 @@ class _GpsMeter extends StatefulWidget {
 }
 
 class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixin {
-  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
+  late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 900), lowerBound: 0.35, value: 1);
 
   @override
   void didChangeDependencies() {
@@ -1067,8 +1067,8 @@ class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixi
 
   void _sync() {
     final seek = widget.accuracy == null && !widget.off && motionOn(context);
-    if (seek && !_c.isAnimating) _c.repeat();
-    if (!seek && _c.isAnimating) _c.stop();
+    if (seek && !_c.isAnimating) _c.repeat(reverse: true);
+    if (!seek && (_c.isAnimating || _c.value < 1)) _c.value = 1;
   }
 
   @override
@@ -1080,7 +1080,7 @@ class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixi
   @override
   Widget build(BuildContext context) {
     final a = widget.accuracy;
-    final level = a == null ? 0 : (a <= 8 ? 3 : (a <= 20 ? 2 : 1));
+    final good = a != null && a <= GpsFilter.maxAccuracyM;
     final label = widget.off ? 'Sem GPS' : (a == null ? 'Buscando' : 'GPS ${GpsFilter.quality(a).toLowerCase()}');
     return Tooltip(
       triggerMode: TooltipTriggerMode.tap,
@@ -1092,7 +1092,10 @@ class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixi
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            CustomPaint(size: const Size(34, 32), painter: _GpsPainter(level, widget.off, _c)),
+            FadeTransition(
+              opacity: _c,
+              child: Icon(widget.off ? Icons.gps_off_rounded : (good ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded), size: 32, color: Colors.white),
+            ),
             const SizedBox(height: 3),
             FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white))),
           ],
@@ -1100,44 +1103,6 @@ class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixi
       ),
     );
   }
-}
-
-class _GpsPainter extends CustomPainter {
-  final int level;
-  final bool off;
-  final Animation<double> t;
-  _GpsPainter(this.level, this.off, this.t) : super(repaint: t);
-
-  @override
-  void paint(Canvas g, Size s) {
-    final c = Offset(s.width / 2, s.height * 0.86);
-    final dot = level == 0 ? Colors.white.withValues(alpha: off ? 0.5 : 1) : Colors.white;
-    g.drawCircle(c, 3.6, Paint()..color = dot);
-    for (var i = 0; i < 3; i++) {
-      final on = i < level;
-      final seek = level == 0 && !off ? (0.35 + 0.65 * (1 - ((t.value * 3 - i).abs() / 1.2)).clamp(0.0, 1.0)) : 0.35;
-      g.drawArc(
-        Rect.fromCircle(center: c, radius: 9.5 + i * 7.0),
-        -2.36,
-        1.58,
-        false,
-        Paint()
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3.4
-          ..strokeCap = StrokeCap.round
-          ..color = Colors.white.withValues(alpha: on ? 1 : seek),
-      );
-    }
-    if (off) {
-      g.drawLine(const Offset(5, 4), Offset(s.width - 5, s.height - 2), Paint()
-        ..color = PaceColors.youBright
-        ..strokeWidth = 3.2
-        ..strokeCap = StrokeCap.round);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_GpsPainter o) => o.level != level || o.off != off;
 }
 
 /// Adapta a frase do céu para o pedal ("correr" vira "pedalar").

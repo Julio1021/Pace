@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
 /// Ícones próprios das abas, tirados do mundo do app: a pista, o percurso,
-/// a serra e o número de peito.
-enum Glyph { track, route, ridge, bib }
+/// a serra e quem corre.
+enum Glyph { track, route, ridge, person }
 
 class PaceGlyph extends StatelessWidget {
   final Glyph glyph;
@@ -67,22 +67,19 @@ class _GlyphPainter extends CustomPainter {
           ..close();
         if (solid) g.drawPath(p, fill);
         g.drawPath(p, line);
-      case Glyph.bib:
-        final o = rr(3.2, 4.6, 20.8, 19.4, 2.6);
+      case Glyph.person:
+        final body = Path()
+          ..moveTo(4.2, 20)
+          ..cubicTo(4.2, 15.6, 7.6, 13.4, 12, 13.4)
+          ..cubicTo(16.4, 13.4, 19.8, 15.6, 19.8, 20)
+          ..close();
         if (solid) {
-          g.drawRRect(o, fill);
-          final cut = Paint()
-            ..color = Colors.white
-            ..strokeWidth = 2.1
-            ..strokeCap = StrokeCap.round;
-          g.drawLine(const Offset(8, 13.4), const Offset(16, 13.4), cut);
-          g.drawCircle(const Offset(6.6, 7.9), 0.95, cut);
-          g.drawCircle(const Offset(17.4, 7.9), 0.95, cut);
+          g.drawCircle(const Offset(12, 7.4), 4.4, fill);
+          g.drawPath(body, fill);
+          g.drawPath(body, line);
         } else {
-          g.drawRRect(o, line);
-          g.drawLine(const Offset(8.2, 13.6), const Offset(15.8, 13.6), line);
-          g.drawCircle(const Offset(6.9, 8.2), 0.9, fill);
-          g.drawCircle(const Offset(17.1, 8.2), 0.9, fill);
+          g.drawCircle(const Offset(12, 7.4), 3.7, line);
+          g.drawPath(body, line);
         }
     }
     g.restore();

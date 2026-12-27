@@ -240,7 +240,7 @@ class FigureRow extends StatelessWidget {
           for (final (i, c) in children.indexed) ...[
             if (i > 0) ...[
               SizedBox(width: gap * 0.7),
-              Container(width: 1.4, margin: const EdgeInsets.symmetric(vertical: 3), color: line),
+              Container(width: 1.4, margin: const EdgeInsets.symmetric(vertical: 3), color: c is SizedBox ? Colors.transparent : line),
               SizedBox(width: gap),
             ],
             Expanded(child: c),
@@ -251,21 +251,33 @@ class FigureRow extends StatelessWidget {
   }
 }
 
-/// Grade de números em três colunas, com um fio entre as linhas.
+/// Grade de números com um fio entre as linhas: três colunas (ou duas,
+/// quando são quatro números) e nenhuma linha com um número sozinho.
 class FigureGrid extends StatelessWidget {
   final List<Widget> children;
-  final int columns;
-  const FigureGrid({super.key, required this.children, this.columns = 3});
+  const FigureGrid({super.key, required this.children});
 
   @override
-  Widget build(BuildContext context) => Column(
-        children: [
-          for (var i = 0; i < children.length; i += columns) ...[
-            if (i > 0) const Divider(height: 30),
-            FigureRow(children: [for (var k = i; k < i + columns; k++) k < children.length ? children[k] : const SizedBox()]),
-          ],
+  Widget build(BuildContext context) {
+    final n = children.length;
+    final cols = n == 4 || n <= 2 ? 2 : 3;
+    final rows = <List<Widget>>[];
+    var i = 0;
+    while (i < n) {
+      final left = n - i;
+      final take = cols == 3 && left == 4 ? 2 : math.min(cols, left);
+      rows.add([for (var k = 0; k < cols; k++) k < take ? children[i + k] : const SizedBox()]);
+      i += take;
+    }
+    return Column(
+      children: [
+        for (final (k, r) in rows.indexed) ...[
+          if (k > 0) const Divider(height: 30),
+          FigureRow(children: r),
         ],
-      );
+      ],
+    );
+  }
 }
 
 /// Número que "rola" até o valor final.

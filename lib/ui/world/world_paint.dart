@@ -62,12 +62,13 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body}) {
         const [0, 0.16, 0.45, 1],
       ),
   );
-  if (clear > 0.05) {
+  final disc = (1 - info.overcast * 1.5).clamp(0.0, 1.0);
+  if (disc > 0.05) {
     if (sun) {
       final hot = info.weather?.hot ?? false;
-      g.drawCircle(at, w * (hot ? 0.070 : 0.060), Paint()..color = mixC(l.sun, Colors.white, 0.45).withValues(alpha: clear));
+      g.drawCircle(at, w * (hot ? 0.070 : 0.060), Paint()..color = mixC(l.sun, Colors.white, 0.45).withValues(alpha: disc));
     } else {
-      _moon(g, at, w * 0.046, info, clear);
+      _moon(g, at, w * 0.046, info, disc);
     }
   }
 }

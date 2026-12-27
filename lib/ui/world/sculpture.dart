@@ -129,6 +129,10 @@ class _RouteSculptureState extends State<RouteSculpture> with TickerProviderStat
 class _Mesh {
   final RouteProfile p;
   late final Float64List x, y, h;
+
+  /// Pé da parede (0 = chão). Com voltas repetidas, cada volta é uma faixa
+  /// que começa onde a anterior terminou.
+  late final Float64List foot;
   late final List<Color> color, dark;
   late final List<(int, String)> marks;
   final Map<String, TextPainter> _labels = {};
@@ -139,6 +143,7 @@ class _Mesh {
     x = Float64List(n);
     y = Float64List(n);
     h = Float64List(n);
+    foot = Float64List(n);
     color = List.filled(n, Colors.white);
     dark = List.filled(n, Colors.white);
     // Desloca um pouco para a direita de quem corre: ida e volta pela mesma
@@ -151,6 +156,7 @@ class _Mesh {
       x[i] = p.s[i].x / r + nx * off;
       y[i] = p.s[i].y / r + ny * off;
       h[i] = p.lift(i);
+      if (p.height == RouteHeight.laps) foot[i] = math.max(0.0, h[i] - 0.94 / p.passes);
       color[i] = effortColor(p.effort(p.s[i].pace));
       dark[i] = Color.lerp(const Color(0xFF0B2A20), color[i], 0.30)!;
     }
@@ -206,10 +212,12 @@ class _SculpturePainter extends CustomPainter {
   @override
   void paint(Canvas g, Size size) {
     final cx = size.width / 2, cy = size.height * 0.60;
-    final scale = math.min(size.width * 0.365, size.height * 0.50);
-    final tall = scale * (m.p.height == RouteHeight.laps ? 0.78 : 0.44);
     final c = math.cos(yaw.value), s = math.sin(yaw.value);
     final sp = math.sin(_pitch), cp = math.cos(_pitch);
+    // Cabe inteiro na altura, com o Guará em pé no ponto mais alto lá atrás.
+    final rel = m.p.height == RouteHeight.laps ? 0.74 : 0.44;
+    final scale = math.min(size.width * 0.365, (cy - 4) / (sp + (0.10 + rel) * cp + 0.50));
+    final tall = scale * rel;
     final up = Curves.easeOutCubic.transform(rise.value);
 
     // Projeta um ponto do plano (raio 1) na altura z (em pixels).
@@ -220,6 +228,7 @@ class _SculpturePainter extends CustomPainter {
     }
 
     double z(int i) => (scale * 0.10 + m.h[i] * tall) * up;
+    double z0(int i) => m.foot[i] <= 0 ? 0 : (scale * 0.10 + m.foot[i] * tall) * up;
 
     // Pedestal.
     Path disc(double r, double dz) {
@@ -290,11 +299,11 @@ class _SculpturePainter extends CustomPainter {
       final col = Int32List(k * 6);
       for (var q = 0; q < k; q++) {
         final i = order[b + q];
-        final a0 = pr(m.x[i], m.y[i], 0), b0 = pr(m.x[i + 1], m.y[i + 1], 0);
+        final a0 = pr(m.x[i], m.y[i], z0(i)), b0 = pr(m.x[i + 1], m.y[i + 1], z0(i + 1));
         final a1 = pr(m.x[i], m.y[i], z(i)), b1 = pr(m.x[i + 1], m.y[i + 1], z(i + 1));
         final ang = math.atan2(b0.dy - a0.dy, b0.dx - a0.dx);
         final lit = 0.70 + 0.30 * math.cos(ang).abs();
-        final top = Color.lerp(const Color(0xFF06231A), m.color[i], lit)!.toARGB32(), low = m.dark[i].withValues(alpha: 0.78).toARGB32();
+        final top = Color.lerp(const Color(0xFF06231A), m.color[i], lit)!.toARGB32(), low = m.dark[i].withValues(alpha: m.foot[i] > 0 ? 0.94 : 0.78).toARGB32();
         final v = [a0, b0, b1, a0, b1, a1];
         final cc = [low, low, top, low, top, top];
         for (var t = 0; t < 6; t++) {
@@ -334,7 +343,9 @@ class _SculpturePainter extends CustomPainter {
         l.paint(g, Offset(-l.width / 2, 0));
         g.restore();
       }
-      _flag(g, pr(m.x[n - 1], m.y[n - 1], 0), pr(m.x[n - 1], m.y[n - 1], z(n - 1)), scale * fade);
+      // O mastro fica ao lado, para o Guará não parar em cima dele.
+      final side = Offset(scale * 0.10, 0);
+      _flag(g, pr(m.x[n - 1], m.y[n - 1], z0(n - 1)) + side, pr(m.x[n - 1], m.y[n - 1], z(n - 1)) + side, scale * fade);
     }
     if (!drawn) _guara(g, pr, at, gi, z, scale);
   }

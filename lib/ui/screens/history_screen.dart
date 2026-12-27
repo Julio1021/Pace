@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -7,11 +8,14 @@ import '../../domain/models.dart';
 import '../../domain/stats.dart';
 import '../../state/app_state.dart';
 import '../shell.dart';
+import '../widgets/activity_tile.dart';
 import '../widgets/common.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/route_widgets.dart';
 import '../widgets/run_calendar.dart';
+import '../widgets/settings.dart';
+import '../world/sculpture.dart';
 import 'activity_detail_screen.dart';
 import 'import_screen.dart';
 
@@ -21,8 +25,10 @@ enum _Source { all, recorded, imported }
 
 enum _Sort { recent, oldest, longest, fastest, longestTime }
 
-/// Histórico: busca, filtros (período, ano, mês, distância, tipo, origem), ordenação,
-/// lista agrupada por mês e calendário.
+enum _View { list, wall, calendar }
+
+/// Histórico: a lista mês a mês, o mural com o desenho de cada percurso e o
+/// calendário. Busca, período, ordem e filtros valem para lista e mural.
 class HistoryScreen extends StatefulWidget {
   const HistoryScreen({super.key});
 
@@ -40,7 +46,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   _Source _source = _Source.all;
   _Sort _sort = _Sort.recent;
   String _query = '';
-  bool _calendar = false;
+  _View _view = _View.list;
   bool _searching = false;
   final _search = TextEditingController();
 
@@ -59,7 +65,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     _Sort.longestTime: 'Mais tempo',
     _Sort.fastest: 'Mais rápidas',
   };
-  static const _months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+  static const _months = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
 
   int? get _year => _period.startsWith('y') ? int.tryParse(_period.substring(1)) : null;
 
@@ -68,16 +74,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
         'd30' => 'Últimos 30 dias',
         'd90' => 'Últimos 90 dias',
         'm12' => 'Últimos 12 meses',
-        _ => _month == null ? '$_year' : '${_months[_month! - 1]}/$_year',
+        _ => _month == null ? '$_year' : '${_months[_month! - 1]} de $_year',
       };
 
-  int get _activeFilters =>
-      (_period != 'all' ? 1 : 0) +
-      (_dist != _Dist.all ? 1 : 0) +
-      (_type != null ? 1 : 0) +
-      (_sportF != null ? 1 : 0) +
-      (_source != _Source.all ? 1 : 0) +
-      (_query.isNotEmpty ? 1 : 0);
+  /// Filtros da folha "Filtros" (período e ordem têm botão próprio).
+  int get _sheetFilters => (_dist != _Dist.all ? 1 : 0) + (_type != null ? 1 : 0) + (_sportF != null ? 1 : 0) + (_source != _Source.all ? 1 : 0);
+
+  bool get _filtered => _period != 'all' || _sheetFilters > 0 || _query.isNotEmpty;
 
   void _clear() => setState(() {
         _period = 'all';
@@ -129,9 +132,118 @@ class _HistoryScreenState extends State<HistoryScreen> {
     return true;
   }
 
+  Future<void> _pickPeriod(List<Activity> all, List<int> years) async {
+    final v = await pickChoice<String>(
+      context,
+      title: 'Período',
+      value: _period,
+      options: [
+        (value: 'all', label: 'Todo o período', hint: null),
+        (value: 'd30', label: 'Últimos 30 dias', hint: null),
+        (value: 'd90', label: 'Últimos 90 dias', hint: null),
+        (value: 'm12', label: 'Últimos 12 meses', hint: null),
+        for (final y in years) (value: 'y$y', label: '$y', hint: null),
+      ],
+    );
+    if (v == null || !mounted) return;
+    setState(() {
+      _period = v.value;
+      _month = null;
+    });
+    final y = _year;
+    if (y == null) return;
+    // Ano escolhido: oferece os meses em que houve treino.
+    final months = {for (final a in all) if (a.start.toLocal().year == y) a.start.toLocal().month}.toList()..sort();
+    if (months.length < 2) return;
+    final m = await pickChoice<int>(
+      context,
+      title: 'Mês de $y',
+      value: 0,
+      options: [(value: 0, label: 'O ano todo', hint: null), for (final m in months) (value: m, label: _months[m - 1], hint: null)],
+    );
+    if (m != null && mounted) setState(() => _month = m.value == 0 ? null : m.value);
+  }
+
+  Future<void> _pickSort() async {
+    final v = await pickChoice<_Sort>(
+      context,
+      title: 'Ordenar por',
+      value: _sort,
+      options: [for (final e in _sortLabels.entries) (value: e.key, label: e.value, hint: null)],
+    );
+    if (v != null && mounted) setState(() => _sort = v.value);
+  }
+
+  Future<void> _openFilters(AppState app) async {
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
+        void upd(VoidCallback f) {
+          setState(f);
+          set(() {});
+        }
+
+        final types = {for (final a in app.allActivities) if (_sportF == null || a.sport == _sportF) a.type}.toList()..sort();
+        Widget group(String title, List<Widget> pills) => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [SectionTitle(title), Wrap(spacing: 8, runSpacing: 8, children: pills)],
+            );
+        return SheetBody(
+          title: 'Filtros',
+          footer: Row(
+            children: [
+              Expanded(
+                child: OutlinedButton(
+                  onPressed: _sheetFilters == 0
+                      ? null
+                      : () => upd(() {
+                            _dist = _Dist.all;
+                            _type = null;
+                            _sportF = null;
+                            _source = _Source.all;
+                          }),
+                  child: const Text('Limpar'),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto'))),
+            ],
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (app.rides.isNotEmpty)
+                group('Modalidade', [
+                  for (final (v, t) in const [(null, 'Todas'), (Sport.run, 'Corridas'), (Sport.bike, 'Pedais')])
+                    PickPill(
+                      text: t,
+                      selected: _sportF == v,
+                      onTap: () => upd(() {
+                        _sportF = v;
+                        _type = null;
+                      }),
+                    ),
+                ]),
+              group('Distância', [for (final e in _distLabels.entries) PickPill(text: e.value, selected: _dist == e.key, onTap: () => upd(() => _dist = e.key))]),
+              if (types.length > 1)
+                group('Tipo de treino', [
+                  PickPill(text: 'Todos', selected: _type == null, onTap: () => upd(() => _type = null)),
+                  for (final t in types) PickPill(text: t, selected: _type == t, onTap: () => upd(() => _type = t)),
+                ]),
+              group('Origem', [for (final e in _sourceLabels.entries) PickPill(text: e.value, selected: _source == e.key, onTap: () => upd(() => _source = e.key))]),
+              const SizedBox(height: 10),
+            ],
+          ),
+        );
+      }),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
+    final p = Pal.of(context);
     final now = DateTime.now();
     final all = app.allActivities;
     final list = all.where((a) => _matches(a, now)).toList();
@@ -156,518 +268,351 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
     final total = PeriodStats.of(list);
     final years = {for (final a in all) a.start.toLocal().year}.toList()..sort((a, b) => b.compareTo(a));
-    final types = {for (final a in all) if (_sportF == null || a.sport == _sportF) a.type}.toList()..sort();
     final byDate = _sort == _Sort.recent || _sort == _Sort.oldest;
     final recordIds = {for (final r in app.records.list) if (r.activityId != null) r.activityId!};
 
-    // Grupos: por mês quando ordenado por data; senão, ranking em blocos de 20.
-    final groups = <({String title, String sub, List<Activity> items})>[];
-    if (byDate) {
-      DateTime? cur;
-      for (final a in list) {
-        final m = Periods.monthStart(a.start.toLocal());
-        if (m != cur) {
-          groups.add((title: Fmt.monthYear(m), sub: '', items: []));
-          cur = m;
-        }
-        groups.last.items.add(a);
-      }
-    } else {
-      for (var i = 0; i < list.length; i += 20) {
-        groups.add((title: i == 0 ? _sortLabels[_sort]! : '', sub: '', items: list.sublist(i, (i + 20).clamp(0, list.length))));
-      }
-    }
 
     void open(Activity a) => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)));
 
-    return Scaffold(
-      body: Stack(
-        children: [
-          const Positioned(top: 0, left: 0, right: 0, child: MeshBackground(height: 520)),
-          SafeArea(
-            bottom: false,
-            child: all.isEmpty
-                ? Center(
-                    child: SingleChildScrollView(
-                      child: EmptyState(
-                        icon: Icons.history,
-                        art: const Guara(pose: GuaraPose.run, size: 150),
-                        title: 'Nenhuma corrida ainda',
-                        message: 'As corridas gravadas e importadas aparecem aqui, organizadas por mês.',
-                        actions: [
-                          FilledButton.icon(
-                            onPressed: () => HomeShell.of(context)?.go(2),
-                            icon: const Icon(Icons.play_arrow),
-                            label: const Text('Correr agora'),
-                          ),
-                          OutlinedButton.icon(
-                            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
-                            icon: const Icon(Icons.upload_file),
-                            label: const Text('Importar .tcx / .gpx'),
-                          ),
-                        ],
-                      ),
-                    ),
-                  )
-                : CustomScrollView(
-                    slivers: [
-                      SliverToBoxAdapter(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
-                          child: ScreenTitle(
-                            'Histórico',
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                if (!_calendar)
-                                  IconButton(
-                                    tooltip: 'Buscar',
-                                    icon: Icon(_searching ? Icons.search_off_rounded : Icons.search_rounded),
-                                    onPressed: () => setState(() {
-                                      _searching = !_searching;
-                                      if (!_searching) {
-                                        _query = '';
-                                        _search.clear();
-                                      }
-                                    }),
-                                  ),
-                                IconButton(
-                                  tooltip: _calendar ? 'Ver em lista' : 'Ver calendário',
-                                  icon: Icon(_calendar ? Icons.view_list_rounded : Icons.calendar_month_rounded),
-                                  onPressed: () => setState(() => _calendar = !_calendar),
-                                ),
-                                IconButton(
-                                  tooltip: 'Importar histórico',
-                                  icon: const Icon(Icons.upload_file),
-                                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                      if (_calendar)
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(16, 6, 16, 130),
-                          sliver: SliverToBoxAdapter(child: RunCalendar(activities: all)),
-                        )
-                      else ...[
-                        if (_searching)
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                              child: TextField(
-                                controller: _search,
-                                autofocus: true,
-                                onChanged: (v) => setState(() => _query = v.trim()),
-                                decoration: InputDecoration(
-                                  hintText: 'Buscar por data, tipo ou observação',
-                                  prefixIcon: const Icon(Icons.search_rounded),
-                                  filled: true,
-                                  fillColor: Colors.white.withValues(alpha: 0.9),
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
-                                  contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                                ),
-                              ),
-                            ),
-                          ),
-                        SliverToBoxAdapter(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
-                            child: Row(
-                              children: [
-                                _MenuChip<String>(
-                                  icon: Icons.event_rounded,
-                                  label: _periodLabel,
-                                  active: _period != 'all',
-                                  items: [
-                                    ('all', 'Todo o período'),
-                                    ('d30', 'Últimos 30 dias'),
-                                    ('d90', 'Últimos 90 dias'),
-                                    ('m12', 'Últimos 12 meses'),
-                                    for (final y in years) ('y$y', 'Ano de $y'),
-                                  ],
-                                  onPick: (v) => setState(() {
-                                    _period = v;
-                                    _month = null;
-                                  }),
-                                ),
-                                if (_year != null)
-                                  _MenuChip<int>(
-                                    icon: Icons.calendar_view_month_rounded,
-                                    label: _month == null ? 'Todos os meses' : _months[_month! - 1],
-                                    active: _month != null,
-                                    items: [
-                                      (0, 'Todos os meses'),
-                                      for (var m = 1; m <= 12; m++)
-                                        if (all.any((a) {
-                                          final l = a.start.toLocal();
-                                          return l.year == _year && l.month == m;
-                                        }))
-                                          (m, _months[m - 1]),
-                                    ],
-                                    onPick: (v) => setState(() => _month = v == 0 ? null : v),
-                                  ),
-                                if (app.rides.isNotEmpty)
-                                  _MenuChip<int>(
-                                    icon: _sportF == Sport.bike ? Icons.directions_bike_rounded : Icons.directions_run_rounded,
-                                    label: _sportF == null ? 'Corrida e pedal' : _sportF!.label,
-                                    active: _sportF != null,
-                                    items: const [(0, 'Corrida e pedal'), (1, 'Só corridas'), (2, 'Só pedais')],
-                                    onPick: (v) => setState(() {
-                                      _sportF = v == 0 ? null : (v == 1 ? Sport.run : Sport.bike);
-                                      _type = null;
-                                    }),
-                                  ),
-                                _MenuChip<_Dist>(
-                                  icon: Icons.straighten_rounded,
-                                  label: _distLabels[_dist]!,
-                                  active: _dist != _Dist.all,
-                                  items: [for (final e in _distLabels.entries) (e.key, e.value)],
-                                  onPick: (v) => setState(() => _dist = v),
-                                ),
-                                if (types.length > 1)
-                                  _MenuChip<String>(
-                                    icon: Icons.category_outlined,
-                                    label: _type ?? 'Todos os tipos',
-                                    active: _type != null,
-                                    items: [('', 'Todos os tipos'), for (final t in types) (t, t)],
-                                    onPick: (v) => setState(() => _type = v.isEmpty ? null : v),
-                                  ),
-                                _MenuChip<_Source>(
-                                  icon: Icons.source_outlined,
-                                  label: _sourceLabels[_source]!,
-                                  active: _source != _Source.all,
-                                  items: [for (final e in _sourceLabels.entries) (e.key, e.value)],
-                                  onPick: (v) => setState(() => _source = v),
-                                ),
-                                _MenuChip<_Sort>(
-                                  icon: Icons.swap_vert_rounded,
-                                  label: _sortLabels[_sort]!,
-                                  active: _sort != _Sort.recent,
-                                  items: [for (final e in _sortLabels.entries) (e.key, e.value)],
-                                  onPick: (v) => setState(() => _sort = v),
-                                ),
-                                if (_activeFilters > 0)
-                                  TextButton.icon(
-                                    onPressed: _clear,
-                                    icon: const Icon(Icons.close_rounded, size: 18),
-                                    label: const Text('Limpar'),
-                                  ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
-                            child: _Summary(total: total, list: list),
-                          ),
-                        ),
-                        if (list.isEmpty)
-                          SliverToBoxAdapter(
-                            child: EmptyState(
-                              icon: Icons.filter_alt_off,
-                              art: const Guara(pose: GuaraPose.sleep, size: 110),
-                              title: 'Nada encontrado',
-                              message: 'Nenhum treino com esses filtros.',
-                              actions: [OutlinedButton(onPressed: _clear, child: const Text('Limpar filtros'))],
-                            ),
-                          ),
-                        SliverList.builder(
-                          itemCount: groups.length,
-                          itemBuilder: (context, gi) {
-                            final g = groups[gi];
-                            final st = byDate ? PeriodStats.of(g.items) : null;
-                            final offset = byDate ? 0 : gi * 20;
-                            return Padding(
-                              padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
-                                  if (g.title.isNotEmpty)
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(4, 8, 4, 8),
-                                      child: Row(
-                                        children: [
-                                          Expanded(child: Text(g.title, style: numStyle(17, color: Pal.of(context).ink))),
-                                          if (st != null)
-                                            Text(
-                                              '${Fmt.kmUnit(st.distanceM, decimals: 1)} · ${_countLabel(g.items)}',
-                                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Pal.of(context).muted),
-                                            ),
-                                        ],
-                                      ),
-                                    ),
-                                  GlassCard(
-                                    radius: 22,
-                                    padding: const EdgeInsets.symmetric(vertical: 4),
-                                    child: Column(
-                                      children: [
-                                        for (final (i, a) in g.items.indexed) ...[
-                                          if (i > 0) Divider(height: 1, indent: 76, color: Colors.white.withValues(alpha: 0.07)),
-                                          _RunRow(
-                                            a: a,
-                                            rank: byDate ? null : offset + i + 1,
-                                            record: recordIds.contains(a.id),
-                                            onTap: () => open(a),
-                                          ),
-                                        ],
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                        const SliverToBoxAdapter(child: SizedBox(height: 130)),
-                      ],
-                    ],
-                  ),
+    final Widget body;
+    if (all.isEmpty) {
+      body = Center(
+        child: SingleChildScrollView(
+          child: EmptyState(
+            icon: Icons.history,
+            art: const Guara(pose: GuaraPose.stretch, size: 170),
+            title: 'Nenhum treino ainda',
+            message: 'As corridas gravadas e importadas aparecem aqui, organizadas por mês.',
+            actions: [
+              FilledButton(onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
+              OutlinedButton(
+                onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
+                child: const Text('Importar .tcx ou .gpx'),
+              ),
+            ],
           ),
+        ),
+      );
+    } else {
+      body = CustomScrollView(
+        slivers: [
+          SliverToBoxAdapter(child: _head(app)),
+          if (_view == _View.calendar)
+            SliverPadding(padding: const EdgeInsets.only(bottom: 32), sliver: SliverToBoxAdapter(child: RunCalendar(activities: all)))
+          else ...[
+            SliverToBoxAdapter(child: _filters(app, all, years)),
+            SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 0), child: _Total(total: total, list: list))),
+            if (list.isEmpty)
+              SliverToBoxAdapter(
+                child: EmptyState(
+                  icon: Icons.filter_alt_off,
+                  art: const Guara(pose: GuaraPose.sleep, size: 140),
+                  title: 'Nada por aqui',
+                  message: 'Nenhum treino com esses filtros.',
+                  actions: [OutlinedButton(onPressed: _clear, child: const Text('Limpar filtros'))],
+                ),
+              )
+            else if (_view == _View.wall)
+              ..._wall(list, byDate, open)
+            else if (byDate)
+              ..._byMonth(list, recordIds, open)
+            else
+              SliverPadding(
+                padding: const EdgeInsets.only(top: 12),
+                sliver: SliverList.separated(
+                  itemCount: list.length,
+                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
+                  itemBuilder: (_, i) => RunRow(a: list[i], rank: i + 1, record: recordIds.contains(list[i].id), onTap: () => open(list[i])),
+                ),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 32)),
+          ],
         ],
-      ),
+      );
+    }
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.dark.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.card),
+      child: Scaffold(body: SafeArea(bottom: false, child: body)),
     );
   }
-}
 
-/// Resumo do que está filtrado.
-class _Summary extends StatelessWidget {
-  final PeriodStats total;
-  final List<Activity> list;
-  const _Summary({required this.total, required this.list});
-
-  @override
-  Widget build(BuildContext context) {
-    final bikes = list.where((a) => a.isBike).toList();
-    final runs = list.where((a) => !a.isBike).toList();
-    // Só pedais: velocidade média. Com corridas: pace médio só das corridas.
-    final onlyBike = runs.isEmpty && bikes.isNotEmpty;
-    final b = PeriodStats.of(bikes);
-    final effort = onlyBike
-        ? ('${Fmt.kmh(b.movingSec > 0 ? b.distanceM / b.movingSec * 3.6 : null)} km/h', 'média')
-        : ('${Fmt.pace(PeriodStats.of(runs).avgPace)} /km', bikes.isEmpty ? 'pace médio' : 'pace das corridas');
-    const soft = Color(0xE6FFFFFF);
-    Widget side(IconData icon, String value, String label) => Row(
+  Widget _head(AppState app) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        child: Column(
           children: [
-            Icon(icon, size: 18, color: soft),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Text(value, style: numStyle(17, color: Colors.white)),
-                  ),
-                  Text(label, style: const TextStyle(fontSize: 12, color: soft, fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ],
-        );
-    return Semantics(
-      label: '${Fmt.km(total.distanceM)} quilômetros em ${total.count} ${_countWord(list)}, '
-          'tempo ${Fmt.durationLong(total.movingSec)}, ${effort.$2} ${effort.$1}',
-      excludeSemantics: true,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(18, 14, 16, 14),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            // Tons que garantem contraste com o texto branco (o menta claro ficava em 1,8:1).
-            colors: [PaceColors.mintDeep, PaceColors.mintInk, PaceColors.mintDark],
-          ),
-          boxShadow: [BoxShadow(color: PaceColors.mint.withValues(alpha: 0.3), blurRadius: 18, offset: const Offset(0, 8))],
-        ),
-        child: Row(
-          children: [
-            // Destaque: distância e quantidade
-            Expanded(
-              flex: 11,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    alignment: Alignment.centerLeft,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Text(Fmt.km(total.distanceM, decimals: total.distanceM >= 1000000 ? 0 : 1),
-                            style: numStyle(34, color: Colors.white, height: 1)),
-                        const SizedBox(width: 4),
-                        const Text('km', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: soft)),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Text('${Fmt.integer(total.count)} ${_countWord(list)}',
-                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: soft)),
-                ],
-              ),
-            ),
-            Container(width: 1, height: 52, margin: const EdgeInsets.symmetric(horizontal: 14), color: Colors.white.withValues(alpha: 0.3)),
-            // Apoio: tempo e ritmo
-            Expanded(
-              flex: 10,
-              child: Column(
-                children: [
-                  side(Icons.timer_outlined, Fmt.durationLong(total.movingSec), 'tempo'),
-                  const SizedBox(height: 8),
-                  side(onlyBike ? Icons.speed_rounded : Icons.bolt_rounded, effort.$1, effort.$2),
-                ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-/// Uma corrida na lista (sobre o vidro escuro).
-class _RunRow extends StatelessWidget {
-  final Activity a;
-  final int? rank;
-  final bool record;
-  final VoidCallback onTap;
-  const _RunRow({required this.a, required this.onTap, this.rank, this.record = false});
-
-  @override
-  Widget build(BuildContext context) {
-    const p = Pal(true);
-    final l = a.start.toLocal();
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 14, 10),
-        child: Row(
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
+            Row(
               children: [
-                RouteThumbnail(points: a.previewPoints, size: 50, strokeWidth: 2, color: PaceColors.mintBright),
-                if (rank != null)
-                  Positioned(
-                    left: -4,
-                    top: -4,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-                      decoration: BoxDecoration(color: PaceColors.mintBright, borderRadius: BorderRadius.circular(8)),
-                      child: Text('$rank', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w900, color: PaceColors.ink)),
-                    ),
+                Expanded(child: Text('Histórico', style: wideStyle(27, color: Pal.of(context).ink))),
+                if (_view != _View.calendar)
+                  IconButton(
+                    tooltip: _searching ? 'Fechar busca' : 'Buscar',
+                    icon: Icon(_searching ? Icons.close_rounded : Icons.search_rounded, size: 26),
+                    onPressed: () => setState(() {
+                      _searching = !_searching;
+                      if (!_searching) {
+                        _query = '';
+                        _search.clear();
+                      }
+                    }),
                   ),
+                IconButton(
+                  tooltip: 'Importar histórico',
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.file_download_outlined, size: 26),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
+                ),
               ],
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text.rich(TextSpan(children: [
-                        TextSpan(text: Fmt.km(a.distanceM), style: numStyle(18, color: Colors.white)),
-                        TextSpan(text: ' km', style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w700)),
-                      ])),
-                      if (record) ...[
-                        const SizedBox(width: 6),
-                        const Tooltip(
-                          message: 'Detém um recorde',
-                          child: Icon(Icons.emoji_events_rounded, size: 15, color: Color(0xFFFFC53D)),
-                        ),
-                      ],
-                      if (a.isBike) ...[
-                        const SizedBox(width: 6),
-                        const Icon(Icons.directions_bike_rounded, size: 15, color: PaceColors.mintBright),
-                      ],
-                    ],
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${Fmt.weekdayShort(l)}, ${Fmt.dayMonth(l)}${rank != null ? '/${l.year}' : ''} · ${Fmt.time(a.start)} · ${a.type}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(fontSize: 12, color: p.muted),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(Fmt.duration(a.movingSec), style: numStyle(15, color: Colors.white)),
-                const SizedBox(height: 2),
-                Text(Fmt.effort(a.paceSecPerKm, bike: a.isBike), style: TextStyle(fontSize: 12, color: p.muted, fontWeight: FontWeight.w600)),
+            const SizedBox(height: 10),
+            LaneSwitch<_View>(
+              options: const [
+                (value: _View.list, label: 'Lista', icon: null),
+                (value: _View.wall, label: 'Mural', icon: null),
+                (value: _View.calendar, label: 'Calendário', icon: null),
               ],
+              value: _view,
+              onChanged: (v) => setState(() => _view = v),
             ),
+            if (_searching && _view != _View.calendar) ...[
+              const SizedBox(height: 12),
+              TextField(
+                controller: _search,
+                autofocus: true,
+                onChanged: (v) => setState(() => _query = v.trim()),
+                decoration: const InputDecoration(hintText: 'Data, tipo ou observação', prefixIcon: Icon(Icons.search_rounded)),
+              ),
+            ],
           ],
         ),
-      ),
-    );
-  }
-}
+      );
 
-/// Filtro em forma de pílula que abre um menu.
-class _MenuChip<T> extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final bool active;
-  final List<(T, String)> items;
-  final ValueChanged<T> onPick;
-  const _MenuChip({required this.icon, required this.label, required this.active, required this.items, required this.onPick});
+  Widget _filters(AppState app, List<Activity> all, List<int> years) => SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20),
+        child: Row(
+          children: [
+            _Drop(label: _periodLabel, active: _period != 'all', onTap: () => _pickPeriod(all, years)),
+            const SizedBox(width: 8),
+            _Drop(label: _sortLabels[_sort]!, active: _sort != _Sort.recent, onTap: _pickSort),
+            const SizedBox(width: 8),
+            _Drop(label: _sheetFilters == 0 ? 'Filtros' : 'Filtros ($_sheetFilters)', active: _sheetFilters > 0, onTap: () => _openFilters(app)),
+            if (_filtered) TextButton(onPressed: _clear, child: const Text('Limpar')),
+          ],
+        ),
+      );
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 8),
-      child: PopupMenuButton<T>(
-        tooltip: label,
-        onSelected: onPick,
-        itemBuilder: (_) => [for (final (v, t) in items) PopupMenuItem(value: v, child: Text(t))],
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-          decoration: BoxDecoration(
-            color: active ? PaceColors.ink : Colors.white.withValues(alpha: 0.9),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: active ? PaceColors.ink : const Color(0x140F172A)),
-          ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
+  /// Lista por mês: o nome do mês e o total, depois os treinos.
+  List<Widget> _byMonth(List<Activity> list, Set<int> recordIds, void Function(Activity) open) {
+    final p = Pal.of(context);
+    final groups = <({DateTime month, List<Activity> items})>[];
+    for (final a in list) {
+      final m = Periods.monthStart(a.start.toLocal());
+      if (groups.isEmpty || groups.last.month != m) groups.add((month: m, items: []));
+      groups.last.items.add(a);
+    }
+    final thisYear = DateTime.now().year;
+    return [
+      SliverList.builder(
+        itemCount: groups.length,
+        itemBuilder: (context, i) {
+          final g = groups[i];
+          final st = PeriodStats.of(g.items);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Icon(icon, size: 16, color: active ? PaceColors.mintBright : PaceColors.mintDark),
-              const SizedBox(width: 6),
-              Text(label,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
-                    color: active ? Colors.white : PaceColors.ink,
-                  )),
-              Icon(Icons.arrow_drop_down_rounded, size: 20, color: active ? Colors.white70 : PaceColors.muted),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 28, 20, 8),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        g.month.year == thisYear ? Fmt.cap(Fmt.month(g.month)) : '${Fmt.cap(Fmt.month(g.month))} de ${g.month.year}',
+                        style: wideStyle(20, color: p.ink, weight: FontWeight.w600),
+                      ),
+                    ),
+                    Text(Fmt.km(st.distanceM, decimals: 1), style: numStyle(28, color: p.ink, height: 1)),
+                    const SizedBox(width: 4),
+                    Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
+                  ],
+                ),
+              ),
+              for (final (k, a) in g.items.indexed) ...[
+                if (k > 0) const Divider(height: 1, indent: 20, endIndent: 20),
+                RunRow(a: a, record: recordIds.contains(a.id), onTap: () => open(a)),
+              ],
+            ],
+          );
+        },
+      ),
+    ];
+  }
+
+  /// Mural: o desenho de cada percurso, com a cor do ritmo.
+  List<Widget> _wall(List<Activity> list, bool byDate, void Function(Activity) open) {
+    final p = Pal.of(context);
+    final paces = [for (final a in list) if (!a.isBike && a.paceSecPerKm != null) a.paceSecPerKm!]..sort();
+    final fast = paces.isEmpty ? 0.0 : paces[(paces.length * 0.05).floor()];
+    final slow = paces.isEmpty ? 1.0 : paces[(paces.length * 0.95).floor().clamp(0, paces.length - 1)];
+    Color tone(Activity a) {
+      final v = a.paceSecPerKm;
+      if (a.isBike || v == null || slow - fast < 1) return PaceColors.mintDeep;
+      return effortColor(((slow - v) / (slow - fast)).clamp(0.0, 1.0));
+    }
+
+    final groups = <({int year, List<Activity> items})>[];
+    for (final a in list) {
+      final y = byDate ? a.start.toLocal().year : 0;
+      if (groups.isEmpty || groups.last.year != y) groups.add((year: y, items: []));
+      groups.last.items.add(a);
+    }
+    return [
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 14, 20, 0),
+          child: Row(
+            children: [
+              Text('ritmo mais lento', style: TextStyle(fontSize: 13.5, color: p.muted)),
+              Expanded(
+                child: Container(
+                  height: 7,
+                  margin: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: const LinearGradient(colors: effortRamp)),
+                ),
+              ),
+              Text('mais rápido', style: TextStyle(fontSize: 13.5, color: p.muted)),
             ],
           ),
         ),
       ),
+      for (final g in groups) ...[
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 26, 20, 10),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.baseline,
+              textBaseline: TextBaseline.alphabetic,
+              children: [
+                Expanded(child: Text(byDate ? '${g.year}' : _sortLabels[_sort]!, style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
+                Text(Fmt.integer(PeriodStats.of(g.items).distanceM / 1000), style: numStyle(28, color: p.ink, height: 1)),
+                const SizedBox(width: 4),
+                Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
+              ],
+            ),
+          ),
+        ),
+        SliverPadding(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          sliver: SliverGrid.builder(
+            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 88, mainAxisExtent: 86 + MediaQuery.textScalerOf(context).scale(20)),
+            itemCount: g.items.length,
+            itemBuilder: (context, i) {
+              final a = g.items[i];
+              return Semantics(
+                button: true,
+                label: '${Fmt.date(a.start)}, ${Fmt.kmUnit(a.distanceM)}',
+                excludeSemantics: true,
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(Radii.tile),
+                  onTap: () => open(a),
+                  child: Column(
+                    children: [
+                      const SizedBox(height: 6),
+                      RouteThumbnail(points: cachedPreview(a), size: 70, strokeWidth: 2.7, color: tone(a)),
+                      const SizedBox(height: 3),
+                      Text(Fmt.km(a.distanceM, decimals: 1), style: numStyle(16, color: p.ink, height: 1.1)),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    ];
+  }
+}
+
+/// Total do que está na tela: a distância em placar e uma frase com o resto.
+class _Total extends StatelessWidget {
+  final PeriodStats total;
+  final List<Activity> list;
+  const _Total({required this.total, required this.list});
+
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final bikes = [for (final a in list) if (a.isBike) a];
+    final runs = [for (final a in list) if (!a.isBike) a];
+    // Só pedais: velocidade média. Com corridas: ritmo médio só das corridas.
+    final b = PeriodStats.of(bikes);
+    final effort = runs.isEmpty
+        ? 'média de ${Fmt.kmh(b.movingSec > 0 ? b.distanceM / b.movingSec * 3.6 : null)} km/h'
+        : 'ritmo médio de ${Fmt.pace(PeriodStats.of(runs).avgPace)}';
+    final what = bikes.isEmpty
+        ? (total.count == 1 ? 'corrida' : 'corridas')
+        : runs.isEmpty
+            ? (total.count == 1 ? 'pedal' : 'pedais')
+            : 'treinos';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(Fmt.km(total.distanceM, decimals: total.distanceM >= 1000000 ? 0 : 1), style: numStyle(66, color: p.ink, height: 1.05)),
+              const SizedBox(width: 7),
+              Text('km', style: TextStyle(fontSize: 19, fontWeight: FontWeight.w600, color: p.muted)),
+            ],
+          ),
+        ),
+        Text(
+          total.count == 0 ? 'Nenhum treino' : '${Fmt.integer(total.count)} $what em ${Fmt.durationLong(total.movingSec)}, $effort',
+          style: TextStyle(fontSize: 15, height: 1.4, color: p.muted),
+        ),
+      ],
     );
   }
 }
 
-/// "3 corridas", "2 pedais" ou "5 treinos".
-String _countWord(List<Activity> l) {
-  final bikes = l.where((a) => a.isBike).length;
-  final n = l.length;
-  if (bikes == 0) return n == 1 ? 'corrida' : 'corridas';
-  if (bikes == n) return n == 1 ? 'pedal' : 'pedais';
-  return n == 1 ? 'treino' : 'treinos';
-}
+/// Botão de filtro que abre uma folha.
+class _Drop extends StatelessWidget {
+  final String label;
+  final bool active;
+  final VoidCallback onTap;
+  const _Drop({required this.label, required this.active, required this.onTap});
 
-String _countLabel(List<Activity> l) => '${l.length} ${_countWord(l)}';
+  @override
+  Widget build(BuildContext context) {
+    final p = Pal.of(context);
+    final ink = active ? Colors.white : p.ink;
+    return Material(
+      color: active ? PaceColors.mintInk : p.card,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(label, style: TextStyle(fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w600, color: ink)),
+                const SizedBox(width: 3),
+                Icon(Icons.expand_more_rounded, size: 20, color: ink),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

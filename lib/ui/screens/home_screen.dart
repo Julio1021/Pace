@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
@@ -19,6 +18,7 @@ import '../widgets/goals_card.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/route_widgets.dart';
+import '../widgets/scene_scroll.dart';
 import '../widgets/week_track.dart';
 import '../world/sky_now.dart';
 import 'activity_detail_screen.dart';
@@ -39,29 +39,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _scroll = ScrollController();
-  final _offset = ValueNotifier<double>(0);
-  final _onPaper = ValueNotifier<bool>(false);
   final _scene = GlobalKey<WeekTrackState>();
-  double _sheetTop = 400;
-
-  @override
-  void initState() {
-    super.initState();
-    _scroll.addListener(() {
-      final o = _scroll.offset;
-      _offset.value = o;
-      _onPaper.value = o > _sheetTop - MediaQuery.paddingOf(context).top - 8;
-    });
-  }
-
-  @override
-  void dispose() {
-    _scroll.dispose();
-    _offset.dispose();
-    _onPaper.dispose();
-    super.dispose();
-  }
 
   static String _greeting(DateTime now) {
     if (now.hour >= 4 && now.hour < 12) return 'Bom dia';
@@ -72,14 +50,10 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
-    final p = Pal.of(context);
     final now = HomeScreen.clock();
     final first = app.profile.name.trim().split(' ').first;
-    final empty = app.allActivities.isEmpty;
     final week = app.weekStats(now);
-    final km = week.distanceM / 1000;
     final goal = app.profile.weeklyGoalKm;
-    final sky = skyNow(app, now).sky;
     final mood = _Mood.of(app, now, first);
     final from = Periods.weekStart(now);
     final runs = Periods.between(app.activities, from, DateTime(from.year, from.month, from.day + 7)).toList()
@@ -87,71 +61,39 @@ class _HomeScreenState extends State<HomeScreen> {
     var sum = 0.0;
     final marks = [for (final a in runs) sum += a.distanceM / 1000];
 
-    return ValueListenableBuilder<bool>(
-      valueListenable: _onPaper,
-      builder: (context, paper, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (paper ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
-            .copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.card),
-        child: child!,
-      ),
-      child: Scaffold(
-        body: LayoutBuilder(builder: (context, c) {
-          final layout = WeekTrackLayout(c.maxWidth, MediaQuery.paddingOf(context).top);
-          _sheetTop = layout.sheetTop;
-          return Stack(
-            children: [
-              ValueListenableBuilder<double>(
-                valueListenable: _offset,
-                builder: (context, o, child) => Positioned(top: -(o.clamp(0.0, layout.height) * 0.4), left: 0, right: 0, child: child!),
-                child: WeekTrack(
-                  key: _scene,
-                  sky: sky,
-                  layout: layout,
-                  km: km,
-                  goalKm: goal,
-                  marks: marks,
-                  pose: mood.pose,
-                  format: (v) => Fmt.km(v * 1000, decimals: 1),
-                  caption: goal > 0 ? 'de ${Fmt.kmShort(goal * 1000)} km' : 'km',
-                  lines: mood.lines,
-                  action: mood.callsToRun ? 'Correr agora' : null,
-                  onAction: mood.callsToRun ? () => HomeShell.of(context)?.go(2) : null,
-                ),
-              ),
-              RefreshIndicator(
-                color: p.mintText,
-                backgroundColor: p.card,
-                edgeOffset: MediaQuery.paddingOf(context).top,
-                onRefresh: app.reload,
-                child: ListView(
-                  controller: _scroll,
-                  padding: EdgeInsets.zero,
-                  children: [
-                    GestureDetector(
-                      behavior: HitTestBehavior.translucent,
-                      onTapUp: (d) => _scene.currentState?.tapAt(d.localPosition - Offset(0, _offset.value.clamp(0.0, layout.height) * 0.6)),
-                      child: SizedBox(
-                        height: layout.sheetTop,
-                        child: Align(
-                          alignment: Alignment.topCenter,
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(20, layout.topPad + 14, 20, 0),
-                            child: _Greeting(date: Fmt.weekdayDate(now.toUtc()), text: first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first', weather: app.weather),
-                          ),
-                        ),
-                      ),
-                    ),
-                    PaperSheet(
-                      padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
-                      child: empty ? const _FirstRun() : _Sheet(app: app, now: now, runs: runs, week: week),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          );
-        }),
-      ),
+    return Scaffold(
+      body: LayoutBuilder(builder: (context, c) {
+        final layout = WeekTrackLayout(c.maxWidth, MediaQuery.paddingOf(context).top);
+        return SceneScroll(
+          sceneHeight: layout.height,
+          sheetTop: layout.sheetTop,
+          onRefresh: app.reload,
+          onTapScene: (at) => _scene.currentState?.tapAt(at),
+          scene: WeekTrack(
+            key: _scene,
+            sky: skyNow(app, now).sky,
+            layout: layout,
+            km: week.distanceM / 1000,
+            goalKm: goal,
+            marks: marks,
+            pose: mood.pose,
+            format: (v) => v < 0.05 ? '0' : Fmt.km(v * 1000, decimals: 1),
+            caption: goal > 0 ? 'de ${Fmt.kmShort(goal * 1000)} km' : 'km',
+            lines: mood.lines,
+            action: mood.callsToRun ? 'Correr agora' : null,
+            onAction: mood.callsToRun ? () => HomeShell.of(context)?.go(2) : null,
+          ),
+          header: Padding(
+            padding: EdgeInsets.fromLTRB(20, layout.topPad + 14, 20, 0),
+            child: _Greeting(
+              date: Fmt.weekdayDate(now.toUtc()),
+              text: first.isEmpty ? _greeting(now) : '${_greeting(now)}, $first',
+              weather: app.weather,
+            ),
+          ),
+          sheet: app.allActivities.isEmpty ? const _FirstRun() : _Sheet(app: app, now: now, runs: runs, week: week),
+        );
+      }),
     );
   }
 }

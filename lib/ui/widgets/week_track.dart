@@ -148,10 +148,10 @@ class WeekTrackState extends State<WeekTrack> with TickerProviderStateMixin {
   double _sizeAt(double f) => _track.scaleAt(f, Track.lane(_lane)) * 0.37 * widget.layout.width / 360;
 
   /// Toque na cena: se foi no Guará, ele pula e fala.
-  bool tapAt(Offset o) {
+  void tapAt(Offset o) {
     final f = _feet, s = _sizeAt(_target > 1 ? _target - 1 : _target);
     final body = Rect.fromCenter(center: f - Offset(0, 80 * s), width: math.max(64, 130 * s), height: math.max(76, 180 * s));
-    if (!body.contains(o) || widget.lines.isEmpty) return false;
+    if (!body.contains(o) || widget.lines.isEmpty) return;
     HapticFeedback.selectionClick();
     setState(() => _line = widget.lines[_next++ % widget.lines.length]);
     _hopAt = _sec.value;
@@ -159,7 +159,6 @@ class WeekTrackState extends State<WeekTrack> with TickerProviderStateMixin {
     _hide = Timer(const Duration(milliseconds: 3600), () {
       if (mounted) setState(() => _line = null);
     });
-    return true;
   }
 
   @override
