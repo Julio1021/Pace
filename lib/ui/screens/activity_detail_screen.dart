@@ -509,7 +509,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                 builder: (context, on, _) => IconButton(
                   tooltip: on ? 'Pausar' : 'Refazer o percurso',
                   onPressed: _toggleReplay,
-                  style: IconButton.styleFrom(backgroundColor: Colors.white, foregroundColor: PaceColors.bgDark, fixedSize: const Size(50, 50)),
+                  style: IconButton.styleFrom(backgroundColor: PaceColors.mintBright, foregroundColor: PaceColors.onVivid, fixedSize: const Size(50, 50)),
                   icon: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30),
                 ),
               ),

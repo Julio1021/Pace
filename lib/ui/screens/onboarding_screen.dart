@@ -306,10 +306,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Widget _layout({required String title, String? text, List<Widget> children = const [], required List<Widget> actions}) {
     final p = Pal.of(context);
+    final style = wideStyle(24, color: p.ink);
+    final lines = balanceLines(title, style, MediaQuery.sizeOf(context).width - 40, MediaQuery.textScalerOf(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Semantics(header: true, child: Text(title, style: wideStyle(24, color: p.ink))),
+        Semantics(header: true, child: Text(lines, style: style)),
         if (text != null) ...[
           const SizedBox(height: 6),
           Text(text, style: TextStyle(fontSize: 16, height: 1.42, color: p.muted)),
@@ -455,7 +457,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _layout(
       title: _first.isEmpty ? 'Tudo pronto!' : 'Tudo pronto, $_first!',
       text: 'Sua meta é de $g km por semana. Se você já corre com outro app, traga o histórico em Perfil, Importar histórico.',
-      actions: [FilledButton(onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
+      actions: [FilledButton(style: goStyle, onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
     );
   }
 }

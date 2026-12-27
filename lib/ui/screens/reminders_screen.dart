@@ -173,9 +173,9 @@ class _Day extends StatelessWidget {
               duration: const Duration(milliseconds: 160),
               alignment: Alignment.center,
               padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? PaceColors.mintInk : p.faint),
+              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? PaceColors.vivid : p.faint),
               child: FittedBox(
-                child: Text(text, style: TextStyle(fontSize: 14.5, height: 1.1, fontWeight: FontWeight.w600, color: on ? Colors.white : p.muted)),
+                child: Text(text, style: TextStyle(fontSize: 14.5, height: 1.1, fontWeight: FontWeight.w600, color: on ? PaceColors.onVivid : p.muted)),
               ),
             ),
           ),

@@ -403,7 +403,7 @@ class _Empty extends StatelessWidget {
         art: const Guara(pose: GuaraPose.stretch, size: 160),
         title: 'A serra começa vazia',
         message: 'Cada semana de corrida ergue um pedaço dela. Grave ou importe treinos para ver a sua.',
-        actions: [FilledButton(onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora'))],
+        actions: [FilledButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora'))],
       );
 }
 

@@ -563,7 +563,7 @@ class _Controls extends StatelessWidget {
               button: true,
               label: 'Pausar',
               child: Material(
-                color: PaceColors.you,
+                color: PaceColors.go,
                 shape: const CircleBorder(),
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
@@ -571,7 +571,7 @@ class _Controls extends StatelessWidget {
                     HapticFeedback.mediumImpact();
                     onPauseResume();
                   },
-                  child: const SizedBox(width: 98, height: 98, child: Icon(Icons.pause_rounded, size: 54, color: Colors.white)),
+                  child: const SizedBox(width: 98, height: 98, child: Icon(Icons.pause_rounded, size: 54, color: PaceColors.onVivid)),
                 ),
               ),
             ),

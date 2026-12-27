@@ -320,7 +320,7 @@ class PickPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final on = p.dark ? PaceColors.mintBright : PaceColors.mintInk;
+    final on = p.dark ? PaceColors.mintBright : PaceColors.vivid;
     return Semantics(
       button: true,
       selected: selected,
@@ -341,7 +341,7 @@ class PickPill extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   text,
-                  style: TextStyle(fontSize: 14.5, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, color: selected ? (p.dark ? PaceColors.bgDark : Colors.white) : p.ink),
+                  style: TextStyle(fontSize: 14.5, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, color: selected ? PaceColors.onVivid : p.ink),
                 ),
               ),
             ),

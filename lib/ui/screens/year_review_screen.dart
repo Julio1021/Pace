@@ -403,7 +403,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
               width: double.infinity,
               child: FilledButton(
                 onPressed: _sharing ? null : _share,
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: PaceColors.mintInk),
+                style: FilledButton.styleFrom(backgroundColor: PaceColors.mintBright, foregroundColor: PaceColors.onVivid),
                 child: Text(_sharing ? 'Preparando a imagem' : 'Compartilhar o meu ano'),
               ),
             ),

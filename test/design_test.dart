@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:pace/core/format.dart';
+import 'package:pace/core/theme.dart';
 import 'package:pace/domain/models.dart';
 import 'package:pace/domain/plans.dart';
 import 'package:pace/domain/record_history.dart';
@@ -31,6 +32,20 @@ void main() {
   setUpAll(() async {
     Intl.defaultLocale = 'pt_BR';
     await initializeDateFormatting('pt_BR');
+  });
+
+  test('botões vivos e links continuam legíveis', () {
+    double contrast(Color a, Color b) {
+      final x = a.computeLuminance() + 0.05, y = b.computeLuminance() + 0.05;
+      return x > y ? x / y : y / x;
+    }
+
+    for (final fill in const [PaceColors.vivid, PaceColors.go, PaceColors.mintBright]) {
+      expect(contrast(fill, PaceColors.onVivid), greaterThan(7));
+    }
+    expect(contrast(PaceColors.mintDark, const Color(0xFFFFFFFF)), greaterThan(4.5));
+    expect(contrast(PaceColors.mintDark, PaceColors.bgLight), greaterThan(4.5));
+    expect(contrast(PaceColors.mintSoft, PaceColors.ink), greaterThan(7));
   });
 
   // Na fonte dos testes cada letra tem a largura do corpo (10).
