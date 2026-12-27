@@ -13,7 +13,10 @@ class GoalEditor extends StatelessWidget {
   final double value; // km ou minutos
   final ValueChanged<double> onChanged;
 
-  const GoalEditor({super.key, required this.byTime, required this.value, required this.onChanged});
+  /// Atalhos no lugar dos de um treino (ex.: meta da semana).
+  final List<double>? presets;
+
+  const GoalEditor({super.key, required this.byTime, required this.value, required this.onChanged, this.presets});
 
   double get _min => byTime ? 5 : 0.5;
   double get _max => byTime ? 600 : 100;
@@ -87,7 +90,7 @@ class GoalEditor extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final quick = byTime ? const [20.0, 30.0, 45.0, 60.0, 90.0] : const [3.0, 5.0, 8.0, 10.0, 15.0, 21.1, 42.2];
+    final quick = presets ?? (byTime ? const [20.0, 30.0, 45.0, 60.0, 90.0] : const [3.0, 5.0, 8.0, 10.0, 15.0, 21.1, 42.2]);
     return Column(
       children: [
         const SizedBox(height: 10),

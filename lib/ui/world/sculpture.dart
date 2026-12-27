@@ -33,7 +33,10 @@ class RouteSculpture extends StatefulWidget {
   /// Ele está correndo (replay)?
   final ValueListenable<bool> running;
   final bool celebrate;
-  const RouteSculpture({super.key, required this.profile, required this.cursor, required this.running, this.celebrate = false});
+
+  /// Desenha o Guará sobre o percurso.
+  final bool guara;
+  const RouteSculpture({super.key, required this.profile, required this.cursor, required this.running, this.celebrate = false, this.guara = true});
 
   @override
   State<RouteSculpture> createState() => _RouteSculptureState();
@@ -117,7 +120,7 @@ class _RouteSculptureState extends State<RouteSculpture> with TickerProviderStat
         child: RepaintBoundary(
           child: CustomPaint(
             size: Size.infinite,
-            painter: _SculpturePainter(_mesh, _yaw, _rise, widget.cursor, widget.running, widget.celebrate, _sec),
+            painter: _SculpturePainter(_mesh, _yaw, _rise, widget.cursor, widget.running, widget.celebrate, widget.guara, _sec),
           ),
         ),
       ),
@@ -228,9 +231,9 @@ class _SculpturePainter extends CustomPainter {
   final Animation<double> yaw, rise;
   final ValueListenable<double> cursor;
   final ValueListenable<bool> running;
-  final bool celebrate;
+  final bool celebrate, guara;
   final ValueListenable<double> sec;
-  _SculpturePainter(this.m, this.yaw, this.rise, this.cursor, this.running, this.celebrate, this.sec)
+  _SculpturePainter(this.m, this.yaw, this.rise, this.cursor, this.running, this.celebrate, this.guara, this.sec)
       : super(repaint: Listenable.merge([yaw, rise, cursor, running, sec]));
 
   static const _pitch = 0.86;
@@ -400,7 +403,7 @@ class _SculpturePainter extends CustomPainter {
   }
 
   void _guara(Canvas g, Offset Function(double, double, double) pr, double at, int i, double Function(int) z, double scale) {
-    if (rise.value < 0.5) return;
+    if (!guara || rise.value < 0.5) return;
     final t = at - i;
     final o = pr(lerpD(m.x[i], m.x[i + 1], t), lerpD(m.y[i], m.y[i + 1], t), lerpD(z(i), z(i + 1), t));
     final a = pr(m.x[math.max(0, i - 3)], m.y[math.max(0, i - 3)], 0), b = pr(m.x[math.min(m.x.length - 1, i + 4)], m.y[math.min(m.x.length - 1, i + 4)], 0);
@@ -425,5 +428,5 @@ class _SculpturePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SculpturePainter o) => o.m != m || o.celebrate != celebrate;
+  bool shouldRepaint(_SculpturePainter o) => o.m != m || o.celebrate != celebrate || o.guara != guara;
 }

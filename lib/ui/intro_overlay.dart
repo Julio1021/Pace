@@ -203,6 +203,8 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                   at = Offset(home.dx + 26 * math.sin(v * 7) * (1 - t), feet - (feet + 60) * (1 - t));
                   turn = 0.13 * math.cos(v * 7) * (1 - t);
                   chute = v < 0.86 ? 1 : 1 - ((v - 0.86) / 0.14).clamp(0.0, 1.0);
+                case IntroEntrance.peek when _msg.pose == GuaraPoseHint.sleep:
+                  break; // já estava ali, dormindo
                 case IntroEntrance.peek:
                   at = Offset(home.dx, feet + 96 + 150 * (1 - Curves.easeOutBack.transform(v)));
                 case IntroEntrance.pop:
@@ -289,7 +291,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             builder: (context, _) => LaneBar(progress: 1 - _read.value, height: 7, animate: false),
           ),
           const SizedBox(height: 12),
-          Text('Toque para continuar. Para mudar, vá em Perfil, Animação de abertura.', style: TextStyle(fontSize: 13.5, height: 1.35, color: p.muted)),
+          Text('Toque para continuar. Dá para desligar no Perfil.', style: TextStyle(fontSize: 13.5, height: 1.35, color: p.muted)),
         ],
       ),
     );

@@ -1,25 +1,32 @@
 import 'dart:io';
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:path_provider/path_provider.dart';
+import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/exporters.dart';
 import '../../domain/models.dart';
+import '../../domain/route_profile.dart';
+import '../../state/app_state.dart';
+import '../world/sculpture.dart';
+import '../world/sky.dart';
+import '../world/world_paint.dart';
 import 'guara.dart';
+import 'pace_ui.dart';
+import 'settings.dart';
 
-enum ShareStyle { night, mint, sunset, sticker }
+enum ShareStyle { night, sunset, mint, sticker }
 
 extension ShareStyleX on ShareStyle {
   String get label => switch (this) {
-        ShareStyle.night => 'Noite',
-        ShareStyle.mint => 'Menta',
-        ShareStyle.sunset => 'Pôr do sol',
+        ShareStyle.night => 'Maquete',
+        ShareStyle.sunset => 'Paisagem',
+        ShareStyle.mint => 'Cartaz',
         ShareStyle.sticker => 'Adesivo',
       };
 
@@ -29,13 +36,18 @@ extension ShareStyleX on ShareStyle {
 
 enum ShareFormat { post, story }
 
-/// Imagem da corrida para compartilhar: trajeto, distância, tempo, pace e o Guará.
+/// Imagem do treino para compartilhar. Quatro composições: a maquete do
+/// percurso, a paisagem na hora do treino, um cartaz e um adesivo sem fundo.
 class ShareCard extends StatelessWidget {
   final Activity activity;
   final ShareStyle style;
   final ShareFormat format;
   final bool showGuara;
   final String? highlight; // ex.: "Novo recorde: 5 km"
+
+  /// Pontos com altitude e ritmo (para a maquete); nulo enquanto carrega ou
+  /// quando o treino não tem trajeto.
+  final RouteProfile? profile;
 
   const ShareCard({
     super.key,
@@ -44,243 +56,400 @@ class ShareCard extends StatelessWidget {
     this.format = ShareFormat.post,
     this.showGuara = true,
     this.highlight,
+    this.profile,
   });
 
   static const width = 360.0;
   double get height => format == ShareFormat.post ? 450 : 640;
+  bool get _story => format == ShareFormat.story;
+
+  static final _end = ValueNotifier<double>(1);
+  static final _still = ValueNotifier<bool>(false);
 
   @override
-  Widget build(BuildContext context) {
-    final a = activity;
-    final pts = a.previewPoints;
-    final (bg, ink, sub, line) = switch (style) {
-      ShareStyle.night => (
-          const [Color(0xFF0E1426), Color(0xFF162238), Color(0xFF0B3B33)],
-          Colors.white,
-          const Color(0xFF9FB3C8),
-          PaceColors.mintBright
+  Widget build(BuildContext context) => MediaQuery.withNoTextScaling(
+        child: SizedBox(
+          width: width,
+          height: height,
+          child: ClipRect(
+            child: switch (style) {
+              ShareStyle.night => _model(),
+              ShareStyle.sunset => _landscape(),
+              ShareStyle.mint => _poster(),
+              ShareStyle.sticker => _sticker(),
+            },
+          ),
         ),
-      ShareStyle.mint => (
-          const [Color(0xFF3DDBA4), Color(0xFF14B887), Color(0xFF0A7E5F)],
-          Colors.white,
-          const Color(0xFFE2FFF3),
-          Colors.white
-        ),
-      ShareStyle.sunset => (
-          const [Color(0xFF8C7DD0), Color(0xFFF5A28A), Color(0xFFFFD3A0)],
-          const Color(0xFF25163A),
-          const Color(0xFF4E3560),
-          Colors.white
-        ),
-      ShareStyle.sticker => (const <Color>[], Colors.white, Colors.white, PaceColors.mintBright),
-    };
-    final shadow = style.transparent ? const [Shadow(color: Color(0x99000000), blurRadius: 8)] : const <Shadow>[];
-    TextStyle num(double s, {Color? c}) => numStyle(s, color: c ?? ink).copyWith(shadows: shadow, height: 1);
-    TextStyle lab() => TextStyle(fontSize: 11.5, color: sub, fontWeight: FontWeight.w700, letterSpacing: 1.2, shadows: shadow);
+      );
 
-    Widget metric(String label, String value, String? unit) => Expanded(
+  // ---------------- Peças ----------------
+
+  Widget _brand(Color ink, Color soft, {List<Shadow>? shadows}) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text('PACE', style: wideStyle(17, color: ink).copyWith(shadows: shadows)),
+          const Spacer(),
+          Text('${Fmt.date(activity.start)}, ${Fmt.time(activity.start)}', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: soft, shadows: shadows)),
+        ],
+      );
+
+  Widget _km(double size, Color ink, Color soft, {List<Shadow>? shadows}) => Row(
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
+        children: [
+          Text(Fmt.km(activity.distanceM), style: numStyle(size, color: ink, height: 0.95).copyWith(shadows: shadows)),
+          const SizedBox(width: 6),
+          Text('km', style: TextStyle(fontSize: size * 0.22, fontWeight: FontWeight.w600, color: soft, shadows: shadows)),
+        ],
+      );
+
+  Widget _side(Color ink, Color soft, {List<Shadow>? shadows, double size = 29}) {
+    final a = activity;
+    Widget line(String v, String l) => Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(v, style: numStyle(size, color: ink, height: 1.12).copyWith(shadows: shadows)),
+            const SizedBox(width: 5),
+            Text(l, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: soft, shadows: shadows)),
+          ],
+        );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        line(Fmt.duration(a.movingSec), 'tempo'),
+        a.isBike ? line(Fmt.kmh(a.kmh), 'km/h') : line(Fmt.pace(a.paceSecPerKm), 'por km'),
+      ],
+    );
+  }
+
+  Widget _record() => Container(
+        padding: const EdgeInsets.fromLTRB(10, 6, 12, 6),
+        decoration: BoxDecoration(color: PaceColors.gold, borderRadius: BorderRadius.circular(20)),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.emoji_events_rounded, size: 17, color: Color(0xFF4A2F00)),
+            const SizedBox(width: 6),
+            Text(highlight!, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w700, color: Color(0xFF4A2F00))),
+          ],
+        ),
+      );
+
+  // ---------------- Maquete ----------------
+
+  Widget _model() {
+    const soft = Color(0xFFB5CBC2);
+    final p = profile;
+    return DecoratedBox(
+      decoration: const BoxDecoration(gradient: RadialGradient(center: Alignment(0, -0.1), radius: 0.95, colors: [Color(0xFF1A5142), PaceColors.bgDark])),
+      child: Stack(
+        children: [
+          Positioned(
+            left: 0,
+            right: 0,
+            top: _story ? 92 : 26,
+            height: _story ? 356 : 300,
+            child: p == null
+                ? Center(child: showGuara ? Guara(pose: GuaraPose.run, size: _story ? 230 : 190) : const SizedBox())
+                : RouteSculpture(profile: p, cursor: _end, running: _still, celebrate: showGuara, guara: showGuara),
+          ),
+          Positioned(left: 24, right: 24, top: _story ? 44 : 20, child: _brand(Colors.white, soft)),
+          Positioned(
+            left: 24,
+            right: 24,
+            bottom: _story ? 58 : 20,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (highlight != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: _record()),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      _km(_story ? 104 : 90, Colors.white, soft),
+                      const SizedBox(width: 18),
+                      Padding(padding: const EdgeInsets.only(bottom: 8), child: _side(Colors.white, soft)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ---------------- Paisagem ----------------
+
+  Widget _landscape() {
+    final pts = activity.previewPoints;
+    final at = pts.isEmpty ? null : pts.first;
+    final sky = SkyInfo.at(activity.start.toLocal(), lat: at?[0] ?? SkyInfo.defaultLat, lon: at?[1] ?? SkyInfo.defaultLon);
+    final horizon = height * (_story ? 0.70 : 0.68), track = height * (_story ? 0.79 : 0.785);
+    const soft = Color(0xF2FFFFFF);
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: CustomPaint(
+            painter: _LandscapePainter(sky, horizon, track),
+          ),
+        ),
+        if (pts.length >= 2)
+          Positioned(
+            left: 24,
+            right: 24,
+            top: _story ? 214 : 158,
+            height: horizon - (_story ? 214 : 158) + (_story ? -30 : 6),
+            child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A))),
+          ),
+        if (showGuara) Positioned(right: 26, bottom: _story ? 40 : 18, child: Guara(pose: GuaraPose.run, size: _story ? 128 : 100)),
+        Positioned(left: 24, right: 24, top: _story ? 44 : 20, child: _brand(Colors.white, soft)),
+        Positioned(
+          left: 24,
+          right: 24,
+          top: _story ? 84 : 50,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(label.toUpperCase(), style: lab()),
-              const SizedBox(height: 4),
-              Text.rich(TextSpan(children: [
-                TextSpan(text: value, style: num(22)),
-                if (unit != null) TextSpan(text: ' $unit', style: num(12, c: sub)),
-              ])),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _km(_story ? 104 : 90, Colors.white, soft),
+                    const SizedBox(width: 18),
+                    Padding(padding: const EdgeInsets.only(bottom: 8), child: _side(Colors.white, soft)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (highlight != null) Positioned(left: 24, bottom: _story ? 52 : 24, child: _record()),
+      ],
+    );
+  }
+
+  // ---------------- Cartaz ----------------
+
+  Widget _poster() {
+    final a = activity;
+    final pts = a.previewPoints;
+    const ink = PaceColors.ink;
+    final strip = _story ? 118.0 : 92.0;
+    Widget fig(String v, String l) => Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(v, style: numStyle(30, color: Colors.white, height: 1.05))),
+              Text(l, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w500, color: Color(0xFFB5CBC2))),
             ],
           ),
         );
-
-    final story = format == ShareFormat.story;
-    return SizedBox(
-      width: width,
-      height: height,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(style.transparent ? 0 : 28),
-        child: Stack(
-          children: [
-            if (!style.transparent)
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: bg),
-                  ),
+    return ColoredBox(
+      color: PaceColors.mint,
+      child: Stack(
+        children: [
+          Positioned(
+            left: 22,
+            right: 22,
+            top: _story ? 40 : 16,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FittedBox(fit: BoxFit.fitWidth, child: Text(Fmt.km(a.distanceM), style: numStyle(170, color: ink, height: 0.86))),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text('quilômetros', style: wideStyle(23, color: ink)),
+                    const Spacer(),
+                    Text(Fmt.date(a.start), style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: ink)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          if (pts.length >= 2)
+            Positioned(
+              left: 24,
+              right: showGuara ? 96 : 24,
+              top: _story ? 246 : 204,
+              bottom: strip + (_story ? 34 : 14),
+              child: CustomPaint(painter: _RoutePainter(pts, Colors.white, _story ? 9 : 7.5, end: ink)),
+            ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: strip,
+            child: ColoredBox(
+              color: ink,
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(24, 0, 14, _story ? 16 : 0),
+                child: Row(
+                  children: [
+                    fig(Fmt.duration(a.movingSec), 'tempo'),
+                    const SizedBox(width: 10),
+                    a.isBike ? fig(Fmt.kmh(a.kmh), 'km/h') : fig(Fmt.pace(a.paceSecPerKm), 'por km'),
+                    const SizedBox(width: 10),
+                    a.elevGain >= 1 ? fig(Fmt.integer(a.elevGain), 'm de subida') : fig(a.calories == null ? '–' : Fmt.integer(a.calories!), 'kcal'),
+                  ],
                 ),
               ),
-            if (style == ShareStyle.sunset)
-              Positioned.fill(child: CustomPaint(painter: _HillsPainter())),
-            if (style == ShareStyle.night)
-              Positioned.fill(child: CustomPaint(painter: _StarsPainter())),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 22, 24, 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text('PACE', style: num(18).copyWith(letterSpacing: 4)),
-                      const Spacer(),
-                      Text('${Fmt.date(a.start)} · ${Fmt.time(a.start)}', style: lab().copyWith(letterSpacing: 0.4)),
-                    ],
-                  ),
-                  SizedBox(height: story ? 40 : 10),
-                  Expanded(
-                    child: pts.length >= 2
-                        ? CustomPaint(size: Size.infinite, painter: _GlowRoute(pts, line, style.transparent))
-                        : Center(
-                            child: showGuara
-                                ? const Guara(pose: GuaraPose.run, size: 140)
-                                : Icon(Icons.directions_run_rounded, size: 90, color: line),
-                          ),
-                  ),
-                  SizedBox(height: story ? 24 : 8),
-                  if (highlight != null) ...[
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFFFC53D),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.emoji_events_rounded, size: 15, color: Color(0xFF5A3A00)),
-                          const SizedBox(width: 5),
-                          Text(highlight!,
-                              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF5A3A00))),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                  ],
-                  Text(a.type.toUpperCase(), style: lab()),
-                  const SizedBox(height: 2),
-                  Text.rich(TextSpan(children: [
-                    TextSpan(text: Fmt.km(a.distanceM), style: num(66)),
-                    TextSpan(text: ' km', style: num(26, c: sub)),
-                  ])),
-                  const SizedBox(height: 16),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      metric('Tempo', Fmt.duration(a.movingSec), null),
-                      a.isBike ? metric('Média', Fmt.kmh(a.kmh), 'km/h') : metric('Pace', Fmt.pace(a.paceSecPerKm), '/km'),
-                      if (a.elevGain >= 1)
-                        metric('Subida', Fmt.integer(a.elevGain), 'm')
-                      else
-                        metric('Kcal', a.calories == null ? '—' : Fmt.integer(a.calories!), null),
-                      if (showGuara && pts.length >= 2) const SizedBox(width: 54),
-                    ],
-                  ),
-                  if (story) const SizedBox(height: 30),
-                ],
-              ),
             ),
-            if (showGuara && pts.length >= 2)
-              Positioned(
-                right: 12,
-                bottom: story ? 40 : 12,
-                child: const Guara(pose: GuaraPose.celebrate, size: 74),
-              ),
-          ],
-        ),
+          ),
+          if (showGuara) Positioned(right: 14, bottom: strip - 7, child: Guara(pose: GuaraPose.run, size: _story ? 150 : 122, shadow: false)),
+          if (highlight != null) Positioned(left: 24, bottom: strip + 14, child: _record()),
+        ],
       ),
+    );
+  }
+
+  // ---------------- Adesivo ----------------
+
+  Widget _sticker() {
+    final pts = activity.previewPoints;
+    const shadow = [Shadow(color: Color(0xB3000000), blurRadius: 10), Shadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1))];
+    return Stack(
+      children: [
+        if (pts.length >= 2)
+          Positioned(
+            left: 30,
+            right: 30,
+            top: 30,
+            bottom: _story ? 210 : 170,
+            child: CustomPaint(painter: _RoutePainter(pts, PaceColors.mintBright, 6, outline: Colors.white, halo: const Color(0x73000000))),
+          ),
+        if (showGuara) Positioned(right: 18, bottom: _story ? 156 : 118, child: Guara(pose: GuaraPose.run, size: 104, shadow: false)),
+        Positioned(
+          left: 26,
+          right: 26,
+          bottom: _story ? 60 : 22,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (highlight != null) Padding(padding: const EdgeInsets.only(bottom: 8), child: _record()),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    _km(96, Colors.white, Colors.white, shadows: shadow),
+                    const SizedBox(width: 18),
+                    Padding(padding: const EdgeInsets.only(bottom: 8), child: _side(Colors.white, Colors.white, shadows: shadow)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text('PACE', style: wideStyle(17, color: Colors.white).copyWith(shadows: shadow)),
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
 
-/// Trajeto com brilho, ajustado à área (proporção real).
-class _GlowRoute extends CustomPainter {
-  final List<List<double>> pts;
-  final Color color;
-  final bool sticker;
-  _GlowRoute(this.pts, this.color, this.sticker);
+/// Céu, serra e pista na hora em que o treino começou.
+class _LandscapePainter extends CustomPainter {
+  final SkyInfo sky;
+  final double horizon, track;
+  _LandscapePainter(this.sky, this.horizon, this.track);
 
   @override
-  void paint(Canvas canvas, Size s) {
-    var minLa = double.infinity, maxLa = -double.infinity, minLo = double.infinity, maxLo = -double.infinity;
-    for (final p in pts) {
-      minLa = math.min(minLa, p[0]);
-      maxLa = math.max(maxLa, p[0]);
-      minLo = math.min(minLo, p[1]);
-      maxLo = math.max(maxLo, p[1]);
-    }
-    final k = math.cos((minLa + maxLa) / 2 * math.pi / 180);
-    final w = math.max((maxLo - minLo) * k, 1e-9), h = math.max(maxLa - minLa, 1e-9);
-    final pad = 14.0;
-    final scale = math.min((s.width - pad * 2) / w, (s.height - pad * 2) / h);
-    final ox = (s.width - w * scale) / 2, oy = (s.height - h * scale) / 2;
-    Offset map(List<double> p) => Offset(ox + (p[1] - minLo) * k * scale, oy + (maxLa - p[0]) * scale);
-    final path = Path();
-    for (var i = 0; i < pts.length; i++) {
-      final o = map(pts[i]);
-      i == 0 ? path.moveTo(o.dx, o.dy) : path.lineTo(o.dx, o.dy);
-    }
-    final base = Paint()
+  void paint(Canvas g, Size s) {
+    paintSky(g, s, horizon, sky, body: Offset(s.width * 0.82, horizon * 0.80));
+    paintClouds(g, s, horizon, sky, 6.5);
+    paintSerra(g, s, horizon, sky);
+    paintField(g, s, horizon, sky.look);
+    paintSideTrack(g, s, track, sky.look);
+  }
+
+  @override
+  bool shouldRepaint(_LandscapePainter o) => o.horizon != horizon || o.sky.now != sky.now;
+}
+
+/// Trajeto com contorno e halo opcionais, largada e chegada marcadas.
+class _RoutePainter extends CustomPainter {
+  final List<List<double>> pts;
+  final Color color;
+  final double stroke;
+  final Color? halo, outline;
+  final Color end;
+  _RoutePainter(this.pts, this.color, this.stroke, {this.halo, this.outline, this.end = PaceColors.you});
+
+  @override
+  void paint(Canvas g, Size s) {
+    final path = fitRoutePath(pts, s, pad: 12);
+    if (path == null) return;
+    final line = Paint()
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
-    if (sticker) {
-      canvas.drawPath(path, Paint.from(base)
-        ..strokeWidth = 9
-        ..color = const Color(0x66000000)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 4));
+    if (halo != null) {
+      g.drawPath(path, Paint.from(line)
+        ..strokeWidth = stroke * 2.4
+        ..color = halo!
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, stroke * 0.8));
     }
-    canvas.drawPath(path, Paint.from(base)
-      ..strokeWidth = 14
-      ..color = color.withValues(alpha: 0.25)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 8));
-    canvas.drawPath(path, Paint.from(base)
-      ..strokeWidth = 5
+    if (outline != null) {
+      g.drawPath(path, Paint.from(line)
+        ..strokeWidth = stroke * 1.9
+        ..color = outline!);
+    }
+    g.drawPath(path, Paint.from(line)
+      ..strokeWidth = stroke
       ..color = color);
-    final start = map(pts.first), end = map(pts.last);
-    canvas.drawCircle(start, 7, Paint()..color = Colors.white);
-    canvas.drawCircle(start, 4.5, Paint()..color = PaceColors.mint);
-    canvas.drawCircle(end, 7, Paint()..color = Colors.white);
-    canvas.drawCircle(end, 4.5, Paint()..color = const Color(0xFFFF5A5F));
-  }
-
-  @override
-  bool shouldRepaint(_GlowRoute o) => o.pts != pts || o.color != color;
-}
-
-class _StarsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    final r = math.Random(7);
-    final p = Paint();
-    for (var i = 0; i < 40; i++) {
-      p.color = Colors.white.withValues(alpha: 0.15 + r.nextDouble() * 0.35);
-      canvas.drawCircle(Offset(r.nextDouble() * s.width, r.nextDouble() * s.height * 0.6), 0.6 + r.nextDouble() * 1.1, p);
-    }
-  }
-
-  @override
-  bool shouldRepaint(_StarsPainter o) => false;
-}
-
-class _HillsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size s) {
-    canvas.drawCircle(Offset(s.width * 0.78, s.height * 0.62), 46, Paint()..color = const Color(0xFFFF8A48).withValues(alpha: 0.85));
-    for (final (y, c) in [(0.66, const Color(0x55C8A2C4)), (0.74, const Color(0x6694B49C))]) {
-      final path = Path()..moveTo(0, s.height);
-      for (double x = 0; x <= s.width; x += 8) {
-        path.lineTo(x, s.height * y + math.sin(x / s.width * math.pi * 2.3 + y * 9) * 12);
+    for (final m in path.computeMetrics()) {
+      final a = m.getTangentForOffset(0)?.position, b = m.getTangentForOffset(m.length)?.position;
+      if (a != null) {
+        g.drawCircle(a, stroke * 1.35, Paint()..color = outline ?? color);
+        g.drawCircle(a, stroke * 0.72, Paint()..color = PaceColors.mintInk);
       }
-      path
-        ..lineTo(s.width, s.height)
-        ..close();
-      canvas.drawPath(path, Paint()..color = c);
+      if (b != null) {
+        g.drawCircle(b, stroke * 1.6, Paint()..color = outline ?? color);
+        g.drawCircle(b, stroke * 1.05, Paint()..color = end);
+      }
+      break;
     }
   }
 
   @override
-  bool shouldRepaint(_HillsPainter o) => false;
+  bool shouldRepaint(_RoutePainter o) => o.pts != pts || o.color != color || o.stroke != stroke;
 }
 
-/// Tela para escolher o estilo e compartilhar a imagem da corrida.
+/// Xadrez discreto: mostra que o adesivo não tem fundo.
+class _CheckerPainter extends CustomPainter {
+  const _CheckerPainter();
+
+  @override
+  void paint(Canvas g, Size s) {
+    g.drawRect(Offset.zero & s, Paint()..color = const Color(0xFF5E746B));
+    const q = 14.0;
+    final p = Paint()..color = const Color(0xFF546A61);
+    for (var y = 0; y * q < s.height; y++) {
+      for (var x = y.isEven ? 0 : 1; x * q < s.width; x += 2) {
+        g.drawRect(Rect.fromLTWH(x * q, y * q, q, q), p);
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_CheckerPainter o) => false;
+}
+
+/// Tela para escolher o estilo e compartilhar a imagem do treino.
 class ShareRunScreen extends StatefulWidget {
   final Activity activity;
   final String? highlight;
@@ -294,8 +463,23 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
   final _key = GlobalKey();
   ShareStyle _style = ShareStyle.night;
   ShareFormat _format = ShareFormat.post;
+  RouteProfile? _profile;
   bool _guara = true;
   bool _busy = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    final id = widget.activity.id;
+    if (id == null) return;
+    final b = await context.read<AppState>().db.getBundle(id);
+    if (!mounted || b == null) return;
+    setState(() => _profile = RouteProfile.of(b.points, minPace: widget.activity.isBike ? 40 : 120));
+  }
 
   Future<void> _share() async {
     setState(() => _busy = true);
@@ -310,7 +494,7 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
       await f.writeAsBytes(data.buffer.asUint8List());
       await SharePlus.instance.share(ShareParams(
         files: [XFile(f.path, mimeType: 'image/png')],
-        text: 'Corri ${Fmt.kmUnit(widget.activity.distanceM)} com o PACE!',
+        text: '${widget.activity.isBike ? 'Pedalei' : 'Corri'} ${Fmt.kmUnit(widget.activity.distanceM)} com o PACE!',
       ));
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -319,73 +503,77 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final p = Pal.of(context);
     final card = ShareCard(
       activity: widget.activity,
       style: _style,
       format: _format,
       showGuara: _guara,
       highlight: widget.highlight,
+      profile: _profile,
     );
+    final spin = _style == ShareStyle.night && _profile != null;
     return Scaffold(
-      appBar: AppBar(title: Text(widget.activity.isBike ? 'Compartilhar pedal' : 'Compartilhar corrida')),
+      appBar: AppBar(title: const Text('Compartilhar')),
       body: Column(
         children: [
           Expanded(
-            child: Container(
-              width: double.infinity,
-              // Xadrez discreto atrás do adesivo para mostrar a transparência.
-              color: _style.transparent ? const Color(0xFF2B3340) : null,
-              padding: const EdgeInsets.all(16),
-              child: FittedBox(
-                child: RepaintBoundary(key: _key, child: card),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+              child: Center(
+                child: FittedBox(
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(Radii.panel),
+                    child: CustomPaint(
+                      painter: _style.transparent ? const _CheckerPainter() : null,
+                      child: RepaintBoundary(key: _key, child: card),
+                    ),
+                  ),
+                ),
               ),
             ),
           ),
           SafeArea(
             top: false,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        for (final s in ShareStyle.values)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text(s.label),
-                              selected: _style == s,
-                              onSelected: (_) => setState(() => _style = s),
-                            ),
-                          ),
-                      ],
-                    ),
+                  Text(
+                    spin ? 'Gire a maquete com o dedo para escolher o ângulo' : (_style.transparent ? 'Sem fundo, para colar por cima de uma foto' : ''),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 14, height: 1.3, color: p.muted),
                   ),
-                  const SizedBox(height: 6),
+                  const SizedBox(height: 12),
+                  PillRow(items: [for (final s in ShareStyle.values) (text: s.label, selected: _style == s, onTap: () => setState(() => _style = s))]),
+                  const SizedBox(height: 12),
                   Row(
                     children: [
-                      SegmentedButton<ShareFormat>(
-                        segments: const [
-                          ButtonSegment(value: ShareFormat.post, label: Text('Post'), icon: Icon(Icons.crop_portrait)),
-                          ButtonSegment(value: ShareFormat.story, label: Text('Stories'), icon: Icon(Icons.smartphone)),
-                        ],
-                        selected: {_format},
-                        onSelectionChanged: (v) => setState(() => _format = v.first),
+                      Expanded(
+                        child: LaneSwitch<ShareFormat>(
+                          options: const [(value: ShareFormat.post, label: 'Post', icon: null), (value: ShareFormat.story, label: 'Stories', icon: null)],
+                          value: _format,
+                          onChanged: (v) => setState(() => _format = v),
+                        ),
                       ),
-                      const Spacer(),
-                      const Text('Guará'),
-                      Switch(value: _guara, onChanged: (v) => setState(() => _guara = v)),
+                      const SizedBox(width: 16),
+                      MergeSemantics(
+                        child: GestureDetector(
+                          onTap: () => setState(() => _guara = !_guara),
+                          child: Row(
+                            children: [
+                              Text('Guará', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
+                              const SizedBox(width: 6),
+                              Switch(value: _guara, onChanged: (v) => setState(() => _guara = v)),
+                            ],
+                          ),
+                        ),
+                      ),
                     ],
                   ),
-                  const SizedBox(height: 8),
-                  FilledButton.icon(
-                    onPressed: _busy ? null : _share,
-                    icon: const Icon(Icons.ios_share),
-                    label: const Text('Compartilhar imagem'),
-                  ),
+                  const SizedBox(height: 14),
+                  FilledButton(onPressed: _busy ? null : _share, child: Text(_busy ? 'Preparando a imagem' : 'Compartilhar imagem')),
                 ],
               ),
             ),

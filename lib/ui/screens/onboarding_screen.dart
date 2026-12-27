@@ -238,10 +238,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                           padding: EdgeInsets.only(bottom: keyboard),
                           child: PaperSheet(
                             padding: EdgeInsets.zero,
-                            child: AnimatedSize(
+                            child: _Resize(
                               duration: move,
-                              curve: Curves.easeInOutCubic,
-                              alignment: Alignment.topCenter,
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(maxHeight: (c.maxHeight - keyboard) * 0.72),
                                 child: SingleChildScrollView(
@@ -376,7 +374,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 16),
+        Text('Sexo', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
+        const SizedBox(height: 8),
         Wrap(
           spacing: 8,
           runSpacing: 8,
@@ -429,6 +429,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       children: [
         GoalEditor(
           byTime: false,
+          presets: const [10, 15, 20, 25, 30, 40, 50],
           value: _goal,
           onChanged: (v) => setState(() {
             _goal = v;
@@ -454,4 +455,16 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       actions: [FilledButton(onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
     );
   }
+}
+
+/// Muda de altura aos poucos quando o conteúdo troca (parado sem animações).
+class _Resize extends StatelessWidget {
+  final Duration duration;
+  final Widget child;
+  const _Resize({required this.duration, required this.child});
+
+  @override
+  Widget build(BuildContext context) => duration == Duration.zero
+      ? child
+      : AnimatedSize(duration: duration, curve: Curves.easeInOutCubic, alignment: Alignment.topCenter, child: child);
 }
