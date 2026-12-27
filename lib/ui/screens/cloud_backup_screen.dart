@@ -132,6 +132,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
     final sheetTop = CloudScene.cloudTop(top) + CloudScene.cloudHeight(k) + 34;
     return Scaffold(
       body: SceneScroll(
+        inTabs: false,
         sceneHeight: sheetTop + 46,
         sheetTop: sheetTop,
         bar: (context, paper) => Row(

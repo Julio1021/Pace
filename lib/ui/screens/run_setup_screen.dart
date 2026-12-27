@@ -753,7 +753,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
 
     final bike = app.sport == Sport.bike;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: Pal.of(context).card),
+      value: systemBars(lightStatus: true, nav: Pal.of(context).card),
       child: Scaffold(
         backgroundColor: sky.look.grass,
         body: LayoutBuilder(builder: (context, c) {

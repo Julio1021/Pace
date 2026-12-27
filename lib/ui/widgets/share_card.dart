@@ -288,9 +288,10 @@ class ShareCard extends StatelessWidget {
           if (pts.length >= 2)
             Positioned(
               left: 24,
-              right: showGuara ? 96 : 24,
+              // O trajeto fica fora do espaço do Guará: a chegada nunca some atrás dele.
+              right: showGuara ? (_story ? 126 : 112) : 24,
               top: _story ? 272 : 206,
-              bottom: strip + (_story ? 34 : (highlight == null ? 14 : 24)),
+              bottom: strip + (_story ? (showGuara ? 100 : 34) : (highlight == null ? 14 : 24)),
               child: CustomPaint(painter: _RoutePainter(pts, Colors.white, _story ? 9 : 7.5, end: ink)),
             ),
           Positioned(

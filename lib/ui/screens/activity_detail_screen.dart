@@ -269,8 +269,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
           final p = Pal.of(context);
           final ink = paper ? p.ink : Colors.white;
           return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: (paper ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light)
-                .copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.bg),
+            value: systemBars(lightStatus: !paper, nav: p.bg),
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 180),
               color: paper ? p.bg : p.bg.withValues(alpha: 0),

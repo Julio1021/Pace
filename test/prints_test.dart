@@ -623,6 +623,91 @@ void main() {
     }
   }, skip: !_enabled);
 
+  // Celular compacto HD+ (360 x 800 pontos), com barra de status alta e os três
+  // botões do Android. As cores das barras saem no log, para conferir o contraste.
+  testWidgets('70 celular compacto', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..padding = const FakeViewPadding(top: 72)
+      ..viewPadding = const FakeViewPadding(top: 72);
+    Future<void> shot(String name) async {
+      await _shot(tester, '70-$name', width: 360, height: 752);
+      final s = SystemChrome.latestStyle;
+      // ignore: avoid_print
+      print('BARRAS 70-$name ${s?.statusBarIconBrightness?.name} ${s?.systemNavigationBarColor?.toARGB32().toRadixString(16)} ${s?.systemNavigationBarIconBrightness?.name}');
+    }
+
+    Future<void> open(String name, Widget screen) async {
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(name), child: screen)));
+      await _settle(tester);
+    }
+
+    await open('abas', const HomeShell());
+    await shot('a-inicio');
+    for (final (t, n) in const [('Histórico', 'b-historico'), ('Evolução', 'd-evolucao'), ('Perfil', 'e-perfil'), ('Correr', 'c-correr')]) {
+      await _tab(tester, t);
+      await shot(n);
+    }
+    await tester.tap(find.byKey(const ValueKey('run-settings')));
+    await _settle(tester);
+    await shot('c-correr-ajustes');
+
+    late ActivityBundle b;
+    await tester.runAsync(() async {
+      final id = env.app.activities.firstWhere((a) => a.source == ActivitySource.gpx && a.distanceM > 10000).id!;
+      b = (await env.app.db.getBundle(id))!;
+    });
+    final ghost = Ghost.fromRun(b.activity, b.points, label: 'Seu treino de 02/12')!;
+    final rec = env.rec
+      ..config = RunConfig(goalType: GoalType.distance, goalValue: 10000, ghost: ghost)
+      ..state = RecState.running
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(minutes: 46, seconds: 12))
+      ..distance = 8437
+      ..moving = ghost.timeAt(8437)! + 21
+      ..ghostDelta = 21;
+    rec.points.addAll(b.points.where((p) => p.dist <= 8437));
+    await open('viva', const LiveRunScreen());
+    await shot('f-ao-vivo');
+    rec
+      ..config = const RunConfig()
+      ..ghostDelta = null
+      ..state = RecState.idle;
+
+    await open('detalhe', ActivityDetailScreen(activityId: b.activity.id!));
+    await shot('g-detalhe');
+    await open('recordes', const RecordsScreen());
+    await shot('h-recordes');
+    await open('medalhas', const AchievementsScreen());
+    await shot('i-medalhas');
+    await open('compartilhar', ShareRunScreen(activity: b.activity, highlight: 'Novo recorde: 10 km'));
+    await shot('j-compartilhar');
+    await tester.tap(find.text('Stories'));
+    await _settle(tester);
+    await shot('j-compartilhar-stories');
+    await open('ano', const YearReviewScreen(year: 2021));
+    await shot('k-retrospectiva');
+    await open('cadastro', const OnboardingScreen());
+    await shot('l-cadastro');
+    await open(
+      'abertura',
+      IntroOverlay(
+        onDone: () {},
+        message: const IntroMessage(
+          title: 'Bom dia, Júlio!',
+          text: 'Faltam 8,3 km para a meta da semana. Você consegue!',
+          tip: 'Aqueça de 5 a 10 minutos antes de acelerar.',
+          tipIsAdvice: true,
+          pose: GuaraPoseHint.wave,
+          entrance: IntroEntrance.drop,
+        ),
+      ),
+    );
+    await shot('m-abertura');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
   testWidgets('60 quadros em movimento', (tester) async {
     final env = await _makeEnv(tester, years: true);
     tester.view.physicalSize = const Size(780, 1688);
@@ -718,6 +803,8 @@ void main() {
       await tester.tap(find.text('Stories'));
       await _settle(tester);
       await _shot(tester, '30-compartilhar-${st.name}-stories', height: 844);
+      await tester.tap(find.text('Post'));
+      await _settle(tester);
     }
     await tester.pumpWidget(_wrap(env, const HomeShell()));
     await _settle(tester);

@@ -27,6 +27,9 @@ class SceneScroll extends StatefulWidget {
   /// Barra presa no alto (voltar, título); recebe se a folha já chegou nela.
   final Widget Function(BuildContext context, bool onPaper)? bar;
 
+  /// Dentro das abas o pé da tela é a barra do app; fora delas, a própria folha.
+  final bool inTabs;
+
   const SceneScroll({
     super.key,
     required this.scene,
@@ -38,6 +41,7 @@ class SceneScroll extends StatefulWidget {
     this.onTapScene,
     this.onRefresh,
     this.bar,
+    this.inTabs = true,
   });
 
   @override
@@ -93,7 +97,7 @@ class _SceneScrollState extends State<SceneScroll> {
     return ValueListenableBuilder<bool>(
       valueListenable: _onPaper,
       builder: (context, paper, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: (paper ? SystemUiOverlayStyle.dark : SystemUiOverlayStyle.light).copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: p.card),
+        value: systemBars(lightStatus: !paper, nav: widget.inTabs ? p.card : p.bg),
         child: Stack(
           children: [
             child!,

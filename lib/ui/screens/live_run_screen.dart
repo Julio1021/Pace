@@ -119,7 +119,7 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
     return Theme(
       data: nightTheme,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light.copyWith(statusBarColor: Colors.transparent, systemNavigationBarColor: PaceColors.bgDark),
+        value: systemBars(lightStatus: true, nav: PaceColors.bgDark),
         child: PopScope(
           canPop: !_locked,
           child: Scaffold(
