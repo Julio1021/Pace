@@ -916,8 +916,9 @@ def trilha(det=1.0, parte=0, frente=False):
     um("quaresma", lambda: P.ipe(161, QUARESMA, alto=2.25, cobre=0.34, folha="mata", **{**solta(161, 2.25), "por_no": 7}), 6.95, 2.1, 1.0, 0.9)
     um("manaca", lambda: P.arvore(171, alto=2.35, tronco=0.6, folha="mata", comp=0.070, pontos=2600, D=0.066, galho=0.0060, por_no=9), 19.05, 2.1, 1.0, 0.3)
     um("ipe4", lambda: P.ipe(153, P.ROSA, alto=2.50, **solta(153, 2.50)), 34.4, 1.7, 1.0, 3.3)
-    for i, (px, py, h) in enumerate(((25.4, 1.7, 1.35), (26.6, 2.2, 1.65), (28.7, 1.9, 1.45), (37.6, 1.9, 1.5))):
-        um(f"palma{i}", lambda: P.palmeira(20 + i, alto=h, folhas_n=15, comp=1.12, grossa=0.085, anel=True, palmito=0.34), px, py, 1.0, i * 1.3)
+    # Baixas o bastante para não chegar à saudação do Início.
+    for i, (px, py, h, e) in enumerate(((25.4, 1.7, 1.28, 0.92), (26.6, 2.2, 1.30, 0.86), (28.7, 1.9, 1.22, 0.90), (37.6, 1.9, 1.28, 0.90))):
+        um(f"palma{i}", lambda: P.palmeira(20 + i, alto=h, folhas_n=15, comp=1.12, grossa=0.085, anel=True, palmito=0.34), px, py, e, i * 1.3)
 
     # Pétalas embaixo dos ipês, inclusive na trilha.
     for cor, fl, xs in (("am", P.AMARELO, (10.35, 23.6)), ("ro", P.ROSA, (13.95, 34.4))):
@@ -960,7 +961,7 @@ def trilha(det=1.0, parte=0, frente=False):
     if mm.n and not frente:
         E.objeto("feitos", E.malha("feitos", mm.pronta(), suave=False))
     gg = P.Malha()
-    for px, py, gi, ps in ((18.55, -3.62, 2.9, True), (9.0, -3.60, 0.2, False), (31.2, -3.62, 0.3, True)):
+    for px, py, gi, ps in ((18.55, -3.62, 2.9, True), (9.0, -3.60, 0.2, False), (28.35, -3.62, 0.3, False)):
         if x0 - 2 < px < x1 + 2:
             garca(gg, (px, py, -0.16), gi, 0.62, ps)
     if gg.n:
@@ -1040,9 +1041,9 @@ def campo(det=1.0):
     ]
     for i, (a, b, c, v, t) in enumerate(pl):
         um(w[c][v], a, b, t, i * 1.7)
-    for i, (a, b, t) in enumerate(((47.8, 14, 0.62), (52.8, 9, 0.60), (54.4, 13, 0.66), (56.2, 7.5, 0.56), (57.6, 12, 0.62))):
+    for i, (a, b, t) in enumerate(((47.8, 14, 0.58), (52.8, 9, 0.49), (54.4, 13, 0.55), (56.2, 7.5, 0.47), (57.6, 12, 0.56))):
         um(w["palma"][i % 2], a, b, t, i * 2.1)
-    for i, (a, b, t) in enumerate(((59.8, 16, 0.56), (62.0, 10, 0.50), (65.8, 18, 0.62))):
+    for i, (a, b, t) in enumerate(((59.8, 16, 0.56), (62.0, 10, 0.50), (65.8, 18, 0.57))):
         um(ar[i % 2], a, b, t, i * 2.1)
     # Capões baixos no fim do gramado; entre eles aparece a serra.
     q = 420
