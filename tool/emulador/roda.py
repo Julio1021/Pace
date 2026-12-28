@@ -670,6 +670,32 @@ class Cena:
         self.ok("ficou liberada", c and c["Localização o tempo todo"], c)
         self.foto("liberada")
 
+    def largada(self):
+        """Do jeito que a pessoa faz: Correr, Iniciar, a conferência e a contagem."""
+        self.prepara(tempo_todo=False, bateria=False)
+        self.toca_parte("Correr")
+        time.sleep(8)
+        self.foto("correr")
+        self.toca_parte("Iniciar corrida")
+        time.sleep(3)
+        self.foto("folha")
+        self.toca_parte("Permitir")
+        time.sleep(3)
+        self.foto("bateria")
+        self.ok("abriu o pedido de bateria do Android", "background" in self.arvore().lower())
+        self.toca_parte("Allow")
+        time.sleep(3)
+        c = api("/celular", tries=5)
+        self.ok("bateria liberada", c and c["Bateria sem restrição"], c)
+        self.foto("folha-2")
+        self.toca("Iniciar")
+        m = self.ate(lambda: (self.situ() or {}).get("estado") == "running", 40)
+        self.ok("a corrida começou", m is not None, f"em {m} s")
+        self.t0 = time.time() - 1
+        self.espera(60)
+        self.foto("correndo")
+        self.termina(folga=20)
+
     def rola_ate(self, texto):
         for _ in range(8):
             m = re.search(re.escape(texto) + r'[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', self.arvore())
@@ -695,7 +721,7 @@ class Cena:
         return False
 
 
-CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste"]
+CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
 
 
 def main():

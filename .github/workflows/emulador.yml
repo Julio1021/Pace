@@ -32,7 +32,7 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, re
           m = re.search(r"\[emulador(?:: *([^\]]*))?\]", os.environ["MSG"])
-          todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste"]
+          todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
           pedidas = [x.strip() for x in (m.group(1) or "").split("|") if x.strip()] if m else []
           inc = []
           for c in (pedidas or todas + ["mata_app@31i", "tela@34", "mata_tudo@34", "reinicia@34", "reinicia_sem_tempo_todo@34"]):
