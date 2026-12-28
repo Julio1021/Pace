@@ -367,7 +367,9 @@ class Recorder extends ChangeNotifier {
         ),
       );
 
-  Future<void> start(RunConfig cfg) async {
+  /// [freeGps] solta quem estiver usando o GPS direto no app; só é chamado se o
+  /// gravador do Android não ligar e for preciso ouvir o GPS por aqui.
+  Future<void> start(RunConfig cfg, {Future<void> Function()? freeGps}) async {
     if (isActive) return;
     _reset();
     config = cfg;
@@ -389,7 +391,7 @@ class Recorder extends ChangeNotifier {
     _coach = await _newCoach(cfg, startedAt: now);
     _notify(force: true);
     // O GPS primeiro; a voz se prepara enquanto isso e fala assim que puder.
-    await _listen();
+    await _listen(freeGps: freeGps);
     unawaited(_initTts());
     unawaited(PhoneStatus.read().then((p) => diag.phone = p.summary));
     await _flush(force: true);
@@ -582,7 +584,7 @@ class Recorder extends ChangeNotifier {
 
   /// Liga o gravador, ou volta a ouvir o que já está ligado. [path]: o arquivo a
   /// seguir se o Android não deixar ligá-lo agora (o alarme de segurança religa).
-  Future<void> _listen({String? path}) async {
+  Future<void> _listen({String? path, Future<void> Function()? freeGps}) async {
     _listenAt = _now();
     final file = await track.start(_session!, title: _title) ?? path;
     if (file != null) {
@@ -590,6 +592,7 @@ class Recorder extends ChangeNotifier {
       diag.log('Gravador ligado, num processo separado do app');
     } else {
       diag.log('Sem o gravador do Android: GPS direto no app');
+      await freeGps?.call();
       _subscribe();
     }
     _ticker?.cancel();

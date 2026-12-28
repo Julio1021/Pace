@@ -606,11 +606,12 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: _Place.of(app.sport, at).spot)) return;
     if (!mounted) return;
     setState(() => _starting = true);
+    final warm = _preview;
+    _preview = null;
     try {
       try {
         await ph.Permission.notification.request();
       } catch (_) {}
-      _stopPreview();
       final ghost = await _buildGhost();
       if (!mounted) return;
       final cfg = RunConfig(
@@ -634,13 +635,24 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       );
       context.read<AppState>().clearPreset();
       _applied = null;
-      await rec.start(cfg);
+      await rec.start(cfg, freeGps: warm?.cancel);
+      if (warm != null) unawaited(_handOver(rec, warm));
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen()));
     } finally {
+      if (!rec.isActive) warm?.cancel();
       if (mounted) setState(() => _starting = false);
       _syncPreview();
     }
+  }
+
+  /// A prévia segue ligada até o gravador receber a primeira posição. Desligar e
+  /// ligar o GPS na largada custa segundos sem sinal, bem nos primeiros metros.
+  static Future<void> _handOver(Recorder rec, StreamSubscription<Position> warm) async {
+    for (var i = 0; i < 60 && rec.isActive && rec.diag.raw == 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    await warm.cancel();
   }
 
   @override
