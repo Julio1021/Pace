@@ -247,6 +247,19 @@ void main() {
     expect(r.distance, closeTo(185 * 3, 20));
   });
 
+  test('abrir o app com o GPS mudo chama o gravador de novo', () async {
+    final s = await Stage.open();
+    final r = s.app();
+    await r.start(_cfg);
+    await s.pass(60, r);
+    r.onForeground();
+    expect(s.track.starts, 1); // com o GPS chegando, não mexe em nada
+    s.gps = false;
+    await s.pass(30, r);
+    r.onForeground();
+    expect(s.track.starts, 2);
+  });
+
   test('economia de bateria cortando o GPS: diz a causa', () async {
     final s = await Stage.open();
     final r = s.app();

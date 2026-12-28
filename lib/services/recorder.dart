@@ -584,7 +584,7 @@ class Recorder extends ChangeNotifier {
   /// seguir se o Android não deixar ligá-lo agora (o alarme de segurança religa).
   Future<void> _listen({String? path}) async {
     _listenAt = _now();
-    final file = await track.start(_session!, title: isBike ? 'Gravando seu pedal' : 'Gravando sua corrida') ?? path;
+    final file = await track.start(_session!, title: _title) ?? path;
     if (file != null) {
       _box = BoxReader(file, offset: _offset);
       diag.log('Gravador ligado, num processo separado do app');
@@ -821,12 +821,19 @@ class Recorder extends ChangeNotifier {
     _saveDiag();
   }
 
+  /// A tela do app apareceu.
   void onForeground() {
     _inBackground = false;
     if (!isActive) return;
     diag.log('App de volta (${points.length} pontos, ${diag.raw} posições recebidas)');
+    // Religado sem a permissão "o tempo todo", o gravador só recebe o GPS de volta
+    // se for chamado com o app na frente.
+    if (_box != null && _since(diag.lastRaw).inSeconds >= 5) unawaited(track.start(_session!, title: _title));
     unawaited(tick());
   }
+
+  /// Título da notificação enquanto o gravador estiver sozinho.
+  String get _title => isBike ? 'Gravando seu pedal' : 'Gravando sua corrida';
 
   Future<void> _stopStream() async {
     _ticker?.cancel();
