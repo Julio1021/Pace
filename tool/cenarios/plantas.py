@@ -347,7 +347,7 @@ def araucaria(seed, alto=15.0):
     return m.pronta()
 
 
-def palmeira(seed, alto=11.0, folhas_n=17, comp=3.0, grossa=0.17, verde="mata", anel=True):
+def palmeira(seed, alto=11.0, folhas_n=17, comp=3.0, grossa=0.17, verde="mata", anel=True, palmito=1.05):
     """Palmeira: estipe com anéis, palmito verde e folhas em pluma."""
     g = np.random.default_rng(seed)
     m = Malha()
@@ -357,8 +357,8 @@ def palmeira(seed, alto=11.0, folhas_n=17, comp=3.0, grossa=0.17, verde="mata", 
     tubo(m, np.stack([curva, curva * 0.3, z], 1), r, 14, np.array([0.36, 0.32, 0.27]))
     top = np.array([curva[-1], curva[-1] * 0.3, alto])
     t = np.linspace(0, 1, 8)
-    tubo(m, top + np.outer(t * 1.05, [0, 0, 1]), grossa * np.interp(t, [0, 0.2, 1], [0.80, 0.86, 0.30]), 10, np.array([0.14, 0.27, 0.07]), mat=FOLHA)
-    top = top + np.array([0, 0, 0.95])
+    tubo(m, top + np.outer(t * palmito, [0, 0, 1]), grossa * np.interp(t, [0, 0.2, 1], [0.80, 0.86, 0.30]), 10, np.array([0.14, 0.27, 0.07]), mat=FOLHA)
+    top = top + np.array([0, 0, palmito * 0.9])
     for i in range(folhas_n):
         az = 2.399963 * i + 0.3 * g.random()
         e = np.interp(i / (folhas_n - 1), [0, 1], [-0.35, 1.35]) + 0.12 * g.normal()
@@ -505,6 +505,60 @@ def florzinhas(seed, cor=BRANCO, alto=0.24, raio=0.16, n=13):
         tam = 0.021 * (0.8 + 0.5 * g.random())
         folhas(m, np.repeat(q[None], k, 0), d, np.array([0, 0, 1.0]) + d * 0, tam, tam * 0.75, _mistura(g, k, cor), mat=FLOR, dobra=0.05, curva=0.12)
         folhas(m, np.repeat(q[None] + np.array([[0, 0, 0.003]]), 4, 0), np.stack([np.cos(az[:4] * 1.5), np.sin(az[:4] * 1.5), np.full(4, 0.6)], 1), np.array([0, 0, 1.0]) + d[:4] * 0, tam * 0.35, tam * 0.35, np.array([0.80, 0.50, 0.03]), mat=FLOR)
+    return m.pronta()
+
+
+def samambaia(seed, raio=0.55, n=13, verde="claro"):
+    """Samambaia: folhas em arco, com os folíolos menores na ponta."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    for i in range(n):
+        az = 2.399963 * i + 0.4 * g.random()
+        c = raio * (0.75 + 0.45 * g.random())
+        t = np.linspace(0, 1, 14)
+        ang = 1.15 - 0.25 * g.random() - 1.75 * t**1.2
+        ds = c / 13
+        dr = np.concatenate([[0], np.cumsum(np.cos(ang[:-1]) * ds)])
+        dz = np.concatenate([[0], np.cumsum(np.sin(ang[:-1]) * ds)])
+        R = np.array([np.cos(az), np.sin(az), 0])
+        C = dr[:, None] * R + dz[:, None] * np.array([0, 0, 1])
+        tubo(m, C, 0.0045 * (1 - 0.8 * t), 3, np.array([0.12, 0.16, 0.05]), mat=FOLHA)
+        nl = 26
+        u = np.linspace(0.12, 0.99, nl)
+        B = np.stack([np.interp(u, t, C[:, k]) for k in range(3)], 1)
+        Tg = _une(np.stack([np.interp(u, t, np.gradient(C[:, k])) for k in range(3)], 1))
+        lado = np.array([-np.sin(az), np.cos(az), 0])
+        tom = _mistura(g, 1, VERDES[verde])[0] * (0.8 + 0.4 * g.random())
+        for s in (-1, 1):
+            L = c * 0.26 * np.sin(np.pi * u**0.75) ** 0.8 + 0.008
+            e = _une(s * lado[None] + Tg * 0.35 + g.normal(size=(nl, 3)) * 0.04)
+            folhas(m, B, e, _une(np.cross(e, Tg) * -s), L, L * 0.30 + 0.004, tom * (0.8 + 0.4 * g.random((nl, 1))), dobra=0.2, curva=0.25)
+    return m.pronta()
+
+
+def vitoria_regia(seed, raio=0.30, flor=False):
+    """Vitória-régia: prato com a borda virada, nervuras e o corte da folha."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    n, k = 44, 9
+    a = np.linspace(0.10, 2 * np.pi - 0.10, n)
+    r = np.array([0.02, 0.25, 0.5, 0.72, 0.88, 0.97, 1.0, 1.005, 0.985]) * raio
+    z = np.array([0.0, 0.002, 0.002, 0.003, 0.004, 0.007, 0.020, 0.034, 0.040]) * (raio / 0.30)
+    ond = 1 + 0.02 * np.sin(a * 5 + g.random() * 6)
+    V = np.stack([np.cos(a)[:, None] * r * ond[:, None], np.sin(a)[:, None] * r * ond[:, None], np.broadcast_to(z, (n, k))], -1).reshape(-1, 3)
+    c0, c1 = np.array([0.100, 0.200, 0.035]), np.array([0.070, 0.135, 0.030])
+    ner = 0.5 + 0.5 * np.cos(a * 11)[:, None]
+    C = c0 * (0.70 + 0.45 * ner[..., None]) * np.ones((n, k, 1))
+    C[:, 6:] = np.array([0.150, 0.075, 0.045])  # borda avermelhada
+    C[:, 0] = c1
+    i, j = np.meshgrid(np.arange(n - 1), np.arange(k - 1), indexing="ij")
+    q = np.stack([i * k + j, (i + 1) * k + j, (i + 1) * k + j + 1, i * k + j + 1], -1).reshape(-1, 4)
+    m.junta(V, C.reshape(-1, 3) * (0.85 + 0.3 * g.random()), quad=q, mat=FOLHA)
+    if flor:
+        for cam, (np_, inc, tam) in enumerate(((10, 0.35, 0.10), (9, 0.75, 0.085), (7, 1.15, 0.065))):
+            az = np.arange(np_) / np_ * 6.283 + cam * 0.4
+            d = np.stack([np.cos(az) * np.cos(inc), np.sin(az) * np.cos(inc), np.full(np_, np.sin(inc))], 1)
+            folhas(m, np.zeros((np_, 3)) + np.array([raio * 0.2, -raio * 0.1, 0.03]), d, _une(np.array([0, 0, 1.0]) - d * 0.3), tam, tam * 0.42, _mistura(g, np_, [(0.86, 0.60, 0.70), (0.90, 0.78, 0.82)]), mat=FLOR, dobra=0.25, curva=-0.12)
     return m.pronta()
 
 

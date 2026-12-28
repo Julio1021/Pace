@@ -362,6 +362,24 @@ def material(nome):
     return _material(nome, f)
 
 
+def vazado():
+    """Material que abre um buraco na imagem (e não faz sombra)."""
+    if "vazado" not in MAT:
+        m = bpy.data.materials.new("vazado")
+        if m.node_tree is None:
+            m.use_nodes = True
+        m.node_tree.nodes.clear()
+        k = Nos(m.node_tree)
+        lp = k.no("ShaderNodeLightPath")
+        mix = k.no("ShaderNodeMixShader")
+        k.liga(lp.outputs["Is Camera Ray"], mix.inputs[0])
+        k.liga(k.no("ShaderNodeBsdfTransparent").outputs[0], mix.inputs[1])
+        k.liga(k.no("ShaderNodeHoldout").outputs[0], mix.inputs[2])
+        k.liga(mix.outputs[0], k.no("ShaderNodeOutputMaterial").inputs["Surface"])
+        MAT["vazado"] = m
+    return MAT["vazado"]
+
+
 DE_PLANTA = {CASCA: "casca", FOLHA: "folha", FLOR: "flor", PEDRA: "pedra", MADEIRA: "madeira", PENA: "pena"}
 
 
@@ -443,13 +461,13 @@ def _nos_espalha(fonte):
     return t
 
 
-def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0):
+def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0, fixo=False):
     """Repete [plantas] (malhas do Blender) nos pontos [pos], cada uma com seu giro."""
     pos = np.asarray(pos, np.float32).reshape(-1, 3)
     if len(pos) == 0:
         return
     g = np.random.default_rng(seed)
-    tam = np.broadcast_to(np.asarray(tam, np.float32), len(pos)) * (0.82 + 0.36 * g.random(len(pos)))
+    tam = np.broadcast_to(np.asarray(tam, np.float32), len(pos)) * (1 if fixo else 0.82 + 0.36 * g.random(len(pos)))
     qual = g.integers(0, len(plantas), len(pos))
     for i, me in enumerate(plantas):
         k = np.where(qual == i)[0]
@@ -462,7 +480,10 @@ def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0):
         p.vertices.foreach_set("co", pos[k].ravel())
         a = p.attributes.new("giro", "FLOAT_VECTOR", "POINT")
         r = np.zeros((len(k), 3), np.float32)
-        r[:, 2] = g.random(len(k)) * 6.283 if giro is None else np.asarray(giro)[k]
+        if giro is None:
+            r[:, 2] = g.random(len(k)) * 6.283
+        else:
+            r[:] = np.asarray(giro)[k]
         if tomba:
             r[:, 0], r[:, 1] = g.normal(size=len(k)) * tomba, g.normal(size=len(k)) * tomba
         a.data.foreach_set("vector", r.ravel())
@@ -502,7 +523,6 @@ def camera(pos=(0, 0, 1.6), hfov=53.0, larg=1080, acima=760, abaixo=1340, orto=N
     else:
         c.lens = 18 / math.tan(math.radians(hfov) / 2)
     c.shift_y = (acima - alt / 2) / larg  # sobe a imagem até o horizonte cair na linha pedida
-    c.shift_y = -c.shift_y * -1 if False else (acima / alt - 0.5) * alt / larg
     s.camera = o
     s.render.resolution_x, s.render.resolution_y = larg, alt
     return o

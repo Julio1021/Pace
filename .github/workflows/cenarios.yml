@@ -53,7 +53,7 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libgl1 libegl1 libsm6 libxrender1 >/dev/null
-          pip install -q bpy==5.3.1 numba scipy OpenEXR
+          pip install -q bpy==5.3.1 numba scipy scikit-image OpenEXR
       - name: Render
         working-directory: tool/cenarios
         run: python gera.py '${{ matrix.cena }}' --luz ${{ matrix.luz }} --escala ${{ needs.lista.outputs.escala }} --amostras ${{ needs.lista.outputs.amostras }} --saida "$RUNNER_TEMP/exr"

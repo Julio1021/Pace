@@ -79,37 +79,91 @@ def canoa(m, pos, giro=0.0, comp=3.6, cor=(0.30, 0.055, 0.030)):
     return m
 
 
-def capivara(m, pos, giro=0.0, tam=1.0, pasta=True, cor=(0.165, 0.095, 0.048)):
-    """Capivara: corpo de barril, focinho quadrado e orelhinhas."""
-    v0, t0 = P._esfera(3)
-    ca, sa = math.cos(giro), math.sin(giro)
+_CAPI = {}
 
-    def bola(c, r, k=1.0, incl=0.0, pot=1.0):
-        v = np.sign(v0) * np.abs(v0) ** pot
-        v = v * np.array(r)
+
+def _capi_forma(pasta):
+    """Corpo da capivara: volumes unidos com suavidade, como em argila."""
+    if pasta in _CAPI:
+        return _CAPI[pasta]
+    from skimage.measure import marching_cubes
+
+    h = 0.011
+    gx, gy, gz = np.arange(-0.72, 1.02, h), np.arange(-0.30, 0.30, h), np.arange(-0.03, 0.88, h)
+    X, Y, Z = np.meshgrid(gx, gy, gz, indexing="ij")
+
+    def elip(c, r, incl=0.0):
+        x, y, z = X - c[0], Y - c[1], Z - c[2]
         ci, si = math.cos(incl), math.sin(incl)
-        v = np.stack([v[:, 0] * ci - v[:, 2] * si, v[:, 1], v[:, 0] * si + v[:, 2] * ci], 1) + np.array(c)
-        pelo = P.fbm3(v * np.array([9, 26, 26]) + 5, 3, 3)[:, None]
-        v = v * tam
-        w = np.stack([v[:, 0] * ca - v[:, 1] * sa + pos[0], v[:, 0] * sa + v[:, 1] * ca + pos[1], v[:, 2] + pos[2]], 1)
-        m.junta(w, np.array(cor) * k * (0.72 + 0.55 * pelo) * (0.72 + 0.40 * np.clip(v0[:, 2:] * 0.5 + 0.5, 0, 1)), tri=t0, mat=P.PENA)
+        x, z = x * ci + z * si, -x * si + z * ci
+        k = np.sqrt((x / r[0]) ** 2 + (y / r[1]) ** 2 + (z / r[2]) ** 2)
+        return (k - 1) * min(r)
 
-    bola((0, 0, 0.36), (0.50, 0.215, 0.235), pot=0.92)
-    bola((-0.24, 0, 0.35), (0.27, 0.205, 0.235))
-    bola((0.40, 0, 0.42), (0.22, 0.150, 0.175), incl=0.5)
+    def capsula(a, b, ra, rb):
+        a, b = np.array(a, float), np.array(b, float)
+        d = b - a
+        t = np.clip(((X - a[0]) * d[0] + (Y - a[1]) * d[1] + (Z - a[2]) * d[2]) / (d @ d), 0, 1)
+        return np.sqrt((X - a[0] - t * d[0]) ** 2 + (Y - a[1] - t * d[1]) ** 2 + (Z - a[2] - t * d[2]) ** 2) - (ra + (rb - ra) * t)
+
+    def une(p, q, k):
+        t = np.clip(0.5 + 0.5 * (q - p) / k, 0, 1)
+        return q * (1 - t) + p * t - k * t * (1 - t)
+
+    f = elip((0.02, 0, 0.385), (0.50, 0.205, 0.215))
+    f = une(f, elip((-0.30, 0, 0.365), (0.25, 0.200, 0.225)), 0.10)  # garupa
+    f = une(f, elip((0.33, 0, 0.415), (0.23, 0.175, 0.200), 0.2), 0.10)  # ombro
     if pasta:
-        bola((0.62, 0, 0.36), (0.205, 0.108, 0.118), incl=-0.55, pot=0.82)
-        bola((0.75, 0, 0.255), (0.085, 0.092, 0.090), 0.78, pot=0.75)
-        o = (0.50, 0.50)
+        # Cabeça baixa, comendo.
+        f = une(f, capsula((0.42, 0, 0.42), (0.62, 0, 0.30), 0.150, 0.105), 0.08)
+        f = une(f, elip((0.70, 0, 0.225), (0.185, 0.088, 0.098), -0.72), 0.05)
+        f = une(f, elip((0.795, 0, 0.130), (0.070, 0.078, 0.076), -0.72), 0.045)
+        orelha, olho, nariz = (0.595, 0.345), (0.700, 0.262), (0.838, 0.088)
     else:
-        bola((0.62, 0, 0.555), (0.215, 0.110, 0.125), incl=0.06, pot=0.82)
-        bola((0.79, 0, 0.545), (0.085, 0.094, 0.100), 0.78, pot=0.75)
-        o = (0.49, 0.675)
-    for s in (-1, 1):
-        bola((o[0], s * 0.075, o[1]), (0.028, 0.018, 0.036), 0.7)
-        for x in (-0.30, 0.33):
-            bola((x, s * 0.115, 0.125), (0.058, 0.050, 0.15), 0.72)
-            bola((x + 0.025, s * 0.115, 0.018), (0.065, 0.048, 0.022), 0.55)
+        f = une(f, capsula((0.40, 0, 0.46), (0.56, 0, 0.60), 0.155, 0.110), 0.08)
+        f = une(f, elip((0.70, 0, 0.635), (0.190, 0.090, 0.100), -0.10), 0.05)
+        f = une(f, elip((0.835, 0, 0.605), (0.074, 0.080, 0.086), -0.05), 0.045)
+        orelha, olho, nariz = (0.560, 0.735), (0.700, 0.690), (0.900, 0.632)
+    for sg in (-1, 1):
+        f = une(f, elip((orelha[0], sg * 0.072, orelha[1]), (0.026, 0.014, 0.036), 0.3), 0.012)
+        # Patas: duas de cada lado, levemente fora de passo.
+        for q, (x, dx) in enumerate(((-0.33, 0.03 * sg), (0.34, -0.03 * sg))):
+            f = une(f, capsula((x + dx * 0.3, sg * 0.115, 0.27), (x + dx, sg * 0.118, 0.055), 0.088 if q == 0 else 0.074, 0.042), 0.045)
+            f = une(f, elip((x + dx + 0.028, sg * 0.118, 0.022), (0.062, 0.040, 0.026)), 0.02)
+    v, t, n, _ = marching_cubes(f, 0.0, spacing=(h, h, h))
+    v = v + np.array([gx[0], gy[0], gz[0]])
+    pelo = P.fbm3(v * np.array([10, 40, 40]) + 5, 3, 4)
+    luz = np.clip((v[:, 2] - 0.05) / 0.5, 0, 1)
+    cor = np.array([0.175, 0.098, 0.046]) * (0.62 + 0.62 * pelo)[:, None] * (0.70 + 0.42 * luz)[:, None]
+    cor[v[:, 2] < 0.05] *= 0.45
+    foc = np.exp(-(((v[:, 0] - nariz[0]) ** 2 + (v[:, 2] - nariz[1]) ** 2) / 0.070**2))[:, None]
+    cor = cor * (1 - 0.62 * foc)
+    for sg in (-1, 1):
+        d = np.sqrt((v[:, 0] - olho[0]) ** 2 + (v[:, 1] - sg * 0.080) ** 2 + (v[:, 2] - olho[1]) ** 2)
+        cor[d < 0.019] = (0.006, 0.005, 0.004)
+    # Pelo curto e deitado para trás.
+    g = np.random.default_rng(5)
+    i = g.integers(0, len(t), 15000)
+    w = g.dirichlet((1, 1, 1), len(i))
+    pv = (v[t[i]] * w[..., None]).sum(1)
+    pn = -P._une((n[t[i]] * w[..., None]).sum(1))
+    if ((pv - np.array([0, 0, 0.36])) * pn).sum() < 0:
+        pn = -pn
+    pc = (cor[t[i]] * w[..., None]).sum(1) * (0.75 + 0.6 * g.random((len(i), 1)))
+    ok = pv[:, 2] > 0.06
+    m = P.Malha()
+    m.junta(v, cor, tri=t[:, ::-1], mat=P.PENA)
+    P.folhas(m, pv[ok], P._une(pn[ok] * 0.55 + np.array([-0.9, 0, -0.35]) + g.normal(size=(ok.sum(), 3)) * 0.12), pn[ok], 0.030 * (0.7 + 0.6 * g.random(ok.sum())), 0.0045, pc[ok], mat=P.PENA, dobra=0, curva=0.1)
+    _CAPI[pasta] = m.pronta()
+    return _CAPI[pasta]
+
+
+def capivara(m, pos, giro=0.0, tam=1.0, pasta=True):
+    """Capivara de pé ou pastando, com o pé em [pos]."""
+    f = _capi_forma(pasta)
+    ca, sa = math.cos(giro), math.sin(giro)
+    v = f["v"] * tam
+    v = np.stack([v[:, 0] * ca - v[:, 1] * sa + pos[0], v[:, 0] * sa + v[:, 1] * ca + pos[1], v[:, 2] + pos[2]], 1)
+    m.junta(v, f["c"], tri=f["t"], quad=f["q"], mat=P.PENA)
 
 
 def garca(m, pos, giro=0.0, tam=1.0, pesca=False):
@@ -656,6 +710,372 @@ def estrada(det=1.0):
     return E.luzes()
 
 
+# ---------------------------------------------------------------------------
+# O caminho do Início, visto de lado: três faixas que andam em ritmos diferentes.
+# 1 unidade do app = 1/60 m na trilha e 1/20 m no campo.
+# ---------------------------------------------------------------------------
+
+QUARESMA = [(0.23, 0.075, 0.30), (0.30, 0.11, 0.38), (0.40, 0.20, 0.46)]
+TRILHA_U, TRILHA_PX, PEDACO = 60.0, 3.6, 500  # unidades por metro, pontos por unidade, largura de cada pedaço
+# De lado, o sol raso corre ao longo da trilha e o sol alto vem de trás da câmera.
+LADO = dict(solD=(74, 16), solA=(128, 52), solE=(-74, 14), lua=(62, 38))
+FOLGA = 24  # pontos a mais de cada lado, para emendar sem costura
+
+
+def _plano(anc, orto, larg, acima, abaixo, desce):
+    """Câmera sem perspectiva, com [anc] na linha [acima]."""
+    t = math.radians(desce)
+    d = 60.0
+    return E.camera((anc[0], anc[1] - d * math.cos(t), anc[2] + d * math.sin(t)), larg=larg, acima=acima, abaixo=abaixo, orto=orto, desce=desce)
+
+
+def _placa(m, pos, linhas, larg=1.12):
+    """Placa de madeira na entrada da trilha: uma tábua para cada linha."""
+    import bpy
+
+    g = np.random.default_rng(6)
+    x, y, z = pos
+    for s in (-1, 1):
+        P.tubo(m, [(x + s * larg * 0.36, y, z - 0.2), (x + s * larg * 0.36 + 0.01, y, z + 1.42)], [0.050, 0.045], 9, np.array([0.17, 0.12, 0.085]), mat=P.MADEIRA)
+    fonte = bpy.data.fonts.load(__file__.rsplit("/tool/", 1)[0] + "/assets/fonts/ArchivoWide-Bold.ttf")
+    mt = E._material("tinta", lambda k: E._principled(k, (0.86, 0.84, 0.76), 0.6, 0.2))
+    for i, t in enumerate(linhas):
+        h = z + 1.235 - i * 0.232
+        giro = (0.012, -0.008)[i % 2]
+        _caixa(m, (x, y - 0.058, h), (larg * (1.0 - 0.06 * (i % 2)), 0.036, 0.215), 0.0, g=g, cor=(0.215, 0.135, 0.080))
+        c = bpy.data.curves.new(f"letreiro{i}", "FONT")
+        c.font, c.body, c.size, c.align_x, c.align_y, c.extrude = fonte, t, 0.178, "CENTER", "CENTER", 0.003
+        c.materials.append(mt)
+        E.objeto(f"letreiro{i}", c, (x, y - 0.082, h - 0.004), (math.pi / 2, giro, 0))
+
+
+def trilha(det=1.0, parte=0):
+    """A trilha à beira d'água, em pedaços de 500 unidades."""
+    g = np.random.default_rng(51)
+    u = 1 / TRILHA_U
+    x0, x1 = (parte * PEDACO - 60) * u - 2.2, ((parte + 1) * PEDACO + 60) * u + 2.2
+    vis = lambda a, m=0.0: (np.asarray(a) > x0 - m) & (np.asarray(a) < x1 + m)
+    LONGE = 11.0  # com o sol raso, a sombra de uma árvore atravessa vários metros
+    cel = 0.03
+    x, y = np.arange(x0 - 12.5, x1 + 12.5, cel), np.arange(-4.6, 3.6, cel)
+    X, Y = np.meshgrid(x, y)
+    # Margem recortada; o riacho corta a trilha embaixo da pontinha.
+    borda = -3.38 + 0.20 * R.fbm(X / 1.7, Y * 0 + 0.3, 4, 4) + 0.07 * R.fbm(X / 0.35, Y / 0.35, 5, 3)
+    rio = np.abs(X - (21.0 + 0.12 * np.sin(Y * 1.1) + 1.5 * R.suave(0.2, 3.4, Y))) / (0.60 - 0.36 * R.suave(-0.4, 2.2, Y) + 0.08 * R.fbm(X / 0.8, Y / 0.8, 6, 3))
+    m = Y - borda
+    H = np.where(m > 0, 0.125 * (1 - np.exp(-np.maximum(m, 0) / 0.10)), 0.9 * m)
+    H = H + 0.055 * R.fbm(X / 1.3, Y / 1.3, 21, 4) + 0.018 * R.fbm(X / 0.3, Y / 0.3, 22, 4)
+    H = H + 0.16 * R.suave(0.1, 2.6, Y) * (1 + 0.6 * R.fbm(X / 2.3, Y / 2.3, 23, 3))
+    H = np.where(rio < 1.7, H - 0.42 * (1 - R.suave(0.55, 1.7, rio)), H)
+    d = np.abs(Y + 1.62 + 0.10 * R.fbm(X / 3.1, Y * 0, 8, 3))
+    meia = 1.12
+    base = np.array([0.050, 0.074, 0.023]) * (1 + 0.35 * R.fbm(X / 0.9, Y / 0.9, 31, 5))[..., None]
+    cor, _ = _trilha_cor(d, meia, X, Y, base, 3)
+    lodo = np.exp(-np.maximum(m, 0) / 0.09)[..., None]
+    cor = cor * (1 - lodo) + np.array([0.060, 0.044, 0.028]) * lodo
+    leito = (1 - R.suave(0.7, 1.5, rio))[..., None]
+    cor = cor * (1 - leito) + np.array([0.085, 0.070, 0.050]) * leito
+    molhado = np.maximum(np.exp(-np.maximum(m, 0) / 0.07), leito[..., 0] * 0.8)
+    H = H - 0.030 * (1 - R.suave(0.75, 1.05, d / meia)) * (rio > 1.6)
+    # Só até onde o gramado esconde a emenda com o campo.
+    E.objeto("chao", E.malha("chao", E.grade(x, y, H, cor), ["chao"], suave=True, extra=dict(molhado=("FLOAT", molhado))))
+    alt, dtr, mar, crr = R.Campo(x, y, H), R.Campo(x, y, d / meia), R.Campo(x, y, m), R.Campo(x, y, rio)
+    no = lambda a, b, dz=0.0: np.stack([a, b, alt(a, b) + dz], 1)
+    f = _flora(det)
+    miudo = [E.malha(f"miudo{i}", P.capim(60 + i, raio=0.10, alto=(0.075, 0.10, 0.13)[i], n=int(70 * det), larg=0.0045, seco=0.10)) for i in range(3)]
+
+    def semeia(n, y0, y1):
+        a, b = x0 - 0.3 + (x1 - x0 + 0.6) * g.random(n), y0 + (y1 - y0) * g.random(n)
+        return a, b
+
+    # Mesmo sorteio por metro em qualquer pedaço: a semente muda com a posição.
+    def por_metro(n, y0, y1, sd):
+        A, B = [], []
+        for q in range(int(math.floor(x0)) - 1, int(math.ceil(x1)) + 1):
+            h = np.random.default_rng(1000 * sd + q + 500)
+            A.append(q + h.random(n)), B.append(y0 + (y1 - y0) * h.random(n))
+        return np.concatenate(A), np.concatenate(B)
+
+    def sorte(a, sd):
+        return R.fbm(a * 91.7 + sd, a * 0 + sd * 3.1, sd, 1) * 0.5 + 0.5
+
+    def poe(nome, plantas, a, b, tam, sd, dz=0.0, tomba=0.1, z=None, verga=0.0, longe=0.0):
+        """Giro e tamanho saem da posição, para os pedaços emendarem."""
+        k = vis(a, longe)
+        a, b = a[k], b[k]
+        if len(a) == 0:
+            return
+        h = np.modf(np.abs(np.sin(a * 127.1 + b * 311.7 + sd) * 43758.5453))[0]
+        h2 = np.modf(h * 917.3)[0]
+        tam = np.broadcast_to(tam, len(k))[k] if np.ndim(tam) else np.full(len(a), tam)
+        for i, me in enumerate(plantas):
+            q = (h2 * len(plantas)).astype(int) == i
+            if q.any():
+                gi = np.zeros((q.sum(), 3))
+                gi[:, 2] = h[q] * 6.283
+                gi[:, 0], gi[:, 1] = verga + (np.modf(h[q] * 57.3)[0] - 0.5) * 2 * tomba, (np.modf(h[q] * 91.1)[0] - 0.5) * 2 * tomba
+                if verga:
+                    gi[:, 2] = (h[q] - 0.5) * 1.2
+                chao = no(a[q], b[q], dz) if z is None else np.stack([a[q], b[q], np.full(q.sum(), z)], 1)
+                E.espalha(f"{nome}{i}", [me], chao, tam[q] * (0.8 + 0.4 * np.modf(h[q] * 33.3)[0]) / 1.0, sd, giro=gi, fixo=True)
+
+    a, b = por_metro(330, -3.45, 3.2, 1)
+    k = (mar(a, b) > 0.02) & (dtr(a, b) > 0.95 + 0.25 * sorte(a + b, 2)) & (crr(a, b) > 1.35)
+    poe("miudo", miudo, a[k], b[k], 1.0, 1, -0.008, 0.15)
+    a, b = por_metro(95, 0.15, 3.3, 2)
+    k = (dtr(a, b) > 1.35) & (crr(a, b) > 1.5)
+    poe("capim", f["capim"], a[k], b[k], 0.95, 2, -0.01, 0.12)
+    a, b = por_metro(26, 0.7, 3.3, 3)
+    n = R.fbm(a / 1.4, b / 1.4, 41, 3)
+    k = (n > 0.02) & (crr(a, b) > 1.9)
+    poe("relva", f["relva"], a[k], b[k], 0.95, 3, -0.02, 0.12)
+    a, b = por_metro(16, 1.2, 3.3, 4)
+    k = (R.fbm(a / 1.9, b / 1.9, 43, 3) > 0.06) & (crr(a, b) > 2.2)
+    poe("alto", f["alto"], a[k], b[k], 0.50, 4, -0.02, 0.06)
+    # Capim da margem debruçado na água.
+    a, b = por_metro(52, -3.62, -2.95, 5)
+    k = (np.abs(mar(a, b) - 0.06) < 0.09) & (crr(a, b) > 1.5)
+    poe("beira", miudo + f["capim"][:2], a[k], b[k], 1.15, 5, -0.012, 0.34)
+    # Tufos que pendem do barranco para a água.
+    a, b = por_metro(44, -3.75, -3.0, 19)
+    k = (np.abs(mar(a, b) + 0.02) < 0.055) & (crr(a, b) > 1.4) & (R.fbm(a / 0.9, a * 0 + 5.5, 65, 3) > -0.22)
+    poe("pende", f["capim"][1:3] + miudo[1:], a[k], b[k], 1.30, 19, 0.02, 0.18, verga=0.85)
+    for i, (nome, lim, y0, y1) in enumerate((("branca", 0.20, 0.0, 2.6), ("amarela", 0.22, 0.0, 2.6), ("lilas", 0.22, 0.2, 2.8), ("rosa", 0.30, 0.0, 2.4), ("branca", 0.34, -3.3, -2.8))):
+        a, b = por_metro(30, y0, y1, 6 + i)
+        k = (R.fbm(a / 1.1 + 9 * i, b / 1.1, 51 + i, 3) > lim) & (dtr(a, b) > 1.12) & (crr(a, b) > 1.6) & (mar(a, b) > 0.05)
+        poe(f"flor{i}", f[nome], a[k], b[k], 0.92, 6 + i, 0.0, 0.1)
+    a, b = por_metro(62, -2.8, -0.45, 12)
+    k = (dtr(a, b) < 1.0) & (crr(a, b) > 1.7)
+    poe("seixo", f["seixo"], a[k], b[k], 0.14 + 0.36 * sorte(a[k] * 3, 5) ** 3, 12, -0.003)
+    a, b = por_metro(16, -2.9, 0.2, 13)
+    k = crr(a, b) > 1.7
+    poe("folhaseca", f["petala"][2:], a[k], b[k], 0.80, 13, 0.004, 0.25)
+    # Taboas: moitas na água, deixando livre onde ficam os números.
+    a, b = por_metro(46, -3.75, -3.30, 14)
+    k = (R.fbm(a / 1.5, a * 0 + 4.4, 61, 3) > 0.17) & (mar(a, b) < 0.02) & (mar(a, b) > -0.30) & (np.abs(a - 21) > 1.0)
+    poe("taboa", f["taboa"], a[k], b[k], 0.46, 14, 0.0, 0.05)
+    # Pedras na linha d'água, em grupos, e no gramado.
+    a, b = por_metro(7, -3.66, -3.22, 15)
+    k = R.fbm(a / 1.15, a * 0 + 2.2, 63, 3) > 0.16
+    poe("pedrab", f["pedra"], a[k], b[k], 0.12 + 0.46 * sorte(a[k] * 5, 7) ** 2.4, 15, -0.05)
+    a, b = por_metro(1, 0.4, 2.4, 16)
+    k = (sorte(a, 9) > 0.52) & (crr(a, b) > 2.2)
+    poe("pedra", f["pedra"], a[k], b[k], 0.35 + 0.75 * sorte(a[k], 11), 16, -0.05)
+    p = np.array([(20.05, -2.6, 0.5), (20.2, -0.1, 0.6), (21.9, -2.9, 0.6), (21.8, 0.3, 0.7), (20.75, -3.1, 0.34), (21.3, 0.9, 0.5), (20.6, 1.5, 0.6), (21.15, -3.55, 0.40)])
+    poe("riacho", f["pedra"], p[:, 0], p[:, 1], p[:, 2] * 0.8, 17, -0.02)
+
+    # Moitas floridas, samambaias e hortênsias ao longo do gramado.
+    mo = _moitas()
+    ho = [E.malha(f"hortensia{i}", _hortensia(i, c2)) for i, c2 in enumerate((AZUL, [(0.36, 0.22, 0.62), (0.50, 0.34, 0.70)]))]
+    sa = [E.malha(f"samambaia{i}", P.samambaia(i, verde=("claro", "mata", "claro")[i])) for i in range(3)]
+    p = np.array([(0.35, 1.9, 1.0), (1.1, 2.5, 1.2), (3.6, 1.6, 0.9), (4.4, 2.2, 1.1), (5.6, 1.9, 0.9), (8.6, 2.3, 1.0), (11.3, 2.5, 1.1), (14.7, 2.4, 1.0), (20.1, 2.5, 1.0), (19.6, 1.9, 0.9), (22.7, 2.1, 1.0), (24.0, 2.6, 1.1), (27.4, 2.4, 1.0), (29.2, 2.6, 1.1), (33.4, 2.3, 0.9), (38.6, 2.2, 1.1), (39.6, 1.8, 0.9)])
+    poe("moita", mo, p[:, 0], p[:, 1], p[:, 2], 21, -0.05, longe=LONGE)
+    p = np.array([(4.0, 0.95, 0.72), (4.75, 1.25, 0.88), (5.45, 0.90, 0.70), (6.2, 1.5, 0.9), (9.3, 1.2, 0.8), (32.6, 1.1, 0.85), (33.3, 0.85, 0.72), (36.0, 1.3, 0.95), (36.8, 0.95, 0.75), (23.3, 1.1, 0.78), (28.0, 1.2, 0.8)])
+    poe("hortensia", ho, p[:, 0], p[:, 1], p[:, 2], 22, -0.05, longe=LONGE)
+    p = np.array([(0.15, 0.55, 0.9), (0.75, 0.95, 1.1), (1.35, 0.60, 0.8), (6.75, 0.6, 0.9), (7.95, 0.85, 1.1), (8.5, 0.5, 0.8), (19.7, 0.6, 1.0), (20.0, 1.1, 1.1), (22.2, 0.7, 1.0), (22.5, 1.25, 1.1), (34.9, 0.6, 0.9), (39.0, 0.7, 1.0), (7.3, 1.5, 1.2), (14.55, 0.8, 0.8)])
+    poe("samambaia", sa, p[:, 0], p[:, 1], p[:, 2], 23, -0.02, longe=LONGE)
+
+    def um(nome, faz, px, py, esc=1.0, giro=0.0, raio=LONGE):
+        if x0 - raio < px < x1 + raio:
+            E.objeto(nome, E.malha(nome, faz()), (px, py, alt(px, py) - 0.05), (0, 0, giro), esc)
+
+    # Arvoretas de copa solta, com os galhos saindo de baixo.
+    def solta(sd, h):
+        q = np.random.default_rng(sd)
+        c = [(0.03, 0, 0.66, 0.26, 0.24, 0.22)]
+        for i in range(6):
+            az = i * 1.05 + q.random()
+            c.append((0.30 * np.cos(az), 0.24 * np.sin(az), 0.44 + 0.34 * q.random(), 0.15 + 0.09 * q.random(), 0.15 + 0.07 * q.random(), 0.09 + 0.08 * q.random()))
+        return dict(copa=c, tronco=h * 0.20, comp=0.064, galho=0.0052, pontos=2900)
+
+    um("ipe1", lambda: P.ipe(140, P.AMARELO, alto=2.55, **solta(140, 2.55)), 10.35, 1.55, 1.0, 0.4)
+    um("ipe2", lambda: P.ipe(151, P.ROSA, alto=2.45, **solta(151, 2.45)), 13.95, 1.75, 1.0, 1.4)
+    um("ipe3", lambda: P.ipe(142, P.AMARELO, alto=2.50, **solta(142, 2.50)), 23.6, 1.6, 1.0, 2.4)
+    um("quaresma", lambda: P.ipe(161, QUARESMA, alto=2.25, cobre=0.34, folha="mata", **{**solta(161, 2.25), "por_no": 7}), 6.95, 2.1, 1.0, 0.9)
+    um("manaca", lambda: P.arvore(171, alto=2.35, tronco=0.6, folha="mata", comp=0.070, pontos=2600, D=0.066, galho=0.0060, por_no=9), 19.05, 2.1, 1.0, 0.3)
+    um("ipe4", lambda: P.ipe(153, P.ROSA, alto=2.50, **solta(153, 2.50)), 34.4, 1.7, 1.0, 3.3)
+    for i, (px, py, h) in enumerate(((25.4, 1.7, 1.35), (26.6, 2.2, 1.65), (28.7, 1.9, 1.45), (37.6, 1.9, 1.5))):
+        um(f"palma{i}", lambda: P.palmeira(20 + i, alto=h, folhas_n=15, comp=1.12, grossa=0.085, anel=True, palmito=0.34), px, py, 1.0, i * 1.3)
+
+    # Pétalas embaixo dos ipês, inclusive na trilha.
+    for cor, fl, xs in (("am", P.AMARELO, (10.35, 23.6)), ("ro", P.ROSA, (13.95, 34.4))):
+        a, b = por_metro(170, -2.9, 2.9, 24 + (cor == "ro"))
+        pr = np.zeros(len(a))
+        for q in xs:
+            pr = np.maximum(pr, np.exp(-(((a - q) / 1.25) ** 2 + ((b - 0.6) / 1.9) ** 2)))
+        k = sorte(a * 1.7 + b, 25) < pr * 0.75
+        poe("chaope" + cor, [E.malha(f"chaope {cor}{i}", P.caida(35 + i, fl, 7)) for i in range(2)], a[k], b[k], 0.62, 26, 0.012, 0.3)
+
+    mm = P.Malha()
+    if vis(2.35, LONGE):
+        _placa(mm, (2.35, 0.62, alt(2.35, 0.62)), ("Trilha", "do Guará"))
+    for px, gi in ((12.75, 0.02), (35.4, -0.03)):
+        if vis(px, LONGE):
+            banco(mm, (px, 0.72, alt(px, 0.72)), gi, 1.45)
+    # Tronco caído com cogumelos.
+    if vis(7.6, LONGE):
+        P.tubo(mm, [(6.7, 1.02, 0.20), (7.4, 1.10, 0.22), (8.35, 1.28, 0.24)], [0.155, 0.165, 0.140], 16, np.array([0.150, 0.110, 0.080]), mat=P.CASCA, ruga=0.12, seed=3)
+        for i in range(7):
+            a = 6.95 + 0.18 * i
+            z = 0.36 + 0.02 * math.sin(i * 2)
+            P.tubo(mm, [(a, 1.02, z), (a, 1.00, z + 0.045), (a, 1.0, z + 0.055), (a, 1.0, z + 0.075)], [0.008, 0.008, 0.042 - 0.004 * (i % 3), 0.004], 10, np.array([0.62, 0.30, 0.13]), mat=P.FLOR)
+    # Pontinha de tábuas sobre o riacho, com guarda-corpo só atrás.
+    if vis(21, LONGE):
+        h = np.random.default_rng(9)
+        z = 0.155
+        for i in range(17):
+            a = 19.86 + i * 0.142
+            _caixa(mm, (a, -1.62, z + 0.05 * math.sin(math.pi * i / 16) + h.normal() * 0.003), (0.128, 2.02 + h.normal() * 0.03, 0.042), h.normal() * 0.01, g=h, cor=(0.250, 0.180, 0.120))
+        for s in (-2.45, -0.80):
+            _caixa(mm, (21.0, s, z - 0.06), (2.35, 0.09, 0.12), g=h, cor=(0.16, 0.115, 0.08))
+        for a in (19.95, 21.0, 22.05):
+            P.tubo(mm, [(a, -0.56, -0.2), (a, -0.56, 0.98)], [0.044, 0.040], 9, np.array([0.18, 0.125, 0.085]), mat=P.MADEIRA)
+        for q in (0.55, 0.92):
+            P.tubo(mm, [(19.85, -0.57, q + 0.01), (21.0, -0.57, q + 0.04), (22.15, -0.57, q + 0.01)], [0.030, 0.029, 0.030], 8, np.array([0.21, 0.150, 0.10]), mat=P.MADEIRA)
+    for px, py, gi, t, ps in ((15.55, 0.72, 0.10, 0.92, True), (17.55, 0.95, 3.02, 0.90, False), (16.62, 0.28, 0.05, 0.46, True), (18.30, 0.35, 2.9, 0.44, True)):
+        if vis(px, LONGE):
+            capivara(mm, (px, py, alt(px, py)), gi, t, ps)
+    if mm.n:
+        E.objeto("feitos", E.malha("feitos", mm.pronta(), suave=False))
+    gg = P.Malha()
+    for px, py, gi, ps in ((18.55, -3.62, 2.9, True), (9.0, -3.60, 0.2, False), (31.2, -3.62, 0.3, True)):
+        if x0 - 2 < px < x1 + 2:
+            garca(gg, (px, py, -0.16), gi, 0.62, ps)
+    if gg.n:
+        E.objeto("garcas", E.malha("garcas", gg.pronta(), suave=True))
+    # Vitórias-régias perto da margem.
+    vr = [E.malha(f"regia{i}", P.vitoria_regia(i, (0.24, 0.17, 0.20, 0.28)[i], flor=i in (0, 3))) for i in range(4)]
+    a, b = por_metro(3, -4.35, -3.78, 31)
+    k = (R.fbm(a / 1.7, a * 0 + 8.8, 71, 3) > 0.05) & (np.abs(a - 21) > 0.9)
+    poe("regia", vr, a[k], b[k], 0.72, 31, tomba=0.0, z=-0.13)
+    # Água do riacho.
+    if x0 - 2 < 21 < x1 + 2:
+        gx, gy = np.linspace(20.1, 21.9, 12), np.linspace(-3.42, 3.3, 30)
+        me = E.malha("riacho", E.grade(gx, gy, np.full((30, 12), -0.115), (0, 0, 0)), ["agua"], extra=dict(fundo=("FLOAT_COLOR", np.full((360, 3), [0.030, 0.040, 0.030]))))
+        E.objeto("agua riacho", me)
+    # O lago da frente é pintado pelo app (com o reflexo vivo): aqui ele recorta.
+    me = E.bpy.data.meshes.new("corte")
+    me.from_pydata([(x0 - 2, -9, -0.13), (x1 + 2, -9, -0.13), (x1 + 2, -2.6, -0.13), (x0 - 2, -2.6, -0.13)], [], [(0, 1, 2, 3)])
+    me.materials.append(E.vazado())
+    E.objeto("corte", me)
+    E.nevoa((0, -60, 0), 1e6, 9000)
+    lar = PEDACO * TRILHA_PX + 2 * FOLGA
+    _plano(((parte + 0.5) * PEDACO * u, 0.0, 0.0), lar / TRILHA_PX * u, int(lar), int(200 * TRILHA_PX), int(76 * TRILHA_PX), 11.0)
+    return E.luzes(**LADO)
+
+
+CAMPO_U, CAMPO_PX, CAMPO_L = 20.0, 3.0, 1360
+
+
+def campo(det=1.0):
+    """O campo atrás da trilha: gramado, bosque, ipês, palmeiras e um braço do lago."""
+    g = np.random.default_rng(61)
+    u = 1 / CAMPO_U
+    L = CAMPO_L * u
+    cel = 0.09
+    x, y = np.arange(-3, L + 3, cel), np.arange(-3, 27, cel)
+    X, Y = np.meshgrid(x, y)
+    lag = ((X - 27.5) / 10.5) ** 2 + ((Y - 11.5) / 6.4) ** 2 - 0.32 * R.fbm(X / 4, Y / 4, 14, 4)
+    m = R.margem(lag > 1, cel)
+    H = np.where(m > 0, 0.16 * (1 - np.exp(-np.maximum(m, 0) / 0.4)) + 0.016 * np.minimum(np.maximum(m, 0), 12), 0.42 * m)
+    H = H + (0.22 * R.fbm(X / 5, Y / 5, 21, 4) + 0.55 * R.suave(8, 26, Y) * (0.8 + R.fbm(X / 11, Y / 11, 22, 3))) * np.clip(m / 2, 0, 1)
+    H = np.maximum(H, -0.5)
+    cor = np.array([0.082, 0.118, 0.030]) * (1 + 0.32 * R.fbm(X / 2.4, Y / 2.4, 31, 5))[..., None]
+    praia = np.exp(-np.maximum(m, 0) / 0.30)[..., None]
+    cor = cor * (1 - praia) + np.array([0.105, 0.078, 0.048]) * praia
+    E.objeto("chao", E.malha("chao", E.grade(x, y, H, cor), ["chao"], suave=True, extra=dict(molhado=("FLOAT", np.exp(-np.maximum(m, 0) / 0.2)))))
+    alt, mar = R.Campo(x, y, H), R.Campo(x, y, m)
+    gx, gy = np.linspace(12, 43, 160), np.linspace(2, 21, 90)
+    GX, GY = np.meshgrid(gx, gy)
+    k = np.exp(-np.clip(-mar(GX, GY), 0, 50) / 0.8)[..., None]
+    fundo = np.array([0.0060, 0.024, 0.026]) * (1 - k) + np.array([0.055, 0.058, 0.030]) * k
+    E.objeto("agua", E.malha("agua", E.grade(gx, gy, np.zeros((90, 160)), (0, 0, 0)), ["agua"], extra=dict(fundo=("FLOAT_COLOR", fundo.reshape(-1, 3)))))
+    no = lambda a, b, dz=0.0: np.stack([a, b, alt(a, b) + dz], 1)
+    f = _flora(det)
+    n = int(62000 * det)
+    a, b = x[0] + (x[-1] - x[0]) * g.random(n), -2.8 + 28 * g.random(n)
+    k = mar(a, b) > 0.15
+    E.espalha("relva", f["relva"], no(a[k], b[k], -0.02), 0.80, 2, tomba=0.12)
+    for i, nome in enumerate(("branca", "amarela", "lilas", "rosa")):
+        a, b = x[0] + (x[-1] - x[0]) * g.random(5200), -2.5 + 20 * g.random(5200)
+        k = (mar(a, b) > 0.4) & (R.fbm(a / 2.2 + 9 * i, b / 2.2, 51 + i, 3) > 0.26)
+        E.espalha(nome, f[nome], no(a[k], b[k]), 1.5, 4 + i, tomba=0.1)
+    a, b = 14 + 27 * g.random(9000), 3 + 17 * g.random(9000)
+    k = (np.abs(mar(a, b) + 0.10) < 0.30) & (R.fbm(a / 2.2, b / 2.2, 61, 3) > 0.12)
+    E.espalha("taboa", f["taboa"], np.stack([a, b, np.maximum(alt(a, b), -0.1)], 1)[k], 0.62, 9, tomba=0.05)
+    w = _bosque(det)
+    ar = [E.malha(f"araucaria{i}", P.araucaria(i, alto=(12, 14)[i])) for i in range(2)]
+    # Mais longe, menor: a faixa não tem perspectiva própria.
+    esc = lambda b: 1.0 - 0.45 * np.clip(b / 25, 0, 1)
+
+    def um(me, a, b, t, giro):
+        E.objeto("arvore", me, (a, b, alt(a, b) - 0.08), (0, 0, giro), t * float(esc(b)))
+
+    pl = [  # x, y, espécie, qual, tamanho
+        (0.6, 7, "grande", 0, 0.66), (4.4, 10, "grande", 2, 0.70), (8.2, 6.0, "grande", 1, 0.62), (11.6, 14, "amarelo", 0, 0.92), (14.6, 19, "grande", 0, 0.74), (17.4, 21, "rosa", 0, 0.95),
+        (21.5, 21.5, "grande", 2, 0.78), (26, 22.5, "grande", 1, 0.76), (30, 22, "amarelo", 1, 0.95), (34, 22.5, "grande", 0, 0.80), (38, 20.5, "rosa", 1, 0.95), (41.0, 9.5, "amarelo", 0, 0.88), (43.6, 15, "grande", 2, 0.72), (46.4, 8.0, "rosa", 0, 0.88),
+        (50.6, 16, "grande", 1, 0.74), (64.4, 14, "grande", 0, 0.70), (67.5, 8, "grande", 1, 0.64),
+    ]
+    for i, (a, b, c, v, t) in enumerate(pl):
+        um(w[c][v], a, b, t, i * 1.7)
+    for i, (a, b, t) in enumerate(((47.8, 14, 0.62), (52.8, 9, 0.60), (54.4, 13, 0.66), (56.2, 7.5, 0.56), (57.6, 12, 0.62))):
+        um(w["palma"][i % 2], a, b, t, i * 2.1)
+    for i, (a, b, t) in enumerate(((59.8, 16, 0.56), (62.0, 10, 0.50), (65.8, 18, 0.62))):
+        um(ar[i % 2], a, b, t, i * 2.1)
+    # Capões baixos no fim do gramado; entre eles aparece a serra.
+    q = 420
+    a, b = x[0] + (x[-1] - x[0]) * g.random(q), 21.0 + 5 * g.random(q)
+    k = R.fbm(a / 7.5, a * 0 + 1.3, 79, 3) > 0.10
+    lg = _longe(det)
+    E.espalha("fundo", lg["mata"], no(a[k], b[k], -0.2), 0.19, 71)
+    a, b = x[0] + (x[-1] - x[0]) * g.random(120), 2 + 21 * g.random(120)
+    k = (mar(a, b) > 0.8) & (R.fbm(a / 6, b / 6, 78, 3) > 0.02)
+    E.espalha("moita", _moitas(), no(a[k], b[k], -0.05), 0.95 * esc(b[k]), 12)
+    p = np.array([(18.2, 6.4, 1.0), (21.0, 5.0, 1.3), (36.5, 6.4, 1.1), (39.2, 8.5, 1.4), (60.5, 6, 1.6), (63.2, 5.2, 1.2)])
+    E.espalha("pedra", f["pedra"], no(p[:, 0], p[:, 1], -0.08), p[:, 2], 10)
+    mm = P.Malha()
+    for (a, b, gi, ps, t) in ((22.6, 4.9, 0.3, True, 1.0), (24.0, 4.4, 2.9, False, 0.95), (21.6, 4.6, 0.2, True, 0.5)):
+        capivara(mm, (a, b, alt(a, b)), gi, t, ps)
+    for (a, b, gi, ps) in ((28.5, 6.2, 0.4, False), (31.8, 6.8, 2.6, True), (33.0, 6.4, 0.2, False), (19.5, 9.0, 0.5, False)):
+        garca(mm, (a, b, -0.1), gi, 1.15, ps)
+    E.objeto("bichos", E.malha("bichos", mm.pronta(), suave=True))
+    E.nevoa((L / 2, -60, 0), 60, 420)
+    _plano((L / 2, 0.0, 0.0), L, int(CAMPO_L * CAMPO_PX), int(168 * CAMPO_PX), int(14 * CAMPO_PX), 7.0)
+    return E.luzes(**LADO)
+
+
+FUNDO_L, FUNDO_PX = 600, 3.0
+
+
+def fundo(det=1.0):
+    """Serra e mata ao longe, do tamanho da vista da frente."""
+    g = np.random.default_rng(71)
+    f = _longe(det)
+    n = 900
+    a, b = (g.random(n) * 2 - 1) * 330, 255 + 90 * g.random(n) ** 1.4
+    pos = np.stack([a, b, 0.4 + (b - 255) * 0.10], 1)
+    q = g.random(n)
+    E.espalha("mataL", f["mata"], pos[q > 0.10], 1.0, 1)
+    E.espalha("ipeL", f["amarelo"], pos[q < 0.03], 0.95, 2)
+    E.espalha("rosaL", f["rosa"], pos[(q >= 0.03) & (q < 0.05)], 0.9, 3)
+    E.espalha("palmaL", f["palma"], pos[(q >= 0.05) & (q < 0.10)], 0.95, 4)
+    x, y, H, c = R.morros(-1700, 1700, 280, 1500, 88, 11, nx=2200, ny=360, copa=9.5, ipes=0.003)
+    E.objeto("encosta", E.malha("encosta", E.grade(x, y, H * np.clip((y - 280) / 40, 0, 1)[:, None] + 0.15, c), ["chao"], suave=True))
+    x, y, H, c = R.morros(-5200, 5200, 1500, 4200, 250, 23, nx=2200, ny=300, copa=17, ipes=0.0)
+    E.objeto("morro", E.malha("morro", E.grade(x, y, H, c), ["chao"], suave=True))
+    x, y, H, c = R.serra(2900, 14000, 2600, 600, 10, nx=1900, ny=300, rocha=0.12, dente=0.0)
+    E.objeto("serra1", E.malha("serra1", E.grade(x, y, H, c), ["serra"], suave=True))
+    x, y, H, c = R.serra(5200, 26000, 5200, 2150, 7, nx=2600, ny=460, rocha=0.85, dente=1.0,
+                         perfil=[(0, 0.8), (0.30, 0.86), (0.40, 0.74), (0.45, 1.02), (0.51, 0.80), (0.57, 1.14), (0.63, 0.92), (0.72, 1.0), (1, 0.80)])
+    E.objeto("serra2", E.malha("serra2", E.grade(x, y, H, c), ["serra"], suave=True))
+    v = np.linspace(-9000, 9000, 40), np.geomspace(200, 9000, 40)
+    E.objeto("piso", E.malha("piso", E.grade(*v, np.zeros((40, 40)), (0.05, 0.08, 0.025)), ["chao"]))
+    E.nevoa((0, 0, 5.0), 60, 9000)
+    lar = int(FUNDO_L * FUNDO_PX)
+    E.camera((0, 0, 5.0), hfov=2 * math.degrees(math.atan(FUNDO_L / 2 / 360)), larg=lar, acima=int(128 * FUNDO_PX), abaixo=int(10 * FUNDO_PX))
+    return E.luzes()
+
+
 def so_serra(det=1.0):
     """Prova rápida da serra sozinha, refletida na água."""
     _agua_plano(y=(3, 2900))
@@ -665,4 +1085,6 @@ def so_serra(det=1.0):
     return E.luzes()
 
 
-CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, so_serra=so_serra)
+CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, campo=campo, fundo=fundo, so_serra=so_serra)
+for _i in range(5):
+    CENAS[f"trilha{_i}"] = lambda det=1.0, i=_i: trilha(det, i)
