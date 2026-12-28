@@ -28,6 +28,8 @@ LAT, LON = -22.8, -45.2
 
 def log(*a):
     print(time.strftime("%H:%M:%S"), *a, flush=True)
+    with open(f"{OUT}/roda.txt", "a") as f:
+        print(time.strftime("%H:%M:%S"), *a, file=f)
 
 
 def adb(*args, timeout=60, check=False):
@@ -65,6 +67,7 @@ class Corrida(threading.Thread):
         self.fim = False
         self.log = []
         self.sock = None
+        self.surdo = 0
 
     def conecta(self):
         s = socket.create_connection(("127.0.0.1", 5554), timeout=5)
@@ -95,9 +98,16 @@ class Corrida(threading.Thread):
                         self.sock.recv(4096)
                     except Exception:
                         pass
+                    self.surdo = 0
                 except Exception as e:
-                    log("console:", e)
+                    if self.sock is not None or self.surdo == 0:
+                        log("console:", e)
                     self.sock = None
+                    self.surdo += 1
+                    if self.surdo > 40:
+                        # O próprio emulador morreu: não diz nada sobre o app. O workflow tenta de novo.
+                        log("o emulador caiu")
+                        os._exit(3)
             self.log.append((time.time(), self.x))
             nxt += 1
             time.sleep(max(0, nxt - time.time()))
@@ -224,6 +234,9 @@ class Cena:
         sh("locksettings set-disabled true")
         sh("cmd location set-location-enabled true")
         sh("dumpsys battery unplug")
+        # Sem animações (o app respeita): o emulador desenha por software e já caiu por isso.
+        for a in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 0")
         sh("logcat -G 8M; logcat -c")
         self.c.start()
         time.sleep(3)
@@ -337,6 +350,7 @@ class Cena:
         t = self.arrasta()
         time.sleep(2)
         self.ok("a tarefa sumiu dos recentes", t and self.tarefa() is None, self.tarefa())
+        self.foto("sem-tarefa")
         self.apaga()
         self.espera(330)
         s = self.situ(tries=5)
@@ -357,7 +371,7 @@ class Cena:
         sh("input keyevent 3")
         self.apaga()
         voltas = []
-        for i, dormir in enumerate((60, 90, 110)):
+        for i, dormir in enumerate((60, 90, 170)):
             velho = self.pid()
             sh(f"kill -9 {velho}")
             n = self.ate(lambda: (self.situ() or {}).get("estado") == "running" and self.pid() != velho, 90)
@@ -371,11 +385,20 @@ class Cena:
         self.ok("mais de 98% do tempo com GPS", s and s["diag"]["covered"] / s["diag"]["runSec"] > 0.98, s and (s["diag"]["covered"], s["diag"]["runSec"]))
         self.voz("Meta atingida!")
         self.voz("1 quilômetro.")
+        self.volta_a_tela()
+        self.termina()
+
+    def volta_a_tela(self):
+        """Abre o app e confere que ele mostra o treino."""
         self.acende()
         self.abre()
-        time.sleep(7)
+        m = self.ate(lambda: "Minimizar" in self.arvore(), 40, 1)
         self.foto("reaberto")
-        self.termina()
+        self.ok("ao abrir, aparece o treino", m is not None, f"em {m} s")
+
+    def arvore(self):
+        sh("uiautomator dump /sdcard/u.xml")
+        return sh("cat /sdcard/u.xml")
 
     def mata_gravador(self):
         """O gravador é encerrado; o app chama de volta."""
@@ -425,10 +448,7 @@ class Cena:
         self.ok("o GPS voltou a chegar com a tela apagada", m is not None, f"em {m} s")
         self.mede("metros_corridos_na_queda", round(self.c.x - x0))
         self.espera(90)
-        self.acende()
-        self.abre()
-        time.sleep(7)
-        self.foto("reaberto")
+        self.volta_a_tela()
         self.termina(folga=20)
 
     def sem_tempo_todo(self):
@@ -459,15 +479,40 @@ class Cena:
         self.ok("o GPS voltou a chegar", m is not None, f"em {m} s")
         self.fora = time.time() - t
         self.espera(60)
-        self.acende()
-        self.abre()
-        time.sleep(8)
-        self.foto("reaberto")
+        self.volta_a_tela()
         s = self.situ(tries=10)
         self.ok("ao abrir, é o mesmo treino", s and s["estado"] == "running" and s["voltouSozinho"], s and (s["estado"], s["distancia"]))
         # Com mais de 3 min fora do ar o trecho sai da conta; a distância certa muda.
         self.mede("fora_do_ar_s", round(self.fora))
-        self.termina(folga=30) if self.fora < 170 else self.sem_o_buraco()
+        if self.fora < 170:
+            self.termina(folga=30)
+        else:
+            self.sem_o_buraco()
+
+    def reinicia_sem_tempo_todo(self):
+        """Reinicia sem a permissão "o tempo todo": o GPS só pode voltar com um toque."""
+        self.prepara(tempo_todo=False)
+        self.comeca(60)
+        self.apaga()
+        adb("reboot")
+        time.sleep(8)
+        adb("wait-for-device", timeout=240)
+        self.ate(lambda: sh("getprop sys.boot_completed") == "1", 240, 1)
+        self.raiz()
+        n = self.ate(lambda: self.pid(":gps") is not None, 180, 1)
+        self.ok("o gravador voltou depois de reiniciar", n is not None, f"em {n} s")
+        m = self.ate(lambda: "O GPS do treino parou" in sh("dumpsys notification --noredact"), 60, 2)
+        self.ok("avisou que precisa de um toque", m is not None, f"em {m} s")
+        self.ok("e o gravador não ficou caindo", self.pid(":gps") is not None, len([e for e in self.eventos() if e[2] == "religado"]))
+        p = (self.situ(tries=10) or {}).get("pontos", 0)
+        self.acende()
+        self.abre()
+        m = self.ate(lambda: (self.situ() or {}).get("pontos", 0) > p + 3, 60)
+        self.ok("ao abrir o app, o GPS voltou", m is not None, f"em {m} s")
+        time.sleep(5)
+        self.ok("o aviso saiu", "O GPS do treino parou" not in sh("dumpsys notification --noredact"))
+        self.espera(20)
+        self.sem_o_buraco()
 
     def sem_o_buraco(self):
         f = api("/terminar", timeout=60)
@@ -529,8 +574,7 @@ class Cena:
         self.abre()
         m = self.ate(lambda: (self.situ() or {}).get("estado") == "running", 40)
         self.ok("ao abrir, o treino continuou sem perguntar", m is not None, f"em {m} s")
-        time.sleep(4)
-        self.foto("continuou")
+        self.volta_a_tela()
         self.espera(40)
         # De novo, agora fingindo que ficou parado por meia hora.
         sh(f"am force-stop {PKG}")
@@ -587,28 +631,48 @@ class Cena:
         self.foto("resultado")
 
     def tela_do_teste(self):
-        """Do jeito que a pessoa faz: Perfil, tela apagada, permissões."""
+        """Do jeito que a pessoa faz: Perfil, tela apagada, permissões, teste de verdade."""
         self.prepara(tempo_todo=False, bateria=False)
-        self.toca("Perfil")
-        time.sleep(3)
-        for _ in range(3):
-            sh("input swipe 500 1500 500 500 400")
-            time.sleep(1)
+        self.toca_parte("Perfil", "")
+        time.sleep(2)
+        self.rola_ate("Gravação com a tela apagada")
         self.foto("perfil")
         self.toca_parte("Gravação com a tela apagada")
-        time.sleep(4)
+        time.sleep(3)
         self.foto("tela-do-teste")
-        sh("input swipe 500 1500 500 700 400")
-        time.sleep(2)
+        self.rola_ate("Localização o tempo todo")
         self.foto("ajustes")
+        # O "Permitir" da localização é o último da lista.
+        self.toca_parte("Permitir", ultimo=True)
+        time.sleep(4)
+        self.foto("permissao")
+        x = self.arvore()
+        self.ok("abriu a permissão do Android", "permission" in x and re.search("Allow all the time|Permitir o tempo todo", x), re.findall(r'package="([^"]+)"', x)[:1])
+        self.toca_parte("all the time")
+        time.sleep(1)
+        sh("input keyevent 4")
+        time.sleep(3)
+        c = api("/celular", tries=5)
+        self.ok("ficou liberada", c and c["Localização o tempo todo"], c)
+        self.foto("liberada")
 
-    def toca_parte(self, texto):
+    def rola_ate(self, texto):
+        for _ in range(8):
+            m = re.search(re.escape(texto) + r'[^>]*bounds="\[\d+,(\d+)\]\[\d+,(\d+)\]"', self.arvore())
+            if m and int(m.group(2)) < 2000 and int(m.group(2)) - int(m.group(1)) > 60:
+                return True
+            sh("input swipe 540 1500 540 900 500")
+            time.sleep(1)
+        self.ok(f"achou {texto}", False)
+        return False
+
+    def toca_parte(self, texto, fim=None, ultimo=False):
+        x = ""
         for _ in range(4):
-            sh("uiautomator dump /sdcard/u.xml")
-            x = sh("cat /sdcard/u.xml")
-            m = re.search(r'(?:text|content-desc)="[^"]*' + re.escape(texto) + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+            x = self.arvore()
+            m = re.findall(r'(?:text|content-desc)="[^"]*' + re.escape(texto) + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
             if m:
-                a, b, c, d = map(int, m.groups())
+                a, b, c, d = map(int, m[-1] if ultimo else m[0])
                 sh(f"input tap {(a + c) // 2} {(b + d) // 2}")
                 return True
             time.sleep(2)
@@ -617,12 +681,13 @@ class Cena:
         return False
 
 
-CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "interrompido", "teste", "tela_do_teste"]
+CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste"]
 
 
 def main():
     nome = sys.argv[1]
     os.makedirs(OUT, exist_ok=True)
+    log("cenário", nome)
     c = Cena(nome)
     try:
         getattr(c, nome)()

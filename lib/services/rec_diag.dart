@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../domain/black_box.dart';
+
 /// Diagnóstico de uma gravação: quantos pontos de GPS chegaram, quantos entraram
 /// e por que os outros ficaram de fora. Fica salvo para explicar uma corrida
 /// que "não gravou" e mostrar em Perfil › Diagnóstico da gravação.
@@ -27,10 +29,11 @@ class RecDiag {
   double distanceM = 0;
   double movingSec = 0;
 
-  /// Tempo com o treino valendo (sem a pausa manual) e em quantos segundos dele
-  /// chegou ao menos uma posição.
+  /// Tempo com o treino valendo (sem a pausa manual) e posições que chegaram
+  /// nele, a uma por segundo (ver [FixCount]).
   double runSec = 0;
   int covered = 0;
+  FixCount _count = FixCount();
 
   /// Maior tempo sem nenhuma posição (s).
   double longestGap = 0;
@@ -51,6 +54,7 @@ class RecDiag {
     raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = 0;
     covered = recoveries = revived = 0;
     runSec = longestGap = 0;
+    _count = FixCount();
     bestAccuracy = null;
     firstRaw = firstFix = lastRaw = lastAccepted = null;
     rescue = false;
@@ -78,7 +82,7 @@ class RecDiag {
     raw++;
     firstRaw ??= now;
     final last = lastRaw;
-    if (last == null || now.millisecondsSinceEpoch ~/ 1000 != last.millisecondsSinceEpoch ~/ 1000) covered++;
+    if (_count.add(now)) covered++;
     if (last != null) {
       final gap = now.difference(last).inMilliseconds / 1000;
       if (gap > longestGap) longestGap = gap;
@@ -159,6 +163,40 @@ class RecDiag {
       'Eventos:',
       ...events,
     ].join('\n');
+  }
+
+  /// Os números, para guardar junto com os pontos: assim continuam exatos se o app
+  /// for reaberto (o registro completo é salvo com menos frequência).
+  Map<String, num> get counters => {
+        'raw': raw,
+        'accepted': accepted,
+        'badAccuracy': badAccuracy,
+        'jumps': jumps,
+        'tooClose': tooClose,
+        'old': old,
+        'covered': covered,
+        'runSec': runSec,
+        'longestGap': longestGap,
+        'revived': revived,
+        'recoveries': recoveries,
+        if (lastRaw != null) 'lastRaw': lastRaw!.millisecondsSinceEpoch,
+      };
+
+  set counters(Map<String, num> c) {
+    int n(String k, int now) => c[k]?.toInt() ?? now;
+    raw = n('raw', raw);
+    accepted = n('accepted', accepted);
+    badAccuracy = n('badAccuracy', badAccuracy);
+    jumps = n('jumps', jumps);
+    tooClose = n('tooClose', tooClose);
+    old = n('old', old);
+    covered = n('covered', covered);
+    runSec = c['runSec']?.toDouble() ?? runSec;
+    longestGap = c['longestGap']?.toDouble() ?? longestGap;
+    revived = n('revived', revived);
+    recoveries = n('recoveries', recoveries);
+    final t = c['lastRaw']?.toInt();
+    lastRaw = t == null ? null : DateTime.fromMillisecondsSinceEpoch(t);
   }
 
   /// Continua o diagnóstico de antes de o app ser reaberto.

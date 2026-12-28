@@ -8,7 +8,7 @@ enum DarkVerdict { perfect, weak, gpsCut, revived, died, lit, unlocated, cancell
 class DarkResult {
   final DarkVerdict verdict;
 
-  /// Segundos em que chegou posição, de quantos esperados.
+  /// Posições que chegaram, de quantas esperadas (uma por segundo).
   final int covered, expected;
 
   /// Cobertura de cada fatia de 10 s, do começo ao fim (0 a 1).
@@ -44,13 +44,14 @@ class DarkResult {
   static List<double> slicesOf(Iterable<BoxLine> lines, {required DateTime from, required DateTime until}) {
     final n = until.difference(from).inSeconds ~/ slice.inSeconds;
     if (n <= 0) return const [];
-    final hit = List.generate(n, (_) => <int>{});
+    final hit = List.filled(n, 0);
+    final count = FixCount();
     for (final l in lines) {
-      if (l is! BoxFix || l.at.isBefore(from)) continue;
+      if (l is! BoxFix || l.at.isBefore(from) || !count.add(l.at)) continue;
       final i = l.at.difference(from).inSeconds ~/ slice.inSeconds;
-      if (i < n) hit[i].add(l.at.millisecondsSinceEpoch ~/ 1000);
+      if (i < n) hit[i]++;
     }
-    return [for (final h in hit) (h.length / slice.inSeconds).clamp(0.0, 1.0)];
+    return [for (final h in hit) (h / slice.inSeconds).clamp(0.0, 1.0)];
   }
 
   static DarkResult of(List<BoxLine> lines, {required DateTime from, required DateTime to}) {

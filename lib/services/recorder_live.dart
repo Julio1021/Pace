@@ -40,6 +40,7 @@ extension RecorderLive on Recorder {
         'ghostDone': ghostDone,
         'ghostDelta': ghostDelta,
         'coach': _coach.toJson(),
+        'diag': diag.counters,
       };
 
   Future<Map<String, Object?>?> _readLive() async {
@@ -123,6 +124,7 @@ extension RecorderLive on Recorder {
     _coach = await _newCoach(config, startedAt: a.start.toLocal())
       ..restore(j['coach']);
     diag.copyFrom(RecDiag.fromJsonString(await db.getKv('rec_diag')));
+    if (j['diag'] case final Map<String, Object?> c) diag.counters = c.cast<String, num>();
     state = j['paused'] == true ? RecState.paused : RecState.running;
   }
 

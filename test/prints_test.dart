@@ -13,6 +13,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:pace/domain/coach.dart';
 import 'package:pace/domain/dark_test.dart';
 import 'package:pace/domain/ghost.dart';
 import 'package:pace/ui/screens/year_review_screen.dart';
@@ -56,6 +57,7 @@ import 'package:pace/ui/world/hood_scene.dart';
 import 'package:pace/ui/world/sky.dart';
 import 'package:provider/provider.dart';
 
+import 'fake_track.dart';
 import 'helpers.dart';
 
 const _enabled = bool.fromEnvironment('PRINTS');
@@ -473,6 +475,32 @@ void main() {
       ..config = const RunConfig()
       ..ghostDelta = null
       ..state = RecState.idle;
+  }, skip: !_enabled);
+
+  testWidgets('10c corrida com o GPS impedido', (tester) async {
+    final env = await _makeEnv(tester);
+    Future<void> show(String name, void Function(Stage s) block, int seconds) async {
+      late Recorder rec;
+      await tester.runAsync(() async {
+        final s = Stage(env.app.db);
+        rec = s.app();
+        await rec.start(const RunConfig(coachStyle: CoachStyle.off));
+        await s.pass(420, rec);
+        s.gps = false;
+        block(s);
+        await s.pass(seconds, rec);
+      });
+      await tester.pumpWidget(_wrap(_Env(env.app, rec), LiveRunScreen(key: ValueKey(name))));
+      await _shot(tester, name);
+      await tester.runAsync(rec.discard);
+    }
+
+    await show('10c-localizacao-desligada', (s) {
+      s.located = false;
+      s.event('localizacao', 'Localização do celular desligada');
+    }, 14);
+    await show('10d-economia', (s) => s.saver = 11, 24);
+    await tester.pumpWidget(const SizedBox());
   }, skip: !_enabled);
 
   testWidgets('32 retrospectiva', (tester) async {

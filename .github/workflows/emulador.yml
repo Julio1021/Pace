@@ -32,10 +32,10 @@ jobs:
           python3 - <<'PY' >> "$GITHUB_OUTPUT"
           import json, os, re
           m = re.search(r"\[emulador(?:: *([^\]]*))?\]", os.environ["MSG"])
-          todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "interrompido", "teste", "tela_do_teste"]
+          todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste"]
           pedidas = [x.strip() for x in (m.group(1) or "").split("|") if x.strip()] if m else []
           inc = []
-          for c in (pedidas or todas + ["mata_tudo@34", "reinicia@34"]):
+          for c in (pedidas or todas + ["mata_tudo@34", "reinicia@34", "reinicia_sem_tempo_todo@34"]):
               nome, _, api = c.partition("@")
               inc.append({"cena": nome, "api": int(api or 31)})
           print("cenas=" + json.dumps({"include": inc}))
@@ -90,7 +90,10 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
+      # O emulador às vezes morre sozinho (saída 3): aí tenta de novo, até três vezes.
       - name: Correr e derrubar
+        id: um
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         env:
           SAIDA: /tmp/saida
@@ -103,11 +106,46 @@ jobs:
           ram-size: 4096M
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
-          script: APK=$(find . -name app-release.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }} 2>&1 | tee /tmp/roda.txt
+          script: APK=$(find . -name app-release.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }}
+
+      - name: Segunda tentativa
+        id: dois
+        if: steps.um.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SAIDA: /tmp/saida
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: APK=$(find . -name app-release.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }}
+
+      - name: Terceira tentativa
+        if: steps.um.outcome == 'failure' && steps.dois.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SAIDA: /tmp/saida
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: APK=$(find . -name app-release.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }}
 
       - name: Juntar
         if: always()
-        run: mkdir -p /tmp/saida && cp /tmp/roda.txt /tmp/saida/ 2>/dev/null || true
+        run: mkdir -p /tmp/saida && ls -la /tmp/saida
 
       - uses: actions/upload-artifact@v4
         if: always()

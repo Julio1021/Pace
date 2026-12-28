@@ -27,7 +27,13 @@ class DarkController extends ChangeNotifier {
   bool _gone = false;
 
   bool get running => test != null && test!.result == null;
-  int get coveredNow => {for (final l in lines) if (l is BoxFix) l.at.millisecondsSinceEpoch ~/ 1000}.length;
+  int get coveredNow {
+    final n = FixCount();
+    for (final l in lines) {
+      if (l is BoxFix) n.add(l.at);
+    }
+    return n.total;
+  }
 
   Future<void> load() async {
     try {

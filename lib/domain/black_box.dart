@@ -189,11 +189,27 @@ class BoxReader {
   }
 }
 
+/// Conta posições a uma por segundo. Com o GPS e a fonte reserva ligados juntos
+/// elas chegam em dobro; as que vêm quase coladas valem uma só.
+class FixCount {
+  static const _apart = Duration(milliseconds: 500);
+  DateTime? _last;
+  int total = 0;
+
+  bool add(DateTime at) {
+    final l = _last;
+    if (l != null && at.difference(l) < _apart) return false;
+    _last = at;
+    total++;
+    return true;
+  }
+}
+
 /// O que um trecho da caixa-preta mostra: quanto chegou e por que faltou.
 class BoxReport {
   final Duration total;
 
-  /// Segundos em que chegou ao menos uma posição.
+  /// Posições que chegaram, sem contar as quase juntas (ver [FixCount]).
   final int covered;
 
   /// Demora até a primeira posição (nulo se não chegou nenhuma).
@@ -260,7 +276,7 @@ class BoxReport {
     var longest = Duration.zero, down = Duration.zero, off = Duration.zero, weak = Duration.zero;
     var restarts = 0, appDowns = 0, beats = 0, darkBeats = 0;
     var saver = false, unlocated = false;
-    final seconds = <int>{};
+    final count = FixCount();
     void silence(DateTime at) {
       final gap = at.difference(last);
       if (gap > _deaf) down += gap;
@@ -276,7 +292,7 @@ class BoxReport {
           final gap = l.at.difference(lastFix);
           if (!identical(first, l.at) && gap > longest) longest = gap;
           lastFix = l.at;
-          seconds.add(l.at.millisecondsSinceEpoch ~/ 1000);
+          count.add(l.at);
         case BoxBeat():
           beats++;
           if (!l.screen) darkBeats++;
@@ -299,7 +315,7 @@ class BoxReport {
     if (first != null && to.difference(lastFix) > longest) longest = to.difference(lastFix);
     return BoxReport(
       total: to.difference(from),
-      covered: seconds.length,
+      covered: count.total,
       firstFix: first?.difference(from),
       longest: longest,
       restarts: restarts,
