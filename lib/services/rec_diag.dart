@@ -194,7 +194,7 @@ class RecDiag {
       if (coverage case final c?) 'Posição em ${(c * 100).round()}% do tempo · maior falha: ${_span(longestGap)}',
       'Do satélite: $sat · Wi-Fi e torres: ${covered > sat ? covered - sat : 0}'
           '${every == null ? '' : ' · uma a cada ${every!.toStringAsFixed(1).replaceAll('.', ',')} s'}',
-      if (beats > 0) 'Força total do GPS: ${fullBeats * 2 >= beats ? 'sim' : 'não'} · insistência: $force',
+      if (beats > 0) 'Força total do GPS: ${fullBeats * 4 >= beats ? 'sim' : 'não'} · insistência: $force',
       'App reaberto no meio: $recoveries× · gravador religado: $revived×',
       'Erros do GPS: $errors · reconexões: $restarts · modo resgate: ${rescue ? 'sim' : 'não'} · app em 2º plano: $backgrounds×',
       '',

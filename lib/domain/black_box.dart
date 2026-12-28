@@ -431,7 +431,8 @@ class BoxReport {
       used: _middle(used) ?? 0,
       seen: _middle(seen) ?? 0,
       signal: _middle(signal) ?? 0,
-      full: measured ? fullBeats >= beats * 0.5 : null,
+      // Procurando sem achar nada, o gravador passa um tempo sem ela: um quarto já mostra que vale.
+      full: measured ? fullBeats * 4 >= beats : null,
       naps: naps,
       force: force,
       slept: slept,
