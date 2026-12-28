@@ -24,6 +24,7 @@ import '../widgets/common.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/phone_checks.dart';
 import '../widgets/route_widgets.dart';
 import '../widgets/settings.dart';
 import '../widgets/start_button.dart';
