@@ -199,7 +199,8 @@ class _TrailSceneState extends State<TrailScene> {
   Widget build(BuildContext context) {
     final v = widget, sky = v.sky;
     return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth / v.scale, (a, b) = v.span ?? (v.cam(), v.cam());
+      final w = c.maxWidth / v.scale;
+      final (a, b) = v.span ?? (v.cam(), v.cam());
       final names = scenesFor(sky, Trail.places(a, b - a + w));
       return SceneryBuilder(
         names: names,

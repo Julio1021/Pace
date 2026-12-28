@@ -92,7 +92,7 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
               tick: _cam,
               moving: _moving,
               // O trecho de agora e os vizinhos, para onde ele pode ir.
-              span: (_camAt(math.max(0, widget.stop - 1), w), _camAt(math.min(widget.stops, widget.stop + 1), w)),
+              span: (_camAt(math.max(0.0, widget.stop - 1.0), w), _camAt(math.min(widget.stops.toDouble(), widget.stop + 1.0), w)),
               arch: 'CHEGADA',
               // À direita do nome do app, nunca atrás dele.
               body: Offset(0.90, sky.bodyAt.y),
