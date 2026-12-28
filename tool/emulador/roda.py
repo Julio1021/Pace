@@ -423,7 +423,8 @@ class Cena:
         """O que está na tela. Fecha antes o "não está respondendo" do próprio emulador."""
         x = ""
         for _ in range(4):
-            sh("uiautomator dump /sdcard/u.xml")
+            # Apaga a anterior: se a tela não para quieta o Android não tira outra, e a velha enganaria.
+            sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml")
             x = sh("cat /sdcard/u.xml")
             m = "isn&apos;t responding" in x or "isn't responding" in x
             m = m and re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
@@ -700,7 +701,8 @@ class Cena:
 
     def toca(self, texto):
         """Toca num botão pelo texto."""
-        for _ in range(4):
+        ate = time.time() + 90
+        while time.time() < ate:
             x = self.arvore()
             m = re.search(r'(?:text|content-desc)="' + re.escape(texto) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
             if m:
@@ -1017,9 +1019,9 @@ class Cena:
         self.ok(f"achou {texto}", False)
         return False
 
-    def toca_parte(self, texto, fim=None, ultimo=False):
-        x = ""
-        for _ in range(4):
+    def toca_parte(self, texto, fim=None, ultimo=False, espera=90):
+        x, ate = "", time.time() + espera
+        while time.time() < ate:
             x = self.arvore()
             m = re.findall(r'(?:text|content-desc)="[^"]*' + re.escape(texto) + r'[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
             if m:

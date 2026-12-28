@@ -1035,7 +1035,7 @@ void main() {
       ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
     Future<void> shot(String name) => _shot(tester, '73-$name', width: 360, height: 760);
     Future<void> tap(Finder f) async {
-      await tester.ensureVisible(f.first);
+      if (f.hitTestable().evaluate().isEmpty) await tester.ensureVisible(f.first);
       await _settle(tester);
       await tester.tap(f.first);
       await _settle(tester);

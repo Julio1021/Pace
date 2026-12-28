@@ -301,7 +301,7 @@ class _HoldPillState extends State<HoldPill> with SingleTickerProviderStateMixin
                 ),
                 Center(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 14),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Row(
