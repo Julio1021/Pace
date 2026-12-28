@@ -206,7 +206,7 @@ class PaceNavBar extends StatelessWidget {
 
   static const _items = [(Glyph.home, 'Início'), (Glyph.route, 'Histórico'), null, (Glyph.ridge, 'Evolução'), (Glyph.person, 'Perfil')];
 
-  static const height = 68.0;
+  static const height = FootMist.bar - 8;
 
   @override
   Widget build(BuildContext context) {
@@ -221,17 +221,17 @@ class PaceNavBar extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: LayoutBuilder(builder: (context, c) {
-            const mid = 92.0, edge = 7.0;
+            const mid = 88.0, edge = 5.0;
             final side = (c.maxWidth - edge * 2 - mid) / 4;
             // A bolha é um pouco mais larga que o lugar, para o nome não encostar
             // na curva dela, e fica a meio dedo da pedra laranja. Nas pontas ela
             // acompanha a curva da barra; no meio, tem cantos menos redondos.
             final (left, wide, round) = switch (index) {
-              0 => (edge - 2, side + 4, 29.0),
+              0 => (edge - 1, side + 3, 29.0),
               1 => (edge + side - 2, side + 2, 25.0),
               2 => (edge + side * 2, mid, 29.0),
               3 => (edge + side * 2 + mid, side + 2, 25.0),
-              _ => (edge + side * 3 + mid - 2, side + 4, 29.0),
+              _ => (edge + side * 3 + mid - 2, side + 3, 29.0),
             };
             return Stack(
               children: [
@@ -272,7 +272,7 @@ class PaceNavBar extends StatelessWidget {
         excludeSemantics: true,
         child: SizedBox(
           key: const ValueKey('nav-2'),
-          width: 80,
+          width: 78,
           height: 48,
           child: GlassTap(
             spec: const GlassSpec.gem(PaceColors.go, thick: 3.5),

@@ -58,6 +58,9 @@ class _SceneScrollState extends State<SceneScroll> {
   /// A folha já cobriu a cena toda: ela para de se mexer.
   final _covered = ValueNotifier<bool>(false);
 
+  /// A folha já chegou ao pé da tela: ali o que rola some na névoa.
+  final _low = ValueNotifier<bool>(false);
+
   /// Quanto a cena anda em relação à folha.
   static const _drift = 0.4;
 
@@ -70,7 +73,14 @@ class _SceneScrollState extends State<SceneScroll> {
       _offset.value = _scroll.offset;
       _onPaper.value = _scroll.offset > widget.sheetTop - MediaQuery.paddingOf(context).top - (widget.bar == null ? 8 : 56);
       _covered.value = _scroll.offset > widget.sheetTop + Radii.sheet;
+      _look();
     });
+  }
+
+  void _look() {
+    if (!mounted) return;
+    final foot = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).bottom - 8;
+    _low.value = widget.sheetTop + Radii.sheet - _offset.value < foot;
   }
 
   @override
@@ -79,6 +89,7 @@ class _SceneScrollState extends State<SceneScroll> {
     _offset.dispose();
     _onPaper.dispose();
     _covered.dispose();
+    _low.dispose();
     super.dispose();
   }
 
@@ -86,6 +97,7 @@ class _SceneScrollState extends State<SceneScroll> {
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     final pad = MediaQuery.paddingOf(context), top = pad.top;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
     Widget list = ListView(
       controller: _scroll,
       padding: EdgeInsets.zero,
@@ -110,7 +122,6 @@ class _SceneScrollState extends State<SceneScroll> {
           child: Stack(
             children: [
               child!,
-              if (paper) const FootMist(),
               // Com a folha no topo, o que rola some na névoa antes da barra.
               Positioned(top: 0, left: 0, right: 0, child: GlassMist(solid: widget.bar == null ? top : top + 48, on: paper)),
               if (widget.bar != null)
@@ -135,6 +146,7 @@ class _SceneScrollState extends State<SceneScroll> {
               ),
             ),
             list,
+            ValueListenableBuilder<bool>(valueListenable: _low, builder: (context, on, _) => FootMist(on: on)),
           ],
         ),
       ),

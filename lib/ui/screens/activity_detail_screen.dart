@@ -19,6 +19,7 @@ import '../../domain/records.dart';
 import '../../domain/route_profile.dart';
 import '../../state/app_state.dart';
 import '../glass/backdrop.dart';
+import '../glass/menu.dart';
 import '../widgets/achievement_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/effort_chart.dart';
@@ -300,9 +301,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                         ),
                       ),
                       IconButton(tooltip: 'Compartilhar imagem', onPressed: _shareImage, icon: Icon(Icons.ios_share_rounded, color: ink)),
-                      PopupMenuButton<String>(
+                      GlassMenuButton<String>(
                         tooltip: 'Mais opções',
-                        icon: Icon(Icons.more_vert_rounded, color: ink),
+                        color: ink,
                         onSelected: (v) {
                           switch (v) {
                             case 'gpx':
@@ -313,10 +314,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                               _delete();
                           }
                         },
-                        itemBuilder: (_) => [
-                          if (b.points.isNotEmpty) const PopupMenuItem(value: 'gpx', child: Text('Exportar .gpx')),
-                          const PopupMenuItem(value: 'tcx', child: Text('Exportar .tcx')),
-                          PopupMenuItem(value: 'delete', child: Text(a.isBike ? 'Excluir pedal' : 'Excluir corrida', style: TextStyle(color: p.bad))),
+                        options: [
+                          if (b.points.isNotEmpty) (value: 'gpx', icon: Icons.route_rounded, label: 'Exportar .gpx', danger: false),
+                          (value: 'tcx', icon: Icons.timer_outlined, label: 'Exportar .tcx', danger: false),
+                          (value: 'delete', icon: Icons.delete_outline_rounded, label: a.isBike ? 'Excluir pedal' : 'Excluir corrida', danger: true),
                         ],
                       ),
                     ],

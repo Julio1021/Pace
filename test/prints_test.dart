@@ -57,6 +57,7 @@ import 'package:pace/ui/world/place_scene.dart';
 import 'package:pace/ui/world/scenery.dart';
 import 'package:pace/ui/world/trail.dart';
 import 'package:pace/ui/world/sky.dart';
+import 'package:pace/ui/world/sky_now.dart';
 import 'package:provider/provider.dart';
 
 import 'fake_track.dart';
@@ -971,14 +972,14 @@ void main() {
     await shot('f-editar');
     await tap(find.text('10/05/1990'));
     await shot('g-data');
-    await tap(find.text('Cancelar'));
+    await tap(find.text('Pronto'));
 
     await tester.runAsync(() => env.app.setReminders(env.app.reminders.copyWith(reminder: true)));
     await open('lembretes', const RemindersScreen());
     await shot('h-lembretes');
     await tap(find.text('Mudar'));
     await shot('i-hora');
-    await tap(find.text('Cancelar'));
+    await tap(find.text('Pronto'));
 
     await open('abas', const HomeShell());
     await tap(find.byIcon(Icons.edit_rounded));
@@ -995,7 +996,58 @@ void main() {
     await tap(find.text('Definir'));
     await shot('m-erro');
     await tester.pumpWidget(const SizedBox());
+
+    env.app
+      ..pcloud = _FakeCloud()
+      ..pcloudEmail = 'corredor@exemplo.com'
+      ..lastCloudBackup = DateTime.now().subtract(const Duration(hours: 2))
+      ..lastCloudSize = 31000000;
+    await open('backup', const CloudBackupScreen());
+    await tap(find.byTooltip('Opções desta cópia').at(1));
+    await shot('n-copia');
+    await tester.pumpWidget(const SizedBox());
+
+    // Gravando, com o app em outra aba.
+    env.rec
+      ..state = RecState.running
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(minutes: 21))
+      ..distance = 3240
+      ..moving = 1180;
+    await open('gravando', const HomeShell());
+    await _tab(tester, 'Histórico');
+    await shot('o-gravando');
+    await _tab(tester, 'Correr');
+    await shot('p-gravando-correr');
+    env.rec.state = RecState.idle;
+    await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  // O vidro pega a cor da hora: a leitura tem de ser boa em todas.
+  testWidgets('72 vidro em cada hora', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(() => fakeSkyTime = null);
+    final day = DateTime.now(), sun = SunTimes.of(day, SkyInfo.defaultLat, SkyInfo.defaultLon);
+    final hours = {
+      'a-nascer': sun.sunrise.add(const Duration(minutes: 10)),
+      'b-por-do-sol': sun.sunset.subtract(const Duration(minutes: 12)),
+      'c-noite': DateTime(day.year, day.month, day.day, 23),
+      'd-chuva': sun.sunrise.add(const Duration(hours: 5)),
+    };
+    for (final h in hours.entries) {
+      fakeSkyTime = h.value;
+      env.app.weather = h.key == 'd-chuva' ? WeatherNow(kind: WeatherKind.rain, tempC: 21, windKmh: 12, fetchedAt: DateTime.now()) : null;
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(h.key), child: const HomeShell())));
+      await _settle(tester);
+      for (final (t, n) in const [('Histórico', 'historico'), ('Evolução', 'evolucao'), ('Perfil', 'perfil')]) {
+        await _tab(tester, t);
+        await _shot(tester, '72-${h.key}-$n', width: 360, height: 760);
+      }
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey('l${h.key}'), child: const RemindersScreen())));
+      await _settle(tester);
+      await _shot(tester, '72-${h.key}-lembretes', width: 360, height: 760);
+    }
+    await tester.pumpWidget(const SizedBox());
   }, skip: !_enabled);
 
   testWidgets('60 quadros em movimento', (tester) async {

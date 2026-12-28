@@ -3,8 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../glass/backdrop.dart';
+import '../glass/menu.dart';
 import 'pace_ui.dart';
 
 export '../glass/glass.dart';
@@ -59,7 +61,7 @@ class SettingRow extends StatelessWidget {
           GlassSwitch() || Icon() => 16,
           ButtonStyleButton() => 6,
           IconButton() => 3,
-          PopupMenuButton() => 0,
+          GlassMenuButton() => 0,
           _ => 18,
         };
 
@@ -84,7 +86,7 @@ class SettingRow extends StatelessWidget {
                     if (subtitle != null)
                       Padding(
                         padding: const EdgeInsets.only(top: 2),
-                        child: Text(subtitle!, style: TextStyle(fontSize: 14, height: 1.35, color: p.muted)),
+                        child: Text(Fmt.tie(subtitle!), style: TextStyle(fontSize: 14, height: 1.35, color: p.muted)),
                       ),
                   ],
                 ),

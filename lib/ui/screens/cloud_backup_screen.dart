@@ -243,14 +243,14 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                       cloudSize(b.size),
                       if (i == 0) 'a mais recente',
                     ].join(', '),
-                    trailing: PopupMenuButton<int>(
+                    trailing: GlassMenuButton<int>(
                       tooltip: 'Opções desta cópia',
                       enabled: !app.cloudBusy,
-                      icon: Icon(Icons.more_vert_rounded, color: p.muted),
+                      color: p.muted,
                       onSelected: (v) => v == 0 ? _restore(b) : _delete(b),
-                      itemBuilder: (_) => [
-                        const PopupMenuItem(value: 0, child: Text('Restaurar')),
-                        PopupMenuItem(value: 1, child: Text('Excluir', style: TextStyle(color: p.bad))),
+                      options: const [
+                        (value: 0, icon: Icons.settings_backup_restore_rounded, label: 'Restaurar', danger: false),
+                        (value: 1, icon: Icons.delete_outline_rounded, label: 'Excluir', danger: true),
                       ],
                     ),
                   ),

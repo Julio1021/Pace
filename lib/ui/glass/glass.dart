@@ -440,14 +440,26 @@ class GlassMist extends StatelessWidget {
       );
 }
 
-/// Névoa no pé da tela: o que rola some antes de chegar aos botões do Android.
+/// Névoa no pé da tela: o que rola some antes de chegar aos botões do Android. Nas
+/// abas ele some por trás da barra, que flutua sobre o vidro limpo.
 class FootMist extends StatelessWidget {
-  const FootMist({super.key});
+  final bool on;
+  const FootMist({super.key, this.on = true});
+
+  /// Altura da barra das abas, com a folga de cima.
+  static const bar = 76.0;
 
   @override
   Widget build(BuildContext context) {
-    final nav = MediaQuery.viewPaddingOf(context).bottom;
-    return Positioned(left: 0, right: 0, bottom: 0, child: nav < 1 ? const SizedBox() : GlassMist(solid: nav * 0.8, fade: nav * 0.7, up: true));
+    final foot = MediaQuery.paddingOf(context).bottom;
+    final Widget mist;
+    if (foot >= bar) {
+      // Cheia até quase a barra; acaba na metade dela.
+      mist = GlassMist(solid: foot - bar - 4, fade: 40, up: true, on: on);
+    } else {
+      mist = foot < 1 ? const SizedBox() : GlassMist(solid: foot * 0.8, fade: foot * 0.7, up: true, on: on);
+    }
+    return Positioned(left: 0, right: 0, bottom: 0, child: mist);
   }
 }
 

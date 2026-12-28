@@ -276,7 +276,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('Tipo de treino'),
+        const SectionTitle('Tipo de treino', top: 14),
         Wrap(
           spacing: 8,
           runSpacing: 11,
@@ -724,7 +724,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                         constraints: BoxConstraints(minHeight: box.maxHeight),
                         child: IntrinsicHeight(
                           child: Padding(
-                            padding: EdgeInsets.fromLTRB(20, 12, 20, 6 + foot),
+                            padding: EdgeInsets.fromLTRB(20, 12, 20, foot),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [

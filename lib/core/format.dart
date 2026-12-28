@@ -106,6 +106,12 @@ class Fmt {
 
   static String cap(String s) => _cap(s);
 
+  /// Prende a última palavra à de antes, para ela não sobrar sozinha numa linha.
+  static String tie(String s) {
+    final i = s.lastIndexOf(' ');
+    return i < 0 || s.length - i > 14 ? s : s.replaceRange(i, i + 1, '\u00A0');
+  }
+
   static String percent(double ratio) {
     final v = (ratio * 100).round();
     return '$v%';

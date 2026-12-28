@@ -367,7 +367,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
       );
 
   Widget _head(AppState app) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
         child: Column(
           children: [
             Row(

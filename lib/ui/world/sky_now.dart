@@ -1,5 +1,11 @@
+import 'package:flutter/foundation.dart';
+
 import '../../state/app_state.dart';
 import 'sky.dart';
+
+/// Hora de mentira para todos os céus, nos testes.
+@visibleForTesting
+DateTime? fakeSkyTime;
 
 /// O céu de agora, no lugar da corrida mais recente com GPS.
 ({SkyInfo sky, double lat, double lon}) skyNow(AppState app, DateTime now) {
@@ -14,5 +20,5 @@ import 'sky.dart';
       break;
     }
   }
-  return (sky: SkyInfo.at(now, lat: lat, lon: lon).withWeather(app.weather), lat: lat, lon: lon);
+  return (sky: SkyInfo.at(fakeSkyTime ?? now, lat: lat, lon: lon).withWeather(app.weather), lat: lat, lon: lon);
 }

@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/pickers.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
 import '../world/journey.dart';
@@ -143,14 +144,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _pickBirth() async {
     final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _birth ?? DateTime(now.year - 30),
-      firstDate: DateTime(1920),
-      lastDate: now,
-      helpText: 'Data de nascimento',
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-    );
+    final d = await pickDate(context, title: 'Data de nascimento', start: _birth ?? DateTime(now.year - 30), firstYear: 1920, last: now);
     if (d != null) setState(() => _birth = d);
   }
 

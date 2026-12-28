@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../core/format.dart';
 import '../../core/theme.dart';
 import 'pace_ui.dart';
 
@@ -85,7 +86,7 @@ class _SubPageState extends State<SubPage> {
                               Semantics(header: true, child: Text(widget.title, style: wideStyle(27, color: p.ink, height: 1.12))),
                               if (widget.intro != null) ...[
                                 const SizedBox(height: 6),
-                                Text(widget.intro!, style: TextStyle(fontSize: 15.5, height: 1.42, color: p.muted)),
+                                Text(Fmt.tie(widget.intro!), style: TextStyle(fontSize: 15.5, height: 1.42, color: p.muted)),
                               ],
                             ],
                           ),

@@ -8,6 +8,7 @@ import '../../domain/reminders.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/guara.dart';
+import '../widgets/pickers.dart';
 import '../widgets/settings.dart';
 import '../widgets/sub_page.dart';
 
@@ -65,7 +66,7 @@ class RemindersScreen extends StatelessWidget {
                 excludeSemantics: true,
                 child: InkWell(
                   onTap: () async {
-                    final t = await showTimePicker(context: context, initialTime: TimeOfDay(hour: r.hour, minute: r.minute));
+                    final t = await pickTime(context, title: 'Hora do lembrete', start: TimeOfDay(hour: r.hour, minute: r.minute));
                     if (t != null && context.mounted) await _set(context, r.copyWith(hour: t.hour, minute: t.minute));
                   },
                   child: Padding(
@@ -176,9 +177,10 @@ class _Day extends StatelessWidget {
             },
             child: Center(
               child: Padding(
-                padding: const EdgeInsets.all(5),
+                padding: const EdgeInsets.all(4),
                 child: FittedBox(
-                  child: Text(text, style: TextStyle(fontSize: 14.5, height: 1.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? PaceColors.onVivid : p.muted)),
+                  fit: BoxFit.scaleDown,
+                  child: Text(text, style: TextStyle(fontSize: 13.5, height: 1.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? PaceColors.onVivid : p.muted)),
                 ),
               ),
             ),

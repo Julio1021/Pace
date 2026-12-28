@@ -121,7 +121,7 @@ class PlanProgressCard extends StatelessWidget {
             const SizedBox(height: 14),
             WorkoutShape(s.shape, height: 46),
             const SizedBox(height: 11),
-            Text(s.detail, style: TextStyle(fontSize: 15.5, height: 1.42, color: p.ink)),
+            Text(Fmt.tie(s.detail), style: TextStyle(fontSize: 15.5, height: 1.42, color: p.ink)),
             if (active.weekNow(DateTime.now()) > s.week + 1) ...[
               const SizedBox(height: 8),
               Text('Você está um pouco atrás do calendário. Tudo bem: siga no seu ritmo.', style: TextStyle(fontSize: 14.5, height: 1.4, color: p.youText)),
@@ -267,7 +267,7 @@ class _Session extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     return Padding(
-      padding: EdgeInsets.fromLTRB(onToggle == null ? 18 : 6, 8, 14, 10),
+      padding: EdgeInsets.fromLTRB(onToggle == null ? 16 : 6, 8, 18, 10),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -291,7 +291,7 @@ class _Session extends StatelessWidget {
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(s.detail, style: TextStyle(fontSize: 14.5, height: 1.4, color: p.muted)),
+                  Text(Fmt.tie(s.detail), style: TextStyle(fontSize: 14.5, height: 1.4, color: p.muted)),
                   if (onStart != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 10, bottom: 4),

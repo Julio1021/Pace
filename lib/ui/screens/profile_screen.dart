@@ -210,7 +210,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               options: [for (final st in CoachStyle.values) (value: st, label: st.label, hint: st.hint)],
               onChanged: app.setCoachStyle,
             ),
-            SettingRow(leading: const GemIcon(Icons.bedtime_rounded, Bloom.jacaranda), title: 'Gravação com a tela apagada', subtitle: 'Ajustes do celular e teste de 10 minutos', opens: true, onTap: () => _open(const DarkScreen())),
+            SettingRow(leading: const GemIcon(Icons.bedtime_rounded, Bloom.jacaranda), title: 'Gravação com a tela apagada', subtitle: 'Ajustes e teste de 10 minutos', opens: true, onTap: () => _open(const DarkScreen())),
           ],
         ),
         const SectionTitle('Aplicativo'),
@@ -243,7 +243,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             if (_busy) const LinearProgressIndicator(minHeight: 4),
             SettingRow(leading: const GemIcon(Icons.cloud_rounded, Bloom.hydrangea), title: 'Backup no pCloud', subtitle: cloud, opens: true, onTap: () => _open(const CloudBackupScreen())),
-            SettingRow(leading: const GemIcon(Icons.file_download_rounded, Bloom.leaf), title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip de outros apps', opens: true, onTap: () => _open(const ImportScreen())),
+            SettingRow(leading: const GemIcon(Icons.file_download_rounded, Bloom.leaf), title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip', opens: true, onTap: () => _open(const ImportScreen())),
             SettingRow(leading: const GemIcon(Icons.file_upload_rounded, Bloom.lake), title: 'Exportar backup', subtitle: 'Todos os treinos e o perfil num arquivo .zip', onTap: _busy ? null : _backup),
             SettingRow(leading: const GemIcon(Icons.settings_backup_restore_rounded, Bloom.goldIpe), title: 'Restaurar backup', subtitle: 'De um arquivo .zip, sem duplicar treinos', onTap: _busy ? null : _restore),
             SettingRow(leading: const GemIcon(Icons.monitor_heart_rounded, Bloom.jacaranda), title: 'Diagnóstico da gravação', subtitle: 'O que o GPS registrou no último treino', opens: true, onTap: () => showRecDiag(context)),
