@@ -4,7 +4,7 @@
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide Split;
 import 'package:pace/boot.dart';
 import 'package:pace/domain/black_box.dart';
 import 'package:pace/domain/coach.dart';
