@@ -9,7 +9,7 @@ import '../../core/theme.dart';
 import '../world/guara_rig.dart';
 import '../world/hood.dart';
 import '../world/hood_scene.dart';
-import '../world/ink.dart';
+import '../world/brush.dart';
 import '../world/noise.dart';
 import '../world/sky.dart';
 import 'guara.dart';
@@ -273,7 +273,7 @@ class _LanePainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size size) {
-    final w = s.widget, l = w.layout, k = Ink(g, w.sky.look);
+    final w = s.widget, l = w.layout, k = Brush(g, w.sky.look);
     final km = s._now, goal = s._goal, per = s._perKm(km);
     g.save();
     g.translate(0, l.ground);

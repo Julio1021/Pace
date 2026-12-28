@@ -9,10 +9,10 @@ import 'world_paint.dart';
 
 /// Pincel do bairro: toda cor passa pela luz da hora (dia, pôr do sol, noite),
 /// e as peças distantes ganham a névoa do horizonte.
-class Ink {
+class Brush {
   final Canvas g;
   final SkyLook l;
-  Ink(this.g, this.l);
+  Brush(this.g, this.l);
 
   final _fill = Paint();
   final _line = Paint()

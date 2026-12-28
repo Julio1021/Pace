@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
-import 'ink.dart';
+import 'brush.dart';
 import 'noise.dart';
 import 'world_paint.dart';
 
@@ -44,7 +44,7 @@ abstract final class Hood {
   // -------------------------------------------------------------------------
 
   /// Morro com casinhas e arvoredo ao longe: anda mais devagar que a câmera.
-  static void paintBackdrop(Ink k, double cam, double w) {
+  static void paintBackdrop(Brush k, double cam, double w) {
     final l = k.l, g = k.g;
     final night = l.night > 0.6;
     final x0 = cam * 0.35;
@@ -76,7 +76,7 @@ abstract final class Hood {
   }
 
   /// Calçada com juntas, meio-fio e asfalto até [bottom].
-  static void paintGround(Ink k, double x0, double w, double bottom) {
+  static void paintGround(Brush k, double x0, double w, double bottom) {
     final joint = k.t(const Color(0xFFCBC1AB));
     k.fadeRect(x0, 0, w, walk, k.t(const Color(0xFFD9D0BC)), k.t(const Color(0xFFEAE2D0)));
     for (var i = (x0 / 18).floor(); i * 18 < x0 + w + 18; i++) {
@@ -89,14 +89,14 @@ abstract final class Hood {
   }
 
   /// Traços da faixa central, presos ao chão (a câmera passa por eles).
-  static void paintDashes(Ink k, double x0, double w, {double pitch = 40, double long = 24}) {
+  static void paintDashes(Brush k, double x0, double w, {double pitch = 40, double long = 24}) {
     for (var i = (x0 / pitch).floor() - 1; i * pitch < x0 + w; i++) {
       k.rr(i * pitch, lane, long, 4, 1.4, Colors.white.withValues(alpha: 0.86));
     }
   }
 
   /// Tudo o que fica em pé entre [cam] e [cam] + [w].
-  static void paint(Ink k, double cam, double w) {
+  static void paint(Brush k, double cam, double w) {
     void at(double a, double b, void Function() f) {
       if (b > cam - 4 && a < cam + w + 4) f();
     }
@@ -153,7 +153,7 @@ abstract final class Hood {
   }
 
   /// O que se mexe por ali: pétalas, patos, fumaça da chaminé e o caramelo.
-  static void paintLife(Ink k, double cam, double w, double t) {
+  static void paintLife(Brush k, double cam, double w, double t) {
     bool seen(double a, double b) => b > cam - 4 && a < cam + w + 4;
     final l = k.l;
     if (seen(80, 130)) {
@@ -191,9 +191,9 @@ abstract final class Hood {
   // Casas
   // -------------------------------------------------------------------------
 
-  static Color _pane(Ink k) => k.lit ? mixC(k.t(const Color(0xFF9CCBE0)), _warm, k.l.lights * 1.2) : mixC(k.t(_glass), k.l.mid, 0.3);
+  static Color _pane(Brush k) => k.lit ? mixC(k.t(const Color(0xFF9CCBE0)), _warm, k.l.lights * 1.2) : mixC(k.t(_glass), k.l.mid, 0.3);
 
-  static void _window(Ink k, double x, double y, double w, double h, {Color frame = _white, Color? shutter, Color? flower}) {
+  static void _window(Brush k, double x, double y, double w, double h, {Color frame = _white, Color? shutter, Color? flower}) {
     final fr = k.t(frame);
     if (shutter != null) {
       for (final q in [x - w * 0.5, x + w * 1.08]) {
@@ -217,7 +217,7 @@ abstract final class Hood {
     }
   }
 
-  static void _door(Ink k, double x, double w, double h, Color c, {Color frame = _white}) {
+  static void _door(Brush k, double x, double w, double h, Color c, {Color frame = _white}) {
     k.rr(x - 2, -h - 2, w + 4, h + 2, 1.5, k.t(frame));
     k.rr(x, -h, w, h, 1, k.t(c));
     k.rect(x + w * 0.16, -h + h * 0.10, w * 0.68, h * 0.30, _pane(k));
@@ -227,14 +227,14 @@ abstract final class Hood {
   }
 
   /// Parede com barrado colorido no pé.
-  static void _wall(Ink k, double x, double w, double h, Color c, Color band) {
+  static void _wall(Brush k, double x, double w, double h, Color c, Color band) {
     k.fadeRect(x, -h, w, h, k.t(mixC(c, Colors.white, 0.10)), k.t(mixC(c, const Color(0xFF5A4A3A), 0.08)));
     k.rect(x, -11, w, 11, k.t(band));
     k.rect(x + w - 5, -h, 5, h, const Color(0x12141E28));
   }
 
   /// Telhado de quatro águas.
-  static void _roof(Ink k, double x, double w, double y, double h, double inset) {
+  static void _roof(Brush k, double x, double w, double y, double h, double inset) {
     const dark = Color(0xFF461408);
     k.poly([x - 6, y, x + inset, y - h, x + w - inset, y - h, x + w + 6, y], k.t(_tile));
     for (var i = 1; i < 4; i++) {
@@ -252,7 +252,7 @@ abstract final class Hood {
   }
 
   /// A casa do Guará: porta laranja e venezianas verdes.
-  static void _firstHouse(Ink k, double x) {
+  static void _firstHouse(Brush k, double x) {
     const w = 112.0, h = 54.0;
     k.shade(x - 6, 1, w + 16, 7);
     _wall(k, x, w, h, const Color(0xFFF8E9C6), _green);
@@ -267,7 +267,7 @@ abstract final class Hood {
     k.rect(x + 128, -29, 1.6, 8, k.t(const Color(0xFFE8762E)));
   }
 
-  static void _townhouse(Ink k, double x) {
+  static void _townhouse(Brush k, double x) {
     const w = 80.0, h = 106.0, coral = Color(0xFFF08F78), iron = Color(0xFF3F4B52);
     k.shade(x - 4, 1, w + 12, 7);
     _wall(k, x, w, h, coral, const Color(0xFFB65A47));
@@ -290,7 +290,7 @@ abstract final class Hood {
     _window(k, x + 46, -42, 22, 21, frame: _trim, flower: const Color(0xFFFFD25A));
   }
 
-  static void _gableHouse(Ink k, double x) {
+  static void _gableHouse(Brush k, double x) {
     const w = 84.0, h = 52.0, cream = Color(0xFFFBF7EE);
     k.shade(x - 4, 1, w + 12, 7);
     _wall(k, x, w, h, const Color(0xFF8CBFDD), const Color(0xFF4E86A8));
@@ -307,7 +307,7 @@ abstract final class Hood {
     _window(k, x + 48, -40, 20, 19, shutter: cream, flower: const Color(0xFFFF8FA8));
   }
 
-  static void _bakery(Ink k, double x) {
+  static void _bakery(Brush k, double x) {
     const w = 104.0, h = 66.0;
     final g = k.g;
     k.shade(x - 4, 1, w + 12, 7);
@@ -341,7 +341,7 @@ abstract final class Hood {
   }
 
   /// Muro com primavera florida por cima.
-  static void _gardenWall(Ink k, double x, double w) {
+  static void _gardenWall(Brush k, double x, double w) {
     k.shade(x, 1, w, 5);
     k.fadeRect(x, -22, w, 22, k.t(const Color(0xFFF4E9D6)), k.t(const Color(0xFFDCCFB8)));
     k.rr(x - 1, -25, w + 2, 4, 1.4, k.t(_tile));
@@ -357,7 +357,7 @@ abstract final class Hood {
   // Árvores
   // -------------------------------------------------------------------------
 
-  static void tree(Ink k, double x, double s, num seed, {List<Color> pal = leaf, double far = 0}) {
+  static void tree(Brush k, double x, double s, num seed, {List<Color> pal = leaf, double far = 0}) {
     final h = 46 * s, r = 25 * s;
     final bark = k.t(const Color(0xFF7C5B44), far);
     k.shade(x - 15 * s, 1.5, 30 * s, 6 * s, 0.16);
@@ -368,7 +368,7 @@ abstract final class Hood {
   }
 
   /// Ipê florido, com o tapete de pétalas no pé.
-  static void ipe(Ink k, double x, double s, num seed, List<Color> pal, {double far = 0}) {
+  static void ipe(Brush k, double x, double s, num seed, List<Color> pal, {double far = 0}) {
     final bark = k.t(const Color(0xFF6E5344), far);
     final a = k.t(pal[0], far), b = k.t(pal[1], far), c = k.t(pal[2], far);
     k.shade(x - 17 * s, 1.5, 34 * s, 6 * s, 0.15);
@@ -391,7 +391,7 @@ abstract final class Hood {
     }
   }
 
-  static void palm(Ink k, double x, double s, num seed) {
+  static void palm(Brush k, double x, double s, num seed) {
     final h = 104 * s;
     k.shade(x - 10 * s, 1.5, 20 * s, 5 * s, 0.15);
     k.poly([x - 4.4 * s, 0, x - 2.4 * s, -h * 0.5, x - 2 * s, -h, x + 2 * s, -h, x + 2.6 * s, -h * 0.5, x + 4.6 * s, 0], k.t(const Color(0xFFB9A78E)));
@@ -417,7 +417,7 @@ abstract final class Hood {
   // Rua e praça
   // -------------------------------------------------------------------------
 
-  static void _pole(Ink k, double x) {
+  static void _pole(Brush k, double x) {
     final c = k.t(const Color(0xFFB4B7AE));
     k.shade(x - 5, 1.5, 10, 3, 0.2);
     k.poly([x - 2.8, 0, x - 1.8, -128, x + 1.8, -128, x + 2.8, 0], c);
@@ -447,21 +447,21 @@ abstract final class Hood {
     k.rr(lx - 4.6, -102.6, 9.2, 2.6, 1.3, const Color(0xFFFFFAE8).withValues(alpha: 0.5 + 0.5 * n));
   }
 
-  static void _wires(Ink k, double x0, double x1) {
+  static void _wires(Brush k, double x0, double x1) {
     final c = k.l.night > 0.5 ? const Color(0x8C060E16) : const Color(0x6B282E34);
     for (final q in const [-13.0, 5.0, 13.0]) {
       k.sag(x0 + q, -124, x1 + q, -124, 8, 0.8, c);
     }
   }
 
-  static void _plate(Ink k, double x, double y, String t) {
+  static void _plate(Brush k, double x, double y, String t) {
     k.rr(x - 1, y - 6.4, 52, 12.8, 2, k.t(const Color(0xFFF4F4F0)));
     k.rr(x, y - 5.4, 50, 10.8, 1.4, k.t(const Color(0xFF1F5FA8)));
     k.text(t, x + 25, y, TextStyle(fontFamily: kTextFont, fontSize: 6.2, fontWeight: FontWeight.w600, color: k.t(_white)));
   }
 
   /// Poste de praça com três globos.
-  static void globe(Ink k, double x) {
+  static void globe(Brush k, double x) {
     final c = k.t(const Color(0xFF2F3F3C)), n = k.l.lights;
     k.shade(x - 5, 1.5, 10, 3, 0.2);
     k.rr(x - 4, -4, 8, 4, 1, c);
@@ -475,7 +475,7 @@ abstract final class Hood {
     if (n > 0.1) k.oval(x, 11, 74, 11, const Color(0xFFFFE8B0).withValues(alpha: 0.20 * n));
   }
 
-  static void bench(Ink k, double x) {
+  static void bench(Brush k, double x) {
     final iron = k.t(const Color(0xFF3B4744)), wood = k.t(_wood);
     k.shade(x - 1, 1.5, 34, 4, 0.18);
     for (final q in [x + 3, x + 27]) {
@@ -489,7 +489,7 @@ abstract final class Hood {
   }
 
   /// O coreto da praça.
-  static void bandstand(Ink k, double x) {
+  static void bandstand(Brush k, double x) {
     final w = k.t(_white);
     k.shade(x - 50, 2, 100, 9, 0.16);
     k.rr(x - 46, -9, 92, 9, 1, k.t(const Color(0xFFE9DFCB)));
@@ -521,7 +521,7 @@ abstract final class Hood {
   // Parque
   // -------------------------------------------------------------------------
 
-  static void _lawn(Ink k, double x0, double x1, double top) {
+  static void _lawn(Brush k, double x0, double x1, double top) {
     final l = k.l;
     final p = Path()
       ..moveTo(x0 - 46, 1)
@@ -535,7 +535,7 @@ abstract final class Hood {
     k.fade(p, -top - 8, 2, [mixC(l.grass, l.mist, 0.22), mixC(l.grass, l.grass2, 0.6)]);
   }
 
-  static void pond(Ink k, double x, double w) {
+  static void pond(Brush k, double x, double w) {
     final l = k.l, g = k.g;
     const y = -15.0, h = 22.0;
     k.oval(x + w / 2, y + 1.4, w + 12, h + 7, mixC(l.grass2, const Color(0xFFF0E2B8), 0.38 * (1 - l.night) + 0.10));
@@ -555,7 +555,7 @@ abstract final class Hood {
     g.restore();
   }
 
-  static void _capybara(Ink k, double x, double s) {
+  static void _capybara(Brush k, double x, double s) {
     final g = k.g;
     final body = k.t(const Color(0xFFA87448)), dark = k.t(const Color(0xFF7E5232)), back = k.t(const Color(0xFFC08D5E));
     g.save();
@@ -591,7 +591,7 @@ abstract final class Hood {
     g.restore();
   }
 
-  static void _duck(Ink k, double x, double y, Color c) {
+  static void _duck(Brush k, double x, double y, Color c) {
     final b = k.t(c);
     k.oval(x, y, 9, 4.6, b);
     k.poly([x - 4, y - 1, x - 7.4, y - 3.6, x - 3, y + 1.4], b);
@@ -600,7 +600,7 @@ abstract final class Hood {
     k.rr(x - 7, y + 1.8, 15, 0.9, 0.5, const Color(0x73FFFFFF));
   }
 
-  static void _footbridge(Ink k, double x, double w) {
+  static void _footbridge(Brush k, double x, double w) {
     final wood = k.t(_wood), dark = k.t(const Color(0xFF8A5836));
     Path bow(double y, double top) => Path()
       ..moveTo(x, y)
@@ -615,7 +615,7 @@ abstract final class Hood {
   }
 
   /// Vira-lata caramelo sentado na porta da padaria; [wag] move o rabo.
-  static void _caramel(Ink k, double x, double s, double wag) {
+  static void _caramel(Brush k, double x, double s, double wag) {
     final g = k.g;
     final b = k.t(const Color(0xFFD08A45)), d = k.t(const Color(0xFFA9672E)), l = k.t(const Color(0xFFF0C48C)), n = k.t(const Color(0xFF3A2418));
     g.save();
@@ -678,7 +678,7 @@ abstract final class Hood {
   // Avenida da chegada e mirante
   // -------------------------------------------------------------------------
 
-  static void _bunting(Ink k, double x0, double x1, double y, double d, int seed) {
+  static void _bunting(Brush k, double x0, double x1, double y, double d, int seed) {
     const colors = [Color(0xFFFFC62E), Color(0xFFF0615A), Color(0xFF36C79A), Color(0xFFFFFFFF), Color(0xFF4FA3E0)];
     k.sag(x0, y, x1, y, d, 0.9, k.t(const Color(0xFF6B7A76)));
     final n = ((x1 - x0) / 9).round();
@@ -688,7 +688,7 @@ abstract final class Hood {
     }
   }
 
-  static void _fence(Ink k, double x, int n) {
+  static void _fence(Brush k, double x, int n) {
     const mint = Color(0xFF17B98A);
     final foot = k.t(const Color(0xFF55645F));
     for (var i = 0; i < n; i++) {
@@ -701,7 +701,7 @@ abstract final class Hood {
   }
 
   /// Pórtico de chegada sobre a calçada, centrado em [x].
-  static void paintArch(Ink k, double x, String label) {
+  static void paintArch(Brush k, double x, String label) {
     const c = Color(0xFF0C9A72), shine = Color(0xFF35C89B);
     for (final d in const [-1.0, 1.0]) {
       final q = x + d * 62;
@@ -723,7 +723,7 @@ abstract final class Hood {
     k.text(label, x + 1, -112.5, wideStyle(17, color: Colors.white).copyWith(letterSpacing: 2));
   }
 
-  static void _rail(Ink k, double x0, double x1) {
+  static void _rail(Brush k, double x0, double x1) {
     final c = k.t(const Color(0xFFF2EEE2));
     for (var x = x0; x <= x1; x += 22) {
       k.rr(x - 1.6, -18, 3.2, 18, 1, c);

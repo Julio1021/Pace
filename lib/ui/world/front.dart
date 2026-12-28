@@ -3,7 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'hood.dart';
-import 'ink.dart';
+import 'brush.dart';
 import 'noise.dart';
 import 'world_paint.dart';
 
@@ -37,7 +37,7 @@ void _stand(Canvas g, _Ground p, double u, double z, double k, void Function() f
 
 /// A rua à frente de quem vai correr: casario, calçadas, ipês e postes até a
 /// Serra. [yH] é o horizonte.
-void paintStreetFront(Canvas g, Size size, double yH, Ink k) {
+void paintStreetFront(Canvas g, Size size, double yH, Brush k) {
   final l = k.l, p = _Ground(size.width, size.height, yH), s = p.s;
   const fronts = [
     (Color(0xFFF08F78), Color(0xFF8E4636)),
@@ -112,7 +112,7 @@ Path _path(List<double> p) {
 }
 
 /// Fachada vista de esguelha, entre as profundidades [z0] e [z1].
-void _facade(Ink k, _Ground p, double side, double z0, double z1,
+void _facade(Brush k, _Ground p, double side, double z0, double z1,
     {required double height, required Color wall, required Color roof, required bool tiled, required Color door}) {
   final u = side * 1.66, far = p.far(z0, 20, 0.45), hh = height * p.s;
   // t ao longo da rua (0 perto, 1 longe); v altura (0 chão, 1 topo).
@@ -158,7 +158,7 @@ void _facade(Ink k, _Ground p, double side, double z0, double z1,
 }
 
 /// Poste com o braço para o lado da rua.
-void _lamp(Ink k) {
+void _lamp(Brush k) {
   final c = k.t(const Color(0xFF59686A)), n = k.l.lights;
   k.oval(0, 1, 12, 3, const Color(0x33061816));
   k.poly(const [-1.8, 0, -1.1, -104, 1.1, -104, 1.8, 0], c);
@@ -171,7 +171,7 @@ void _lamp(Ink k) {
 
 /// O parque à frente de quem vai correr: caminho de terra entre árvores altas,
 /// com o lago e o coreto mais adiante.
-void paintParkFront(Canvas g, Size size, double yH, Ink k) {
+void paintParkFront(Canvas g, Size size, double yH, Brush k) {
   final l = k.l, p = _Ground(size.width, size.height, yH), s = p.s;
   double bend(double z) => 0.62 * math.pow(((z - 2.6) / 16).clamp(0.0, 1.0), 1.15);
 
@@ -234,7 +234,7 @@ void paintParkFront(Canvas g, Size size, double yH, Ink k) {
 }
 
 /// A estrada do pedal: asfalto entre campos, faixa amarela e árvores soltas.
-void paintRoadFront(Canvas g, Size size, double yH, Ink k) {
+void paintRoadFront(Canvas g, Size size, double yH, Brush k) {
   final l = k.l, p = _Ground(size.width, size.height, yH), s = p.s;
   k.poly(p.strip(-0.98, 0.98), mixC(l.grass, k.t(const Color(0xFFB79A6E)), 0.55));
   k.fade(_path(p.strip(-0.88, 0.88)), yH, size.height,

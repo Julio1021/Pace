@@ -28,7 +28,7 @@ import '../widgets/start_button.dart';
 import '../widgets/start_countdown.dart';
 import '../widgets/voice_every.dart';
 import '../world/front.dart';
-import '../world/ink.dart';
+import '../world/brush.dart';
 import '../world/sky_now.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
@@ -784,9 +784,9 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                     key: ValueKey(place),
                     sceneKey: (skyKey(sky), place, horizon.round()),
                     paint: (g, s) => switch (place) {
-                      _Place.street => paintStreetFront(g, s, horizon, Ink(g, sky.look)),
-                      _Place.park => paintParkFront(g, s, horizon, Ink(g, sky.look)),
-                      _Place.road => paintRoadFront(g, s, horizon, Ink(g, sky.look)),
+                      _Place.street => paintStreetFront(g, s, horizon, Brush(g, sky.look)),
+                      _Place.park => paintParkFront(g, s, horizon, Brush(g, sky.look)),
+                      _Place.road => paintRoadFront(g, s, horizon, Brush(g, sky.look)),
                     },
                   ),
                 ),

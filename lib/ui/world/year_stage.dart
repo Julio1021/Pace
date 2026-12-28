@@ -8,7 +8,7 @@ import '../../domain/year_review.dart';
 import '../../domain/year_story.dart';
 import 'front.dart';
 import 'guara_rig.dart';
-import 'ink.dart';
+import 'brush.dart';
 import 'noise.dart';
 import 'sky.dart';
 import 'world_paint.dart';
@@ -358,7 +358,7 @@ class DayPainter extends CustomPainter {
     paintSky(g, s, y, sky, body: sky.sunUp ? sun : null, weight: 0.46);
     paintSerra(g, s, y, sky);
     paintField(g, s, y, sky.look);
-    if (road) paintRoadFront(g, s, y, Ink(g, sky.look));
+    if (road) paintRoadFront(g, s, y, Brush(g, sky.look));
   }
 
   @override

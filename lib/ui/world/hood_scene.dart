@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'hood.dart';
-import 'ink.dart';
+import 'brush.dart';
 import 'sky.dart';
 import 'world_paint.dart';
 import 'world_scene.dart';
@@ -20,7 +20,7 @@ void paintHoodStretch(
   bool dashes = true,
   double? still,
 }) {
-  final k = Ink(g, look), w = s.width / scale;
+  final k = Brush(g, look), w = s.width / scale;
   g.save();
   g.translate(0, ground);
   g.scale(scale);
@@ -143,7 +143,7 @@ class _HoodLifePainter extends CustomPainter {
     g.translate(0, ground);
     g.scale(scale);
     g.translate(-x, 0);
-    Hood.paintLife(Ink(g, look), x, s.width / scale, sec.value);
+    Hood.paintLife(Brush(g, look), x, s.width / scale, sec.value);
     g.restore();
   }
 
