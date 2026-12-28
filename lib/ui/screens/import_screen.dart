@@ -77,8 +77,8 @@ class _ImportScreenState extends State<ImportScreen> {
       title: 'Importar histórico',
       intro: 'Traga as corridas de outros apps. As que já estão aqui são ignoradas.',
       footer: r != null && r.imported > 0
-          ? FilledButton(onPressed: () => Navigator.pop(context), child: const Text('Ver no histórico'))
-          : FilledButton(onPressed: _running ? null : _pick, child: Text(_running ? 'Importando' : 'Escolher arquivos')),
+          ? GemButton(onPressed: () => Navigator.pop(context), child: const Text('Ver no histórico'))
+          : GemButton(onPressed: _running ? null : _pick, child: Text(_running ? 'Importando' : 'Escolher arquivos')),
       children: [
         const SizedBox(height: 22),
         if (_running)
@@ -100,7 +100,9 @@ class _ImportScreenState extends State<ImportScreen> {
                   ),
                   const SizedBox(height: 10),
                 ],
-                ClipRRect(borderRadius: BorderRadius.circular(7), child: LinearProgressIndicator(value: _total == 0 ? null : _done / _total, minHeight: 14)),
+                _total == 0
+                    ? ClipRRect(borderRadius: BorderRadius.circular(7), child: const LinearProgressIndicator(minHeight: 14))
+                    : LaneBar(progress: _done / _total, animate: false),
               ],
             ),
           )
@@ -127,9 +129,10 @@ class _ImportScreenState extends State<ImportScreen> {
           if (r.imported > 0) Align(alignment: Alignment.centerLeft, child: TextButton(onPressed: _pick, child: const Text('Importar mais'))),
         ] else ...[
           SettingGroup(
+            indent: SettingGroup.gems,
             children: const [
-              SettingRow(title: 'Arquivos .tcx e .gpx', subtitle: 'Pode marcar vários de uma vez'),
-              SettingRow(title: 'Uma pasta em .zip', subtitle: 'No gerenciador de arquivos, compacte a pasta com as corridas (do Nike Run Club, por exemplo) e escolha só o .zip'),
+              SettingRow(leading: GemIcon(Icons.description_rounded, Bloom.leaf), title: 'Arquivos .tcx e .gpx', subtitle: 'Pode marcar vários de uma vez'),
+              SettingRow(leading: GemIcon(Icons.folder_zip_rounded, Bloom.goldIpe), title: 'Uma pasta em .zip', subtitle: 'No gerenciador de arquivos, compacte a pasta com as corridas (do Nike Run Club, por exemplo) e escolha só o .zip'),
             ],
           ),
         ],

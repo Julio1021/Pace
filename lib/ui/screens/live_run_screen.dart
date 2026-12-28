@@ -568,7 +568,7 @@ class _Controls extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   height: 72,
-                  child: FilledButton(
+                  child: GemButton(
                     onPressed: () {
                       HapticFeedback.mediumImpact();
                       onPauseResume();

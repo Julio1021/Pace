@@ -424,9 +424,9 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             const SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
-              child: FilledButton(
+              child: GemButton(
                 onPressed: _sharing ? null : _share,
-                style: FilledButton.styleFrom(backgroundColor: PaceColors.mintBright, foregroundColor: PaceColors.onVivid),
+                style: gemStyle(PaceColors.mintBright),
                 child: Text(_sharing ? 'Preparando a imagem' : 'Compartilhar o meu ano'),
               ),
             ),
@@ -648,12 +648,13 @@ class YearReviewBanner extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Abrir a retrospectiva $year',
-      child: Material(
-        color: sky.look.mid,
-        borderRadius: BorderRadius.circular(Radii.panel),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => _open(context, year),
+      // A imagem emoldurada por uma lâmina de vidro.
+      child: GlassPiece(
+        spec: const GlassSpec(GlassKind.pane),
+        padding: const EdgeInsets.all(4),
+        onTap: () => _open(context, year),
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(Radii.panel - 4),
           child: SizedBox(
             height: 116 + 36 * k,
             child: Stack(

@@ -128,7 +128,7 @@ class PlanProgressCard extends StatelessWidget {
             ],
             if (showStart) ...[
               const SizedBox(height: 16),
-              FilledButton(style: goStyle, onPressed: () => startSession(context, next!), child: const Text('Fazer este treino')),
+              GemButton(style: goStyle, onPressed: () => startSession(context, next!), child: const Text('Fazer este treino')),
             ],
           ],
         ],
@@ -162,7 +162,7 @@ class PlanDetailScreen extends StatelessWidget {
     return SubPage(
       title: plan.name,
       intro: plan.forWho,
-      footer: active == null ? FilledButton(onPressed: () => _start(context), child: const Text('Começar este plano')) : null,
+      footer: active == null ? GemButton(onPressed: () => _start(context), child: const Text('Começar este plano')) : null,
       children: [
         const SizedBox(height: 20),
         if (active != null) PlanProgressCard(active: active, named: false),
@@ -221,14 +221,14 @@ class PlanDetailScreen extends StatelessWidget {
   Future<void> _start(BuildContext context) async {
     final app = context.read<AppState>();
     if (app.plan != null) {
-      final ok = await showDialog<bool>(
+      final ok = await showGlass<bool>(
         context: context,
-        builder: (c) => AlertDialog(
+        builder: (c) => GlassDialog(
           title: const Text('Trocar de plano?'),
           content: Text('O plano "${app.plan!.plan?.name}" será encerrado e o progresso dele será perdido.'),
           actions: [
             TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-            FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Trocar')),
+            GemButton(onPressed: () => Navigator.pop(c, true), child: const Text('Trocar')),
           ],
         ),
       );
@@ -241,14 +241,14 @@ class PlanDetailScreen extends StatelessWidget {
   }
 
   Future<void> _stop(BuildContext context) async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => GlassDialog(
         title: const Text('Encerrar plano?'),
         content: const Text('Suas corridas continuam salvas; só o acompanhamento do plano é removido.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Encerrar')),
+          GemButton(onPressed: () => Navigator.pop(c, true), child: const Text('Encerrar')),
         ],
       ),
     );
@@ -275,11 +275,7 @@ class _Session extends StatelessWidget {
             IconButton(
               tooltip: done ? 'Desmarcar' : 'Marcar como feito',
               onPressed: onToggle,
-              icon: Icon(
-                done ? Icons.check_circle_rounded : Icons.circle_outlined,
-                size: 27,
-                color: done ? p.mintBar : (next ? p.you : const Color(0xFFA9BDB4)),
-              ),
+              icon: CheckGem(on: done, size: 27, hint: next ? p.you : null),
             ),
           Expanded(
             child: Padding(
@@ -299,7 +295,7 @@ class _Session extends StatelessWidget {
                   if (onStart != null)
                     Padding(
                       padding: const EdgeInsets.only(top: 10, bottom: 4),
-                      child: FilledButton(style: goStyle, onPressed: onStart, child: const Text('Fazer este treino')),
+                      child: GemButton(style: goStyle, onPressed: onStart, child: const Text('Fazer este treino')),
                     ),
                 ],
               ),

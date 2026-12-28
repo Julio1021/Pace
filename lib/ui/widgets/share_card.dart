@@ -527,9 +527,13 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
     );
     final spin = _style == ShareStyle.night && _profile != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Compartilhar')),
-      body: Column(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(title: const Text('Compartilhar'), backgroundColor: Colors.transparent),
+      body: GlassPage(
+        child: Column(
         children: [
+          // A barra do alto fica por cima da página.
+          SizedBox(height: MediaQuery.paddingOf(context).top + kToolbarHeight),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
@@ -578,7 +582,7 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
                             children: [
                               Text('Guará', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
                               const SizedBox(width: 6),
-                              Switch(value: _guara, onChanged: (v) => setState(() => _guara = v)),
+                              GlassSwitch(value: _guara, onChanged: (v) => setState(() => _guara = v)),
                             ],
                           ),
                         ),
@@ -586,13 +590,13 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
                     ],
                   ),
                   const SizedBox(height: 14),
-                  FilledButton(onPressed: _busy ? null : _share, child: Text(_busy ? 'Preparando a imagem' : 'Compartilhar imagem')),
+                  GemButton(onPressed: _busy ? null : _share, child: Text(_busy ? 'Preparando a imagem' : 'Compartilhar imagem')),
                 ],
               ),
             ),
           ),
         ],
-      ),
+      )),
     );
   }
 }

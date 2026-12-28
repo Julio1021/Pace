@@ -1,14 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../ui/glass/glass.dart';
+import '../ui/glass/pieces.dart';
+
 /// Paleta do PACE: a menta da faixa do Guará, a noite (verde quase preto), o
 /// papel (cinza-esverdeado claro) e o laranja do pelo dele, usado só para
 /// correr e marcar "você, agora": posição no caminho, dia de hoje, pausa.
 class PaceColors {
   static const mint = Color(0xFF12B886);
 
-  /// Links e textos em menta sobre o papel (≥ 4,5:1).
-  static const mintDark = Color(0xFF007C52);
+  /// Links e textos em menta sobre o vidro das folhas (≥ 4,5:1 em qualquer hora).
+  static const mintDark = Color(0xFF00714B);
   static const mintBright = Color(0xFF3DE0AE);
   static const mintSoft = Color(0xFFCDF4E5);
 
@@ -67,13 +70,16 @@ class Pal {
 
   Color get bg => dark ? PaceColors.bgDark : PaceColors.bgLight;
   Color get card => dark ? PaceColors.cardDark : Colors.white;
-  Color get cardGlass => dark ? const Color(0xE610281F) : const Color(0xF2FFFFFF);
-  Color get border => dark ? PaceColors.lineDark : const Color(0xFFDCE6E2);
+  Color get border => dark ? PaceColors.lineDark : const Color(0x240B3A2C);
   Color get ink => dark ? const Color(0xFFF2FAF6) : PaceColors.ink;
   Color get muted => dark ? const Color(0xFFA9C0B7) : PaceColors.muted;
 
-  /// Trilhos, fundos de campo e separações discretas.
-  Color get faint => dark ? const Color(0xFF183A2E) : const Color(0xFFE3EBE7);
+  /// Trilhos, fundos de campo e separações discretas. No claro é uma sombra, para
+  /// pegar a cor do vidro que está embaixo.
+  Color get faint => dark ? const Color(0xFF183A2E) : const Color(0x1C0B3A2C);
+
+  /// Nomes dos lugares na barra de baixo, que tem a paisagem passando atrás.
+  Color get onFloat => dark ? const Color(0xFFD5E6DE) : const Color(0xFF3B4E47);
   Color get mint => dark ? PaceColors.mintBright : PaceColors.mint;
   Color get mintText => dark ? PaceColors.mintBright : PaceColors.mintDark;
   Color get mintSoft => dark ? const Color(0xFF16402F) : PaceColors.mintSoft;
@@ -141,16 +147,20 @@ class Radii {
   static const small = 9.0;
 }
 
-/// Barras do sistema de uma tela. A de navegação (os botões do Android) recebe a
-/// cor do pé da tela, e os botões ficam claros ou escuros conforme essa cor.
+/// Barras do sistema de uma tela. A de navegação (os botões do Android) fica por
+/// cima do app, transparente; [nav] é a cor do que está atrás dela, e diz se os
+/// botões são claros ou escuros. Nos Androids em que ela não pode ficar por cima
+/// (9 ou mais antigo), recebe essa cor.
 SystemUiOverlayStyle systemBars({required bool lightStatus, required Color nav}) {
   final darkNav = ThemeData.estimateBrightnessForColor(nav) == Brightness.dark;
+  final views = WidgetsBinding.instance.platformDispatcher.views;
+  final over = views.isNotEmpty && views.first.viewPadding.bottom > 0;
   return SystemUiOverlayStyle(
     statusBarColor: Colors.transparent,
     statusBarIconBrightness: lightStatus ? Brightness.light : Brightness.dark,
     statusBarBrightness: lightStatus ? Brightness.dark : Brightness.light,
-    systemNavigationBarColor: nav,
-    systemNavigationBarDividerColor: nav,
+    systemNavigationBarColor: over ? Colors.transparent : nav,
+    systemNavigationBarDividerColor: over ? Colors.transparent : nav,
     systemNavigationBarIconBrightness: darkNav ? Brightness.light : Brightness.dark,
     systemNavigationBarContrastEnforced: false,
   );
@@ -239,27 +249,30 @@ ThemeData buildTheme(Brightness b) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: action,
+        backgroundColor: Colors.transparent,
         foregroundColor: PaceColors.onVivid,
-        disabledBackgroundColor: pal.faint,
+        disabledBackgroundColor: Colors.transparent,
         disabledForegroundColor: pal.muted,
         minimumSize: const Size(64, 54),
         padding: const EdgeInsets.symmetric(horizontal: 24),
         shape: const StadiumBorder(),
         textStyle: body(16, w: FontWeight.w700, h: 1.15),
+        backgroundBuilder: gemBack(action, night: dark),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
-      // Ação de apoio: a mesma menta, clarinha, sem contorno.
+      // Ação de apoio: uma lâmina clara.
       style: OutlinedButton.styleFrom(
-        backgroundColor: dark ? null : pal.mintSoft,
-        disabledBackgroundColor: dark ? null : pal.faint,
+        backgroundColor: Colors.transparent,
+        disabledBackgroundColor: Colors.transparent,
         foregroundColor: pal.ink,
+        disabledForegroundColor: pal.muted,
         minimumSize: const Size(64, 50),
         padding: const EdgeInsets.symmetric(horizontal: 20),
-        side: dark ? const BorderSide(color: Color(0xFF48695D), width: 1.3) : BorderSide.none,
+        side: BorderSide.none,
         shape: const StadiumBorder(),
         textStyle: body(15, w: FontWeight.w600, h: 1.15),
+        backgroundBuilder: bladeBack(night: dark),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -272,16 +285,19 @@ ThemeData buildTheme(Brightness b) {
     ),
     iconTheme: IconThemeData(color: pal.ink, size: 24),
     inputDecorationTheme: InputDecorationTheme(
-      filled: true,
-      fillColor: dark ? pal.faint : Colors.white,
+      // Campo: um rebaixo no vidro.
+      filled: false,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       labelStyle: body(15, c: pal.muted),
       floatingLabelStyle: body(15, c: pal.mintText, w: FontWeight.w600),
       hintStyle: body(15, c: pal.muted),
       helperStyle: body(13, c: pal.muted),
-      border: OutlineInputBorder(borderRadius: field, borderSide: BorderSide(color: pal.border)),
-      enabledBorder: OutlineInputBorder(borderRadius: field, borderSide: BorderSide(color: dark ? PaceColors.lineDark : const Color(0xFFCBD9D3))),
-      focusedBorder: OutlineInputBorder(borderRadius: field, borderSide: BorderSide(color: pal.mintText, width: 2)),
+      border: WellBorder(night: dark),
+      enabledBorder: WellBorder(night: dark),
+      disabledBorder: WellBorder(night: dark),
+      focusedBorder: WellBorder(night: dark, borderSide: BorderSide(color: pal.mintText, width: 2)),
+      errorBorder: WellBorder(night: dark, borderSide: BorderSide(color: pal.bad, width: 1.4)),
+      focusedErrorBorder: WellBorder(night: dark, borderSide: BorderSide(color: pal.bad, width: 2)),
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: Colors.transparent,
@@ -305,29 +321,56 @@ ThemeData buildTheme(Brightness b) {
     dialogTheme: DialogThemeData(
       backgroundColor: pal.card,
       surfaceTintColor: Colors.transparent,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(Radii.sheet)),
+      elevation: 0,
+      barrierColor: glassBarrier,
+      shape: GlassShape(night: dark),
       titleTextStyle: wideStyle(20, color: pal.ink, weight: FontWeight.w600),
       contentTextStyle: body(15, c: pal.muted),
     ),
+    // As folhas desenham o próprio vidro (SheetBody).
     bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: pal.bg,
+      backgroundColor: Colors.transparent,
+      modalBackgroundColor: Colors.transparent,
+      modalBarrierColor: glassBarrier,
       surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      modalElevation: 0,
       showDragHandle: false,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet))),
     ),
     popupMenuTheme: PopupMenuThemeData(
-      color: pal.card,
+      color: dark ? pal.card : const Color(0xFAFFFFFF),
       surfaceTintColor: Colors.transparent,
-      elevation: 6,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      elevation: 0,
+      shape: GlassShape(borderRadius: BorderRadius.circular(20), night: dark),
       textStyle: body(15, w: FontWeight.w500),
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: dark ? PaceColors.mintSoft : PaceColors.ink,
-      contentTextStyle: body(15, c: dark ? PaceColors.ink : Colors.white, w: FontWeight.w500),
-      actionTextColor: dark ? PaceColors.mintDark : PaceColors.mintBright,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      backgroundColor: const Color(0xFAFFFFFF),
+      contentTextStyle: body(15, c: PaceColors.ink, w: FontWeight.w600),
+      actionTextColor: PaceColors.mintDark,
+      elevation: 0,
+      insetPadding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
+      shape: GlassShape(borderRadius: BorderRadius.circular(20)),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: const GlassDeco(GlassSpec.blade(radius: 16, thick: 3)),
+      textStyle: body(14, c: PaceColors.ink, w: FontWeight.w600, h: 1.3),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      margin: const EdgeInsets.symmetric(horizontal: 20),
+    ),
+    datePickerTheme: DatePickerThemeData(
+      backgroundColor: pal.card,
+      surfaceTintColor: Colors.transparent,
+      elevation: 0,
+      shape: GlassShape(night: dark),
+    ),
+    timePickerTheme: TimePickerThemeData(
+      backgroundColor: pal.card,
+      elevation: 0,
+      shape: GlassShape(night: dark),
+      dialBackgroundColor: pal.faint,
     ),
     progressIndicatorTheme: ProgressIndicatorThemeData(color: pal.mint, linearTrackColor: pal.faint, circularTrackColor: Colors.transparent),
     sliderTheme: base.sliderTheme.copyWith(activeTrackColor: pal.mintBar, thumbColor: pal.mintBar, inactiveTrackColor: pal.faint),

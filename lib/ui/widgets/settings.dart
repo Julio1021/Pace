@@ -4,12 +4,21 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../glass/backdrop.dart';
 import 'pace_ui.dart';
 
-/// Grupo de ajustes: uma folha branca com as linhas separadas por fios.
+export '../glass/glass.dart';
+export '../glass/pieces.dart';
+
+/// Grupo de ajustes: um cartão de vidro com as linhas separadas por riscos.
 class SettingGroup extends StatelessWidget {
   final List<Widget> children;
-  const SettingGroup({super.key, required this.children});
+
+  /// Onde os riscos começam: junto com o texto ([gems], com uma pedra na frente).
+  final double indent;
+  const SettingGroup({super.key, required this.children, this.indent = 18});
+
+  static const gems = 68.0;
 
   @override
   Widget build(BuildContext context) => Panel(
@@ -17,7 +26,7 @@ class SettingGroup extends StatelessWidget {
         child: Column(
           children: [
             for (final (i, c) in children.indexed) ...[
-              if (i > 0) const Divider(height: 1, indent: 18, endIndent: 18),
+              if (i > 0) Padding(padding: EdgeInsets.only(left: indent, right: 18), child: const Groove()),
               c,
             ],
           ],
@@ -47,10 +56,10 @@ class SettingRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 11, 14, 11),
+          padding: EdgeInsets.fromLTRB(leading is GemIcon ? 15 : 18, 11, 14, 11),
           child: Row(
             children: [
-              if (leading != null) ...[leading!, const SizedBox(width: 14)],
+              if (leading != null) ...[leading!, SizedBox(width: leading is GemIcon ? 15 : 14)],
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -79,17 +88,19 @@ class SettingRow extends StatelessWidget {
 class SettingSwitch extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final bool value;
   final ValueChanged<bool>? onChanged;
-  const SettingSwitch({super.key, required this.title, this.subtitle, required this.value, required this.onChanged});
+  const SettingSwitch({super.key, required this.title, this.subtitle, this.leading, required this.value, required this.onChanged});
 
   @override
   Widget build(BuildContext context) => MergeSemantics(
         child: SettingRow(
           title: title,
           subtitle: subtitle,
+          leading: leading,
           onTap: onChanged == null ? null : () => onChanged!(!value),
-          trailing: Switch(value: value, onChanged: onChanged),
+          trailing: GlassSwitch(value: value, onChanged: onChanged),
         ),
       );
 }
@@ -101,11 +112,12 @@ typedef Choice<T> = ({T value, String label, String? hint});
 class SettingChoice<T> extends StatelessWidget {
   final String title;
   final String? subtitle;
+  final Widget? leading;
   final T value;
   final List<Choice<T>> options;
   final ValueChanged<T> onChanged;
 
-  const SettingChoice({super.key, required this.title, this.subtitle, required this.value, required this.options, required this.onChanged});
+  const SettingChoice({super.key, required this.title, this.subtitle, this.leading, required this.value, required this.options, required this.onChanged});
 
   @override
   Widget build(BuildContext context) {
@@ -114,6 +126,7 @@ class SettingChoice<T> extends StatelessWidget {
     return SettingRow(
       title: title,
       subtitle: subtitle,
+      leading: leading,
       onTap: () async {
         final v = await pickChoice<T>(context, title: title, options: options, value: cur.value);
         if (v != null) onChanged(v.value);
@@ -154,9 +167,7 @@ Future<Choice<T>?> pickChoice<T>(BuildContext context, {required String title, r
                     HapticFeedback.selectionClick();
                     Navigator.pop(ctx, o);
                   },
-                  trailing: o.value == value
-                      ? Icon(Icons.check_circle_rounded, color: p.mintBar)
-                      : Icon(Icons.circle_outlined, color: p.border),
+                  trailing: CheckGem(on: o.value == value),
                 ),
               ),
           ],
@@ -184,42 +195,51 @@ class SheetBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Pal.of(context);
     final mq = MediaQuery.of(context);
-    return Padding(
-      padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: mq.size.height * maxHeight),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (handle) Center(
-              child: Container(
-                margin: const EdgeInsets.only(top: 10, bottom: 14),
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(color: p.dark ? const Color(0xFF48695D) : const Color(0xFFB9C9C3), borderRadius: BorderRadius.circular(2)),
+    return BackdropScope(
+      backdrop: Backdrop.front,
+      over: true,
+      rest: Alignment.bottomCenter,
+      child: GlassSheet(
+        padding: EdgeInsets.only(bottom: mq.viewInsets.bottom),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(maxHeight: mq.size.height * maxHeight),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (handle)
+                Center(
+                  child: Container(
+                    margin: const EdgeInsets.only(top: 14, bottom: 14),
+                    width: 44,
+                    height: 5,
+                    decoration: GlassDeco(GlassSpec.well(night: Pal.of(context).dark, tint: const Color(0x3351645D))),
+                  ),
+                )
+              else
+                const SizedBox(height: 14),
+              if (title != null)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
+                  child: ScreenTitle(title!, subtitle: subtitle, size: 22),
+                ),
+              if (header != null) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 4), child: header),
+              Flexible(
+                child: FadeEdges(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(20, 6, 20, footer == null ? 24 + mq.padding.bottom : 22),
+                    child: child,
+                  ),
+                ),
               ),
-            ),
-            if (title != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-                child: ScreenTitle(title!, subtitle: subtitle, size: 22),
-              ),
-            if (header != null) Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 6), child: header),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(20, 0, 20, footer == null ? 20 + mq.padding.bottom : 16),
-                child: child,
-              ),
-            ),
-            if (footer != null)
-              Padding(
-                padding: EdgeInsets.fromLTRB(20, 4, 20, 16 + mq.padding.bottom),
-                child: footer,
-              ),
-          ],
+              if (footer != null)
+                Padding(
+                  padding: EdgeInsets.fromLTRB(20, 4, 20, 18 + mq.padding.bottom),
+                  child: footer,
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -293,6 +313,8 @@ class _PillRowState extends State<PillRow> {
           child: SingleChildScrollView(
             controller: _scroll,
             scrollDirection: Axis.horizontal,
+            // A fileira já vai de ponta a ponta: cortar só tiraria as sombras.
+            clipBehavior: Clip.none,
             padding: EdgeInsets.symmetric(horizontal: widget.bleed),
             child: Row(
               key: _rowKey,
@@ -310,40 +332,40 @@ class _PillRowState extends State<PillRow> {
   }
 }
 
-/// Atalho de escolha em cápsula.
+/// Atalho de escolha em cápsula: lâmina clara; a escolhida, cheia de menta.
 class PickPill extends StatelessWidget {
   final String text;
   final bool selected;
   final VoidCallback onTap;
-  const PickPill({super.key, required this.text, required this.selected, required this.onTap});
+
+  /// Seta de "abre uma lista".
+  final bool drop;
+  const PickPill({super.key, required this.text, required this.selected, required this.onTap, this.drop = false});
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final on = p.dark ? PaceColors.mintBright : PaceColors.vivid;
+    final ink = selected ? PaceColors.onVivid : p.ink;
     return Semantics(
       button: true,
       selected: selected,
-      child: Material(
-        color: selected ? on : p.card,
-        shape: StadiumBorder(side: BorderSide(color: selected ? on : (p.dark ? const Color(0xFF48695D) : const Color(0xFFC9D7D1)), width: 1.2)),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: () {
-            HapticFeedback.selectionClick();
-            onTap();
-          },
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 10),
-              child: Center(
-                widthFactor: 1,
-                child: Text(
-                  text,
-                  style: TextStyle(fontSize: 14.5, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, color: selected ? PaceColors.onVivid : p.ink),
-                ),
-              ),
+      child: GlassTap(
+        spec: selected ? GlassSpec.gem(p.dark ? PaceColors.mintBright : PaceColors.vivid, night: p.dark) : GlassSpec.blade(thick: 3, night: p.dark),
+        onTap: () {
+          HapticFeedback.selectionClick();
+          onTap();
+        },
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 48),
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(16, 10, drop ? 10 : 16, 10),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Flexible(child: Text(text, textAlign: TextAlign.center, style: TextStyle(fontSize: 14.5, height: 1.15, fontWeight: selected ? FontWeight.w700 : FontWeight.w600, color: ink))),
+                if (drop) ...[const SizedBox(width: 3), Icon(Icons.expand_more_rounded, size: 20, color: ink)],
+              ],
             ),
           ),
         ),

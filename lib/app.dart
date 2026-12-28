@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'core/theme.dart';
 import 'services/recorder.dart';
 import 'state/app_state.dart';
+import 'ui/glass/backdrop.dart';
 import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
@@ -84,6 +85,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     if (!app.ready) return const SplashScreen();
+    // A paisagem da hora já fica pronta para a primeira página que abrir.
+    Backdrop.hour.sync(context);
     if (app.error != null) {
       return Scaffold(body: Center(child: Padding(padding: const EdgeInsets.all(24), child: Text(app.error!))));
     }

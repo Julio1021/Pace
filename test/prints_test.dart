@@ -27,6 +27,8 @@ import 'package:pace/services/recorder.dart';
 import 'package:pace/state/app_state.dart';
 import 'package:pace/state/dark_controller.dart';
 import 'package:pace/app.dart';
+import 'package:pace/ui/glass/backdrop.dart';
+import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/intro_overlay.dart';
 import 'package:pace/ui/screens/activity_detail_screen.dart';
 import 'package:pace/domain/achievements.dart';
@@ -184,6 +186,9 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
     await tester.pump(const Duration(milliseconds: 120));
   }
+  // O vidro pega a cor do que está atrás.
+  await tester.runAsync(Backdrop.refresh);
+  await tester.pump();
 }
 
 Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1, bool still = true}) => MultiProvider(
@@ -230,7 +235,10 @@ void main() {
     MapConfig.tilesEnabled = false;
     Intl.defaultLocale = 'pt_BR';
     await initializeDateFormatting('pt_BR');
-    if (_enabled) await _loadFonts();
+    if (_enabled) {
+      await _loadFonts();
+      await Glass.load();
+    }
   });
 
   testWidgets('01 boas-vindas', (tester) async {
@@ -931,6 +939,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump();
+      await tester.runAsync(Backdrop.refresh);
       await tester.pump();
     }
 

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../glass/pieces.dart';
 
 /// Título de seção.
 class SectionTitle extends StatelessWidget {
@@ -53,13 +54,7 @@ class EmptyState extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          art ??
-              Container(
-                width: 72,
-                height: 72,
-                decoration: BoxDecoration(color: cs.primary.withValues(alpha: 0.1), shape: BoxShape.circle),
-                child: Icon(icon, size: 36, color: cs.primary),
-              ),
+          art ?? GemIcon(icon, Bloom.leaf, size: 72, round: true),
           const SizedBox(height: 16),
           Text(title, textAlign: TextAlign.center, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
@@ -124,15 +119,15 @@ Future<bool> confirmDialog(
   String confirm = 'Confirmar',
   bool destructive = false,
 }) async {
-  final r = await showDialog<bool>(
+  final r = await showGlass<bool>(
     context: context,
-    builder: (c) => AlertDialog(
+    builder: (c) => GlassDialog(
       title: Text(title),
       content: Text(message),
       actions: [
         TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-        FilledButton(
-          style: destructive ? FilledButton.styleFrom(backgroundColor: const Color(0xFFB3261E), foregroundColor: Colors.white) : null,
+        GemButton(
+          style: destructive ? dangerStyle : null,
           onPressed: () => Navigator.pop(c, true),
           child: Text(confirm),
         ),

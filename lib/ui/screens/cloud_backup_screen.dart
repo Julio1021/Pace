@@ -132,7 +132,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
     final sheetTop = CloudScene.cloudTop(top) + CloudScene.cloudHeight(k) + 34;
     return Scaffold(
       body: SceneScroll(
-        inTabs: false,
+        sky: sky,
         sceneHeight: sheetTop + 46,
         sheetTop: sheetTop,
         bar: (context, paper) => Row(
@@ -179,7 +179,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
             style: TextStyle(fontSize: 16.5, height: 1.45, color: p.ink),
           ),
           const SizedBox(height: 18),
-          FilledButton(
+          GemButton(
             onPressed: app.cloudBusy ? null : () => context.read<AppState>().connectPCloud(),
             child: Text(app.cloudBusy ? 'Aguardando o navegador' : 'Conectar o pCloud'),
           ),
@@ -187,7 +187,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
           const SizedBox(height: 14),
           Text('Você entra na página da própria pCloud. O PACE não vê a sua senha e só mexe na pasta dele.', style: small),
         ] else ...[
-          FilledButton(
+          GemButton(
             onPressed: app.cloudBusy
                 ? null
                 : () async {
@@ -199,14 +199,17 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
           if (app.cloudBusy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 5)),
           const SizedBox(height: 22),
           SettingGroup(
+            indent: SettingGroup.gems,
             children: [
               SettingSwitch(
+                leading: const GemIcon(Icons.autorenew_rounded, Bloom.hydrangea),
                 title: 'Backup automático',
                 subtitle: 'Depois de cada treino e uma vez por semana',
                 value: app.cloudAuto,
                 onChanged: (v) => context.read<AppState>().setCloudOptions(auto: v),
               ),
               SettingSwitch(
+                leading: const GemIcon(Icons.wifi_rounded, Bloom.lake),
                 title: 'Só no Wi-Fi',
                 subtitle: 'Não gasta os seus dados móveis',
                 value: app.cloudWifiOnly,
@@ -257,9 +260,10 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
           Text('Ficam sempre as 3 cópias mais recentes.', style: small),
           const SectionTitle('Conta'),
           SettingGroup(
+            indent: SettingGroup.gems,
             children: [
-              SettingRow(title: 'pCloud', subtitle: app.pcloudEmail?.isNotEmpty == true ? app.pcloudEmail : 'Conectado'),
-              SettingRow(title: 'Desconectar', color: p.bad, onTap: app.cloudBusy ? null : _disconnect),
+              SettingRow(leading: const GemIcon(Icons.person_rounded, Bloom.leaf), title: 'pCloud', subtitle: app.pcloudEmail?.isNotEmpty == true ? app.pcloudEmail : 'Conectado'),
+              SettingRow(leading: const GemIcon(Icons.logout_rounded, Color(0xFFD8473C)), title: 'Desconectar', color: p.bad, onTap: app.cloudBusy ? null : _disconnect),
             ],
           ),
         ],

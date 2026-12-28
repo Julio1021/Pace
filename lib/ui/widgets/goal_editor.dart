@@ -43,7 +43,7 @@ class GoalEditor extends StatelessWidget {
   Future<void> _type(BuildContext context) async {
     final ctrl = TextEditingController(text: _fmt(value));
     String? error;
-    final v = await showDialog<double>(
+    final v = await showGlass<double>(
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, set) {
@@ -56,7 +56,7 @@ class GoalEditor extends StatelessWidget {
             Navigator.pop(c, byTime ? n.roundToDouble() : (n * 10).round() / 10);
           }
 
-          return AlertDialog(
+          return GlassDialog(
             title: Text(byTime ? 'Meta de tempo' : 'Meta de distância'),
             content: TextField(
               controller: ctrl,
@@ -77,7 +77,7 @@ class GoalEditor extends StatelessWidget {
             ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(c), child: const Text('Cancelar')),
-              FilledButton(onPressed: submit, child: const Text('Definir')),
+              GemButton(onPressed: submit, child: const Text('Definir')),
             ],
           );
         },
@@ -127,7 +127,7 @@ class GoalEditor extends StatelessWidget {
         Wrap(
           alignment: WrapAlignment.center,
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 11,
           children: [
             for (final q in quick)
               PickPill(
@@ -171,7 +171,6 @@ class _StepButtonState extends State<_StepButton> {
 
   @override
   Widget build(BuildContext context) {
-    final p = Pal.of(context);
     final on = widget.onStep != null;
     return Semantics(
       button: true,
@@ -189,16 +188,7 @@ class _StepButtonState extends State<_StepButton> {
               }
             : null,
         onLongPressEnd: (_) => _stop(),
-        child: AnimatedScale(
-          scale: _down ? 0.92 : 1,
-          duration: const Duration(milliseconds: 100),
-          child: Container(
-            width: 58,
-            height: 58,
-            decoration: BoxDecoration(shape: BoxShape.circle, color: on ? p.mintSoft : p.faint),
-            child: Icon(widget.icon, color: on ? p.mintText : p.muted.withValues(alpha: 0.5), size: 28),
-          ),
-        ),
+        child: RoundGlass(widget.icon, size: 58, on: on, down: _down),
       ),
     );
   }

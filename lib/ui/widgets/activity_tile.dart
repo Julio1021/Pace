@@ -23,7 +23,10 @@ class RunRow extends StatelessWidget {
   final int? rank;
   final bool record;
   final VoidCallback onTap;
-  const RunRow({super.key, required this.a, required this.onTap, this.rank, this.record = false});
+
+  /// Recuo dos lados, dentro do cartão.
+  final double side;
+  const RunRow({super.key, required this.a, required this.onTap, this.rank, this.record = false, this.side = 16});
 
   @override
   Widget build(BuildContext context) {
@@ -35,10 +38,12 @@ class RunRow extends StatelessWidget {
       button: true,
       label: '${Fmt.weekdayDate(a.start)}: ${Fmt.kmUnit(a.distanceM)} em ${Fmt.duration(a.movingSec)}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}${record ? ', com recorde' : ''}',
       excludeSemantics: true,
-      child: InkWell(
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+          padding: EdgeInsets.symmetric(horizontal: side, vertical: 11),
           child: Row(
             children: [
               SizedBox(
@@ -100,7 +105,7 @@ class RunRow extends StatelessWidget {
             ],
           ),
         ),
-      ),
+      )),
     );
   }
 }

@@ -4,6 +4,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../glass/glass.dart';
+import '../glass/pieces.dart';
+
+export '../glass/glass.dart';
+export '../glass/pieces.dart';
 
 /// Animações ligadas? (respeita "remover animações" da acessibilidade).
 bool motionOn(BuildContext context) => !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
@@ -11,39 +16,40 @@ bool motionOn(BuildContext context) => !(MediaQuery.maybeOf(context)?.disableAni
 /// Tema da noite: tela ao vivo, maquete do percurso, painéis sobre o céu.
 final ThemeData nightTheme = buildTheme(Brightness.dark);
 
-/// Peça clara de papel. Sem sombra nem borda: o branco sobre o papel basta.
+/// Cartão: uma lâmina de vidro claro, grossa, que flutua sobre a folha.
 class Panel extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
-  final Color? color;
   final double radius;
+
+  /// Solto sobre a paisagem (avisos do Correr): deixa ver mais do que há atrás.
+  final bool onScene;
 
   const Panel({
     super.key,
     required this.child,
     this.padding = const EdgeInsets.all(18),
     this.onTap,
-    this.color,
     this.radius = Radii.panel,
+    this.onScene = false,
   });
 
   @override
-  Widget build(BuildContext context) => Material(
-        color: color ?? Pal.of(context).card,
-        borderRadius: BorderRadius.circular(radius),
-        clipBehavior: Clip.antiAlias,
-        child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
+  Widget build(BuildContext context) => GlassPiece(
+        spec: GlassSpec(onScene ? GlassKind.float : GlassKind.pane, radius: radius, night: Pal.of(context).dark),
+        padding: padding,
+        onTap: onTap,
+        child: child,
       );
 }
 
-/// Peça escura (placar), com o tema da noite dentro.
+/// Lâmina de vidro escuro (placar), com o tema da noite dentro.
 class Slab extends StatelessWidget {
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
   final double radius;
-  final Color color;
 
   const Slab({
     super.key,
@@ -51,37 +57,17 @@ class Slab extends StatelessWidget {
     this.padding = const EdgeInsets.all(18),
     this.onTap,
     this.radius = Radii.panel,
-    this.color = PaceColors.cardDark,
   });
 
   @override
   Widget build(BuildContext context) => Theme(
         data: nightTheme,
-        child: Material(
-          color: color,
-          borderRadius: BorderRadius.circular(radius),
-          clipBehavior: Clip.antiAlias,
-          child: DefaultTextStyle.merge(
-            style: const TextStyle(color: Color(0xFFF2FAF6)),
-            child: onTap == null ? Padding(padding: padding, child: child) : InkWell(onTap: onTap, child: Padding(padding: padding, child: child)),
-          ),
+        child: GlassPiece(
+          spec: GlassSpec(GlassKind.pane, radius: radius, night: true),
+          padding: padding,
+          onTap: onTap,
+          child: DefaultTextStyle.merge(style: const TextStyle(color: Color(0xFFF2FAF6)), child: child),
         ),
-      );
-}
-
-/// Folha de papel que sobe por cima da cena, com o topo arredondado.
-class PaperSheet extends StatelessWidget {
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  const PaperSheet({super.key, required this.child, this.padding = const EdgeInsets.fromLTRB(20, 24, 20, 0)});
-
-  @override
-  Widget build(BuildContext context) => DecoratedBox(
-        decoration: BoxDecoration(
-          color: Pal.of(context).bg,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
-        ),
-        child: Padding(padding: padding, child: child),
       );
 }
 
@@ -98,7 +84,7 @@ class LaneSwitch<T> extends StatelessWidget {
   final bool iconsOnly;
   final double height;
 
-  /// Sobre a cena, o trilho é escuro e translúcido.
+  /// Solto sobre a cena, o trilho é uma lâmina de vidro (no resto, um rebaixo).
   final bool onScene;
 
   const LaneSwitch({
@@ -114,19 +100,18 @@ class LaneSwitch<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final rail = onScene ? const Color(0x8007211A) : p.faint;
-    final pill = onScene ? Colors.white : (p.dark ? PaceColors.mintBright : Colors.white);
-    final on = onScene ? PaceColors.mintDark : (p.dark ? PaceColors.bgDark : p.ink);
-    final off = onScene ? Colors.white : p.muted;
+    final gem = onScene || p.dark;
+    final on = gem ? PaceColors.onVivid : p.ink;
+    final off = onScene ? p.onFloat : p.muted;
     final i = math.max(0, options.indexWhere((o) => o.value == value));
     final n = options.length;
     final k = MediaQuery.textScalerOf(context).scale(10) / 10;
     final h = iconsOnly ? height : height * k.clamp(1.0, 1.5);
-    return Container(
-      height: h,
-      decoration: BoxDecoration(color: rail, borderRadius: BorderRadius.circular(h / 2)),
-      padding: const EdgeInsets.all(4),
+    final pad = gem ? const EdgeInsets.fromLTRB(4, 4, 4, 6) : const EdgeInsets.fromLTRB(4, 3.5, 4, 5.5);
+    final body = Padding(
+      padding: pad,
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
           AnimatedAlign(
             alignment: Alignment(n == 1 ? 0 : -1 + 2 * i / (n - 1), 0),
@@ -135,7 +120,9 @@ class LaneSwitch<T> extends StatelessWidget {
             child: FractionallySizedBox(
               widthFactor: 1 / n,
               heightFactor: 1,
-              child: DecoratedBox(decoration: BoxDecoration(color: pill, borderRadius: BorderRadius.circular(h / 2))),
+              child: DecoratedBox(
+                decoration: GlassDeco(gem ? GlassSpec.gem(p.dark ? PaceColors.mintBright : PaceColors.vivid, thick: 2.5, power: 0.7, night: p.dark) : const GlassSpec.blade()),
+              ),
             ),
           ),
           Row(
@@ -182,6 +169,16 @@ class LaneSwitch<T> extends StatelessWidget {
         ],
       ),
     );
+    if (onScene && !p.dark) {
+      return SizedBox(
+        height: h,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [Positioned.fill(child: GlassLayer(GlassSpec(GlassKind.float, radius: h / 2, thick: 3, bevel: 5))), body],
+        ),
+      );
+    }
+    return Container(height: h, decoration: GlassDeco(GlassSpec.well(night: p.dark)), child: body);
   }
 }
 
@@ -250,7 +247,6 @@ class FigureRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final line = Pal.of(context).border;
     return IntrinsicHeight(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -258,7 +254,7 @@ class FigureRow extends StatelessWidget {
           for (final (i, c) in children.indexed) ...[
             if (i > 0) ...[
               SizedBox(width: gap * 0.7),
-              Container(width: 1.4, margin: const EdgeInsets.symmetric(vertical: 3), color: c is SizedBox ? Colors.transparent : line),
+              if (c is SizedBox) const SizedBox(width: 2) else const Padding(padding: EdgeInsets.symmetric(vertical: 3), child: Groove(upright: true)),
               SizedBox(width: gap),
             ],
             Expanded(child: c),
@@ -290,7 +286,7 @@ class FigureGrid extends StatelessWidget {
     return Column(
       children: [
         for (final (k, r) in rows.indexed) ...[
-          if (k > 0) const Divider(height: 30),
+          if (k > 0) const Groove(height: 30),
           FigureRow(children: r),
         ],
       ],
@@ -319,19 +315,18 @@ class CountUp extends StatelessWidget {
   }
 }
 
-/// Barra de progresso.
+/// Barra de progresso: um tubo cavado no vidro com gel colorido dentro.
 class LaneBar extends StatelessWidget {
   final double progress; // 0..1
   final double height;
   final Color? color;
-  final Color? track;
 
   /// Marca de "onde deveria estar hoje" (0..1).
   final double? pacer;
 
   /// Enche ao aparecer (desligue quando o próprio valor já é animado).
   final bool animate;
-  const LaneBar({super.key, required this.progress, this.height = 14, this.color, this.track, this.pacer, this.animate = true});
+  const LaneBar({super.key, required this.progress, this.height = 14, this.color, this.pacer, this.animate = true});
 
   @override
   Widget build(BuildContext context) {
@@ -339,7 +334,7 @@ class LaneBar extends StatelessWidget {
     final v = progress.clamp(0.0, 1.0);
     Widget bar(double v) => CustomPaint(
           size: Size.fromHeight(height),
-          painter: _LaneBarPainter(v, color ?? p.mint, track ?? p.faint, pacer, p.ink),
+          painter: _LaneBarPainter(v, color ?? p.mint, pacer, p),
         );
     if (!animate || !motionOn(context)) return bar(v);
     return TweenAnimationBuilder<double>(
@@ -353,36 +348,37 @@ class LaneBar extends StatelessWidget {
 
 class _LaneBarPainter extends CustomPainter {
   final double v;
-  final Color color, track, ink;
+  final Color color;
   final double? pacer;
-  _LaneBarPainter(this.v, this.color, this.track, this.pacer, this.ink);
+  final Pal p;
+  _LaneBarPainter(this.v, this.color, this.pacer, this.p) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
-    final r = Radius.circular(s.height / 2);
-    final all = RRect.fromRectAndRadius(Offset.zero & s, r);
-    g.drawRRect(all, Paint()..color = track);
+    Glass.paint(g, s, GlassSpec.well(night: p.dark));
     if (v > 0) {
-      g.save();
-      g.clipRRect(all);
-      g.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(0, 0, math.max(s.height, s.width * v), s.height), r), Paint()..color = color);
-      g.restore();
+      final gap = s.height >= 10 ? 1.5 : 1.0, h = s.height - gap * 2;
+      paintGel(g, Rect.fromLTWH(gap, gap, math.max(h, (s.width - gap * 2) * v), h), color, radius: h / 2, night: p.dark);
     }
     final k = pacer;
     if (k != null && k > 0 && k < 1) {
-      g.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromCenter(center: Offset(s.width * k, s.height / 2), width: 3, height: s.height + 8), const Radius.circular(1.5)),
-        Paint()..color = ink,
-      );
+      final mark = Rect.fromCenter(center: Offset(s.width * k, s.height / 2), width: 4, height: s.height + 9);
+      g.drawRRect(RRect.fromRectAndRadius(mark.inflate(1), const Radius.circular(3)), Paint()..color = p.dark ? const Color(0x66000000) : const Color(0xCCFFFFFF));
+      g.drawRRect(RRect.fromRectAndRadius(mark, const Radius.circular(2)), Paint()..color = p.ink);
     }
   }
 
   @override
-  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.track != track || o.pacer != pacer || o.ink != ink;
+  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.pacer != pacer || o.p.dark != p.dark;
 }
 
-/// Botão que leva a correr: laranja, como o "Iniciar".
-final ButtonStyle goStyle = FilledButton.styleFrom(backgroundColor: PaceColors.go, foregroundColor: PaceColors.onVivid);
+/// Barra de gráfico ou de progresso: gel colorido, com volume e sem grossura.
+void paintGel(Canvas g, Rect r, Color color, {double radius = Radii.small, bool night = false}) {
+  g.save();
+  g.translate(r.left, r.top);
+  Glass.paint(g, r.size, GlassSpec.gem(color, radius: radius, thick: 0, power: 0.35, night: night));
+  g.restore();
+}
 
 /// Altura que [text] ocupa em [width], para a paisagem saber onde o texto acaba.
 double textHeight(String text, TextStyle style, double width, TextScaler scaler) {

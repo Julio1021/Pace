@@ -252,13 +252,13 @@ class _HoldPillState extends State<HoldPill> with SingleTickerProviderStateMixin
 
   /// Alternativa ao "segurar" para leitores de tela: confirma num diálogo.
   Future<void> _confirm() async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => GlassDialog(
         title: Text('${widget.action}?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(widget.action)),
+          GemButton(onPressed: () => Navigator.pop(ctx, true), child: Text(widget.action)),
         ],
       ),
     );

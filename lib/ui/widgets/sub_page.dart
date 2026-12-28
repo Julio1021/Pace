@@ -2,9 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import 'pace_ui.dart';
 
 /// Página aberta a partir de outra: voltar, título grande que encolhe para a
-/// barra quando a página rola, e o conteúdo.
+/// barra quando a página rola, e o conteúdo. No fundo, a paisagem da hora atrás
+/// do vidro.
 class SubPage extends StatefulWidget {
   final String title;
   final String? intro;
@@ -37,18 +39,22 @@ class SubPage extends StatefulWidget {
 
 class _SubPageState extends State<SubPage> {
   final _scroll = ScrollController();
-  final _small = ValueNotifier<bool>(false);
+  final _small = ValueNotifier<bool>(false), _moved = ValueNotifier<bool>(false);
 
   @override
   void initState() {
     super.initState();
-    _scroll.addListener(() => _small.value = _scroll.offset > 34);
+    _scroll.addListener(() {
+      _small.value = _scroll.offset > 34;
+      _moved.value = _scroll.offset > 1;
+    });
   }
 
   @override
   void dispose() {
     _scroll.dispose();
     _small.dispose();
+    _moved.dispose();
     super.dispose();
   }
 
@@ -56,40 +62,16 @@ class _SubPageState extends State<SubPage> {
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     final pad = MediaQuery.paddingOf(context);
+    const bar = 52.0, foot = 54.0 + 8 + 14;
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBars(lightStatus: false, nav: p.bg),
       child: Scaffold(
-        body: Column(
-          children: [
-            SizedBox(height: pad.top),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(6, 4, 12, 0),
-              child: Row(
-                children: [
-                  IconButton(tooltip: 'Voltar', onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back_rounded, color: p.ink)),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: ValueListenableBuilder<bool>(
-                      valueListenable: _small,
-                      builder: (context, on, child) => AnimatedOpacity(opacity: on ? 1 : 0, duration: const Duration(milliseconds: 160), child: child),
-                      // Título comprido encolhe um pouco em vez de sair cortado.
-                      child: ExcludeSemantics(
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Text(widget.title, maxLines: 1, style: wideStyle(18, color: p.ink)),
-                        ),
-                      ),
-                    ),
-                  ),
-                  ...widget.actions,
-                ],
-              ),
-            ),
-            Expanded(
-              child: ListView(
+        body: GlassPage(
+          child: Stack(
+            children: [
+              ListView(
                 controller: _scroll,
-                padding: EdgeInsets.fromLTRB(widget.side, 2, widget.side, 36 + (widget.footer == null ? pad.bottom : 0)),
+                padding: EdgeInsets.fromLTRB(widget.side, pad.top + bar + 2, widget.side, 36 + pad.bottom + (widget.footer == null ? 0 : foot)),
                 children: [
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: 20 - widget.side),
@@ -115,10 +97,46 @@ class _SubPageState extends State<SubPage> {
                   ...widget.children,
                 ],
               ),
-            ),
-            if (widget.footer != null)
-              Padding(padding: EdgeInsets.fromLTRB(20, 8, 20, 12 + pad.bottom), child: SizedBox(width: double.infinity, child: widget.footer)),
-          ],
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: ValueListenableBuilder<bool>(valueListenable: _moved, builder: (context, on, _) => GlassMist(solid: pad.top + bar - 6, on: on)),
+              ),
+              Positioned(
+                top: pad.top + 4,
+                left: 6,
+                right: 12,
+                child: Row(
+                  children: [
+                    IconButton(tooltip: 'Voltar', onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back_rounded, color: p.ink)),
+                    const SizedBox(width: 4),
+                    Expanded(
+                      child: ValueListenableBuilder<bool>(
+                        valueListenable: _small,
+                        builder: (context, on, child) => AnimatedOpacity(opacity: on ? 1 : 0, duration: const Duration(milliseconds: 160), child: child),
+                        // Título comprido encolhe um pouco em vez de sair cortado.
+                        child: ExcludeSemantics(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            alignment: Alignment.centerLeft,
+                            child: Text(widget.title, maxLines: 1, style: wideStyle(18, color: p.ink)),
+                          ),
+                        ),
+                      ),
+                    ),
+                    ...widget.actions,
+                  ],
+                ),
+              ),
+              if (widget.footer == null)
+                const FootMist()
+              else ...[
+                Positioned(left: 0, right: 0, bottom: 0, child: GlassMist(solid: foot + pad.bottom, up: true)),
+                Positioned(left: 20, right: 20, bottom: 14 + pad.bottom, child: widget.footer!),
+              ],
+            ],
+          ),
         ),
       ),
     );

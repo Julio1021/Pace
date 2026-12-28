@@ -50,8 +50,10 @@ class RemindersScreen extends StatelessWidget {
       children: [
         const SectionTitle('Hora de correr', top: 24),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
             SettingSwitch(
+              leading: const GemIcon(Icons.directions_run_rounded, Bloom.guara),
               title: 'Lembrete para correr',
               subtitle: app.plan != null ? 'Mostra o treino do seu plano' : 'Nos dias e no horário escolhidos',
               value: r.reminder,
@@ -110,6 +112,7 @@ class RemindersScreen extends StatelessWidget {
               ),
               if (habit)
                 SettingRow(
+                  leading: const GemIcon(Icons.schedule_rounded, Bloom.lake),
                   title: 'Usar o meu costume',
                   subtitle: 'Você tem corrido ${[
                     for (final (d, short, _) in _days)
@@ -123,14 +126,17 @@ class RemindersScreen extends StatelessWidget {
         ),
         const SectionTitle('Avisos da semana'),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
             SettingSwitch(
+              leading: const GemIcon(Icons.flag_rounded, Bloom.leaf),
               title: 'Meta quase batida',
               subtitle: 'Sexta às 18h e domingo às 9h, quando faltar pouco',
               value: r.goalNudge,
               onChanged: (v) => _set(context, r.copyWith(goalNudge: v)),
             ),
             SettingSwitch(
+              leading: const GemIcon(Icons.insights_rounded, Bloom.hydrangea),
               title: 'Resumo da semana',
               subtitle: 'Domingo às 20h: corridas, quilômetros, ritmo e a meta',
               value: r.weeklySummary,
@@ -159,23 +165,22 @@ class _Day extends StatelessWidget {
       selected: on,
       button: true,
       excludeSemantics: true,
-      child: InkWell(
-        customBorder: const CircleBorder(),
-        onTap: () {
-          HapticFeedback.selectionClick();
-          onTap();
-        },
-        child: Padding(
-          padding: const EdgeInsets.all(2),
-          child: AspectRatio(
-            aspectRatio: 1,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              alignment: Alignment.center,
-              padding: const EdgeInsets.all(5),
-              decoration: BoxDecoration(shape: BoxShape.circle, color: on ? PaceColors.vivid : p.faint),
-              child: FittedBox(
-                child: Text(text, style: TextStyle(fontSize: 14.5, height: 1.1, fontWeight: FontWeight.w600, color: on ? PaceColors.onVivid : p.muted)),
+      child: Padding(
+        padding: const EdgeInsets.all(2.5),
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: GlassTap(
+            spec: on ? const GlassSpec.gem(PaceColors.vivid, thick: 2.5) : const GlassSpec.blade(),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onTap();
+            },
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(5),
+                child: FittedBox(
+                  child: Text(text, style: TextStyle(fontSize: 14.5, height: 1.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? PaceColors.onVivid : p.muted)),
+                ),
               ),
             ),
           ),

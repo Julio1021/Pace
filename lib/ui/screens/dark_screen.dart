@@ -108,7 +108,7 @@ class _DarkScreenState extends State<DarkScreen> with WidgetsBindingObserver {
             extra: [
               if (phone.duraSpeed)
                 SettingRow(
-                  leading: Icon(Icons.info_rounded, size: 28, color: Pal.of(context).muted),
+                  leading: const Center(widthFactor: 1, heightFactor: 1, child: GemIcon(Icons.info_outline_rounded, Bloom.lake, size: 28, round: true)),
                   title: 'DuraSpeed',
                   subtitle: 'Este celular tem um gerenciador que encerra apps em segundo plano. Deixe o PACE liberado nele.',
                   trailing: TextButton(onPressed: () => PhoneStatus.open('duraspeed'), child: const Text('Abrir')),
@@ -117,8 +117,10 @@ class _DarkScreenState extends State<DarkScreen> with WidgetsBindingObserver {
           ),
         const SectionTitle('Nos treinos'),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
             SettingRow(
+              leading: const GemIcon(Icons.monitor_heart_rounded, Bloom.jacaranda),
               title: 'Diagnóstico da gravação',
               subtitle: 'Quanto do último treino teve GPS e por que faltou',
               opens: true,
@@ -169,7 +171,7 @@ class _TestCard extends StatelessWidget {
     );
   }
 
-  Widget _button(String text) => FilledButton(
+  Widget _button(String text) => GemButton(
         style: goStyle,
         onPressed: busy || starting ? null : onStart,
         child: Text(busy ? 'Termine o treino primeiro' : text),

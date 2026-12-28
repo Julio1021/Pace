@@ -60,7 +60,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         final ground = boardTop + boardH + 66;
         final sheetTop = ground + Trail.walk * unit + 14;
         return SceneScroll(
-          inTabs: false,
+          sky: sky,
           sceneHeight: sheetTop + 46,
           sheetTop: sheetTop,
           bar: (context, paper) => Row(

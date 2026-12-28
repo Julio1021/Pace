@@ -59,11 +59,19 @@ class _RunCalendarState extends State<RunCalendar> {
     final picked = sel == null ? const <Activity>[] : (byDay[sel] ?? const <Activity>[]);
     final streak = HomeWidgetData.streakWeeks([for (final a in widget.activities) if (!a.isBike) a], now);
 
-    return Column(
+    final rowsOf = picked.isEmpty ? acts : picked;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        Panel(
+          padding: const EdgeInsets.fromLTRB(0, 8, 0, 18),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 4, 10, 8),
+          padding: const EdgeInsets.fromLTRB(18, 0, 6, 6),
           child: Row(
             children: [
               Expanded(child: Text(Fmt.monthYear(_month), style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
@@ -73,7 +81,7 @@ class _RunCalendarState extends State<RunCalendar> {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 10),
           child: Column(
             children: [
               Row(
@@ -123,12 +131,7 @@ class _RunCalendarState extends State<RunCalendar> {
                                       FractionallySizedBox(
                                         widthFactor: frac * 0.94,
                                         heightFactor: frac * 0.94,
-                                        child: DecoratedBox(
-                                          decoration: BoxDecoration(
-                                            shape: BoxShape.circle,
-                                            color: on ? PaceColors.mintInk : Color.lerp(const Color(0xFFBFE6D6), PaceColors.mint, ((frac - 0.5) * 2).clamp(0.0, 1.0)),
-                                          ),
-                                        ),
+                                        child: Gel(radius: 99, color: on ? PaceColors.mintInk : Color.lerp(const Color(0xFFA9DEC9), PaceColors.mint, ((frac - 0.5) * 2).clamp(0.0, 1.0))),
                                       ),
                                     if (today)
                                       FractionallySizedBox(
@@ -153,9 +156,9 @@ class _RunCalendarState extends State<RunCalendar> {
             ],
           ),
         ),
-        const SizedBox(height: 18),
+        const Groove(height: 28, indent: 18),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 18),
           child: FigureRow(
             children: [
               Figure(value: Fmt.kmShort(st.distanceM), label: 'km no mês'),
@@ -164,8 +167,11 @@ class _RunCalendarState extends State<RunCalendar> {
             ],
           ),
         ),
+            ],
+          ),
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 26, 20, 6),
+          padding: const EdgeInsets.fromLTRB(6, 28, 6, 12),
           child: Row(
             children: [
               Expanded(
@@ -182,11 +188,19 @@ class _RunCalendarState extends State<RunCalendar> {
             ],
           ),
         ),
-        for (final (i, a) in (picked.isEmpty ? acts : picked).indexed) ...[
-          if (i > 0) const Divider(height: 1, indent: 20, endIndent: 20),
-          RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)))),
-        ],
+        if (rowsOf.isNotEmpty)
+          Panel(
+            padding: const EdgeInsets.symmetric(vertical: 5),
+            child: Column(
+              children: [
+                for (final (i, a) in rowsOf.indexed) ...[
+                  if (i > 0) const Groove(indent: 18),
+                  RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)))),
+                ],
+              ],
+            ),
+          ),
       ],
-    );
+    ));
   }
 }

@@ -18,6 +18,7 @@ import '../../domain/models.dart';
 import '../../domain/records.dart';
 import '../../domain/route_profile.dart';
 import '../../state/app_state.dart';
+import '../glass/backdrop.dart';
 import '../widgets/achievement_widgets.dart';
 import '../widgets/common.dart';
 import '../widgets/effort_chart.dart';
@@ -31,7 +32,7 @@ import 'achievements_screen.dart';
 import 'records_screen.dart';
 
 /// Um treino: o percurso vira uma maquete no palco escuro, com o Guará
-/// refazendo o caminho; embaixo, no papel, os números e as parciais.
+/// refazendo o caminho; embaixo, no vidro, os números e as parciais.
 class ActivityDetailScreen extends StatefulWidget {
   final int activityId;
   final bool justFinished;
@@ -217,9 +218,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
   Future<void> _editNotes() async {
     final a = _b!.activity;
     _notes.text = a.notes;
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => GlassDialog(
         title: const Text('Observações'),
         content: TextField(
           controller: _notes,
@@ -231,7 +232,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Cancelar')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Salvar')),
+          GemButton(onPressed: () => Navigator.pop(c, true), child: const Text('Salvar')),
         ],
       ),
     );
@@ -246,9 +247,13 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('Treino não encontrado.')));
     }
     final a = b.activity;
+    // Aqui não há cenário: atrás do vidro da folha fica a paisagem da hora.
+    Backdrop.hour.sync(context);
     return Scaffold(
       backgroundColor: Pal.of(context).bg,
-      body: Stack(
+      body: BackdropScope(
+        backdrop: Backdrop.hour,
+        child: Stack(
         children: [
           SingleChildScrollView(
             controller: _scroll,
@@ -259,19 +264,21 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                 Stack(
                   children: [
                     const Positioned(top: 0, left: 0, right: 0, height: 40, child: ColoredBox(color: PaceColors.bgDark)),
-                    PaperSheet(padding: const EdgeInsets.fromLTRB(20, 24, 20, 48), child: _sheet(b)),
+                    GlassSheet(padding: EdgeInsets.fromLTRB(20, 26, 20, 40 + MediaQuery.paddingOf(context).bottom), child: _sheet(b)),
                   ],
                 ),
               ],
             ),
           ),
+          ValueListenableBuilder<bool>(valueListenable: _onPaper, builder: (context, on, _) => Stack(children: [if (on) const FootMist()])),
           _bar(a, b),
         ],
-      ),
+      )),
     );
   }
 
-  /// Barra de cima: transparente no palco, papel quando a folha chega nela.
+  /// Barra de cima: transparente no palco; quando a folha chega nela, o que rola
+  /// some na névoa.
   Widget _bar(Activity a, ActivityBundle b) => ListenableBuilder(
         listenable: Listenable.merge([_onPaper, _footOnPaper]),
         builder: (context, _) {
@@ -280,9 +287,10 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
           final ink = paper ? p.ink : Colors.white;
           return AnnotatedRegion<SystemUiOverlayStyle>(
             value: systemBars(lightStatus: !paper, nav: _footOnPaper.value ? p.bg : PaceColors.bgDark),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 180),
-              color: paper ? p.bg : p.bg.withValues(alpha: 0),
+            child: Stack(
+              children: [
+                GlassMist(solid: MediaQuery.paddingOf(context).top + 48, on: paper),
+                Padding(
               padding: EdgeInsets.fromLTRB(6, MediaQuery.paddingOf(context).top + 4, 6, 4),
               child: Row(
                 children: [
@@ -317,6 +325,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                   ),
                 ],
               ),
+            ),
+              ],
             ),
           );
         },
@@ -506,11 +516,14 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
             children: [
               ValueListenableBuilder<bool>(
                 valueListenable: _running,
-                builder: (context, on, _) => IconButton(
-                  tooltip: on ? 'Pausar' : 'Refazer o percurso',
-                  onPressed: _toggleReplay,
-                  style: IconButton.styleFrom(backgroundColor: PaceColors.mintBright, foregroundColor: PaceColors.onVivid, fixedSize: const Size(50, 50)),
-                  icon: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30),
+                builder: (context, on, _) => Semantics(
+                  button: true,
+                  label: on ? 'Pausar' : 'Refazer o percurso',
+                  child: GlassTap(
+                    spec: const GlassSpec.gem(PaceColors.mintBright, night: true),
+                    onTap: _toggleReplay,
+                    child: SizedBox.square(dimension: 50, child: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30, color: PaceColors.onVivid)),
+                  ),
                 ),
               ),
               const SizedBox(width: 16),
@@ -586,11 +599,12 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
         ],
         const SectionTitle('Sobre este treino'),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
-            SettingRow(title: 'Observações', subtitle: a.notes.isEmpty ? 'Anote como foi' : a.notes, onTap: _editNotes, opens: true),
-            SettingRow(title: 'Tipo de treino', subtitle: a.type, onTap: _pickType, opens: true),
-            SettingRow(title: 'Modalidade', subtitle: a.sport.label, onTap: _switchSport, trailing: Icon(Icons.swap_horiz_rounded, color: p.muted)),
-            SettingRow(title: 'Origem', subtitle: a.sourceFile == null ? a.source.label : '${a.source.label}: ${a.sourceFile}'),
+            SettingRow(leading: const GemIcon(Icons.edit_note_rounded, Bloom.goldIpe), title: 'Observações', subtitle: a.notes.isEmpty ? 'Anote como foi' : a.notes, onTap: _editNotes, opens: true),
+            SettingRow(leading: GemIcon(bike ? Icons.directions_bike_rounded : Icons.directions_run_rounded, Bloom.guara), title: 'Tipo de treino', subtitle: a.type, onTap: _pickType, opens: true),
+            SettingRow(leading: const GemIcon(Icons.category_rounded, Bloom.hydrangea), title: 'Modalidade', subtitle: a.sport.label, onTap: _switchSport, trailing: Icon(Icons.swap_horiz_rounded, color: p.muted)),
+            SettingRow(leading: const GemIcon(Icons.smartphone_rounded, Bloom.lake), title: 'Origem', subtitle: a.sourceFile == null ? a.source.label : '${a.source.label}: ${a.sourceFile}'),
           ],
         ),
       ],
@@ -651,7 +665,7 @@ class _Splits extends StatelessWidget {
               label: 'km $name: ${Fmt.effort(pace, bike: bike)}${best ? ', o mais rápido' : ''}',
               excludeSemantics: true,
               child: Padding(
-                padding: const EdgeInsets.symmetric(vertical: 3),
+                padding: const EdgeInsets.symmetric(vertical: 3.5),
                 child: Row(
                   children: [
                     SizedBox(width: 40 * k, child: Text(name, style: numStyle(20, color: p.muted))),
@@ -663,13 +677,14 @@ class _Splits extends StatelessWidget {
                         final inside = w >= 72 * k;
                         return Row(
                           children: [
-                            Container(
+                            SizedBox(
                               width: w,
                               height: 34 * k.clamp(1.0, 1.4),
-                              alignment: Alignment.centerRight,
-                              padding: inside ? const EdgeInsets.symmetric(horizontal: 13) : EdgeInsets.zero,
-                              decoration: BoxDecoration(color: best ? PaceColors.mint : const Color(0xFFCDE9DD), borderRadius: BorderRadius.circular(22)),
-                              child: inside ? text : null,
+                              child: Gel(
+                                radius: 22,
+                                color: best ? PaceColors.vivid : const Color(0xFFBCE6D5),
+                                child: inside ? Container(alignment: Alignment.centerRight, padding: const EdgeInsets.symmetric(horizontal: 13), child: text) : null,
+                              ),
                             ),
                             if (!inside) Padding(padding: const EdgeInsets.only(left: 8), child: text),
                           ],
@@ -770,7 +785,7 @@ class _Highlights extends StatelessWidget {
               ),
             ],
             if (medals.isNotEmpty) ...[
-              if (rows.isNotEmpty) const Divider(height: 20),
+              if (rows.isNotEmpty) const Groove(height: 20),
               Text(medals.length == 1 ? 'Medalha conquistada' : 'Medalhas conquistadas', style: wideStyle(17, color: p.ink, weight: FontWeight.w600)),
               const SizedBox(height: 12),
               SingleChildScrollView(
@@ -816,7 +831,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
-          Container(width: 5, height: 38, decoration: BoxDecoration(color: gold ? PaceColors.gold : PaceColors.mint, borderRadius: BorderRadius.circular(3))),
+          SizedBox(width: 7, height: 38, child: Gel(color: gold ? PaceColors.gold : PaceColors.mint, radius: 4)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

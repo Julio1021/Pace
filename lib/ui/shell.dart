@@ -99,10 +99,10 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     final pts = await app.db.getPoints(a.id!);
     if (!mounted) return;
     final dist = pts.isEmpty ? 0.0 : pts.last.dist;
-    final choice = await showDialog<String>(
+    final choice = await showGlass<String>(
       context: context,
       barrierDismissible: false,
-      builder: (c) => AlertDialog(
+      builder: (c) => GlassDialog(
         title: Text(a.isBike ? 'Pedal interrompido' : 'Corrida interrompida'),
         content: Text(
           '${a.isBike ? 'O pedal iniciado' : 'A corrida iniciada'} em ${Fmt.dateTime(a.start)} ficou sem gravação. '
@@ -111,7 +111,7 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, 'discard'), child: const Text('Descartar')),
           TextButton(onPressed: () => Navigator.pop(c, 'save'), child: const Text('Salvar como está')),
-          FilledButton(onPressed: () => Navigator.pop(c, 'resume'), child: const Text('Retomar')),
+          GemButton(onPressed: () => Navigator.pop(c, 'resume'), child: const Text('Retomar')),
         ],
       ),
     );
@@ -143,6 +143,8 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       const ProfileScreen(),
     ];
     return Scaffold(
+      // A barra de baixo flutua: as telas passam por trás dela.
+      extendBody: true,
       body: IndexedStack(
         index: index,
         // Abas escondidas não animam (nuvens, Guará, chuva).
@@ -163,44 +165,40 @@ class _LivePill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final paused = rec.state == RecState.paused;
-    return Material(
-      color: PaceColors.bgDark,
-      shape: const StadiumBorder(),
-      elevation: 6,
-      child: InkWell(
-        customBorder: const StadiumBorder(),
-        onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(18, 10, 20, 10),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 11,
-                height: 11,
-                decoration: BoxDecoration(shape: BoxShape.circle, color: paused ? const Color(0xFFA9C0B7) : PaceColors.youBright),
+    return GlassTap(
+      spec: const GlassSpec.gem(Color(0xFF12281F), thick: 3.5, power: 0.6),
+      onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(18, 10, 20, 10),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 11,
+              height: 11,
+              decoration: BoxDecoration(shape: BoxShape.circle, color: paused ? const Color(0xFFA9C0B7) : PaceColors.youBright),
+            ),
+            const SizedBox(width: 10),
+            Text(Fmt.km(rec.distance), style: numStyle(26, color: Colors.white, height: 1)),
+            const SizedBox(width: 8),
+            Flexible(
+              child: Text(
+                paused ? 'km, pausado' : 'km, ${rec.isBike ? 'pedal' : 'corrida'} em andamento',
+                maxLines: 1,
+                overflow: TextOverflow.fade,
+                softWrap: false,
+                style: const TextStyle(color: Color(0xFFCFE3DA), fontWeight: FontWeight.w600, fontSize: 14.5),
               ),
-              const SizedBox(width: 10),
-              Text(Fmt.km(rec.distance), style: numStyle(26, color: Colors.white, height: 1)),
-              const SizedBox(width: 8),
-              Flexible(
-                child: Text(
-                  paused ? 'km, pausado' : 'km, ${rec.isBike ? 'pedal' : 'corrida'} em andamento',
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: const TextStyle(color: Color(0xFFCFE3DA), fontWeight: FontWeight.w600, fontSize: 14.5),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// Barra de baixo: quatro lugares e, no meio, a cápsula de correr.
+/// Barra de baixo: uma lâmina de vidro que flutua sobre a tela, com quatro lugares
+/// e, no meio, a pedra laranja de correr. Uma bolha corre até o lugar escolhido.
 class PaceNavBar extends StatelessWidget {
   final int index;
   final ValueChanged<int> onSelect;
@@ -208,118 +206,115 @@ class PaceNavBar extends StatelessWidget {
 
   static const _items = [(Glyph.home, 'Início'), (Glyph.route, 'Histórico'), null, (Glyph.ridge, 'Evolução'), (Glyph.person, 'Perfil')];
 
+  static const height = 68.0;
+
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
     final motion = motionOn(context);
     final sport = context.watch<AppState>().sport;
-    return Material(
-      color: p.card,
-      child: SafeArea(
-        top: false,
-        child: LayoutBuilder(builder: (context, c) {
-          const mid = 96.0;
-          final side = (c.maxWidth - 16 - mid) / 4;
-          double center(int i) => 8 + switch (i) { 0 => side * 0.5, 1 => side * 1.5, 3 => side * 2.5 + mid, _ => side * 3.5 + mid };
-          return SizedBox(
-            height: 70,
-            child: Stack(
+    final below = MediaQuery.paddingOf(context).bottom;
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12, 8, 12, below + (below > 0 ? 8 : 14)),
+      child: GlassFloat(
+        radius: height / 2,
+        child: SizedBox(
+          height: height,
+          child: LayoutBuilder(builder: (context, c) {
+            const mid = 94.0, edge = 6.0;
+            final side = (c.maxWidth - edge * 2 - mid) / 4;
+            final (left, wide) = switch (index) { 0 => (edge, side), 1 => (edge + side, side), 2 => (edge + side * 2, mid), 3 => (edge + side * 2 + mid, side), _ => (edge + side * 3 + mid, side) };
+            return Stack(
               children: [
-                // Marca da aba: corre pela borda de cima.
                 AnimatedPositioned(
-                  duration: motion ? const Duration(milliseconds: 280) : Duration.zero,
-                  curve: Curves.easeOutCubic,
-                  left: index == 2 ? c.maxWidth / 2 - 11 : center(index) - 11,
-                  top: 0,
-                  child: AnimatedOpacity(
-                    opacity: index == 2 ? 0 : 1,
-                    duration: motion ? const Duration(milliseconds: 160) : Duration.zero,
-                    child: Container(
-                      width: 22,
-                      height: 4,
-                      decoration: const BoxDecoration(color: PaceColors.mint, borderRadius: BorderRadius.vertical(bottom: Radius.circular(4))),
-                    ),
-                  ),
+                  duration: motion ? const Duration(milliseconds: 380) : Duration.zero,
+                  curve: Curves.easeOutBack,
+                  left: left,
+                  width: wide,
+                  top: 4,
+                  bottom: 6,
+                  child: const DecoratedBox(decoration: GlassDeco(GlassSpec.blade(radius: 29))),
                 ),
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: edge),
                   child: Row(
                     children: [
                       for (final (i, it) in _items.indexed)
-                        if (it == null)
-                          SizedBox(
-                            width: mid,
-                            child: Center(
-                              child: Semantics(
-                                button: true,
-                                label: sport.verb,
-                                selected: index == 2,
-                                onTap: () => onSelect(2),
-                                excludeSemantics: true,
-                                child: _PressScale(
-                                  key: const ValueKey('nav-2'),
-                                  onTap: () => onSelect(2),
-                                  child: Container(
-                                    width: 84,
-                                    height: 50,
-                                    alignment: Alignment.center,
-                                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                                    decoration: BoxDecoration(
-                                      color: PaceColors.go,
-                                      borderRadius: BorderRadius.circular(25),
-                                      border: Border.all(color: index == 2 ? PaceColors.goDeep : PaceColors.go, width: 3),
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(sport.verb, maxLines: 1, style: wideStyle(14.5, color: PaceColors.onVivid, height: 1)),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          )
-                        else
-                          Expanded(
-                            child: Semantics(
-                              button: true,
-                              selected: index == i,
-                              label: it.$2,
-                              onTap: () => onSelect(i),
-                              excludeSemantics: true,
-                              child: InkResponse(
-                                key: ValueKey('nav-$i'),
-                                radius: 40,
-                                onTap: () {
-                                  if (index != i) HapticFeedback.selectionClick();
-                                  onSelect(i);
-                                },
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.center,
-                                  children: [
-                                    const SizedBox(height: 3),
-                                    PaceGlyph(it.$1, color: index == i ? p.mintBar : p.muted, solid: index == i),
-                                    const SizedBox(height: 4),
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        it.$2,
-                                        maxLines: 1,
-                                        textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                                        style: TextStyle(fontSize: 12, height: 1.15, fontWeight: index == i ? FontWeight.w700 : FontWeight.w600, color: index == i ? p.mintText : p.muted),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
+                        if (it == null) SizedBox(width: mid, child: Center(child: _go(sport.verb))) else Expanded(child: _place(context, p, i, it.$1, it.$2)),
                     ],
                   ),
                 ),
               ],
+            );
+          }),
+        ),
+      ),
+    );
+  }
+
+  Widget _go(String verb) => Semantics(
+        button: true,
+        label: verb,
+        selected: index == 2,
+        onTap: () => onSelect(2),
+        excludeSemantics: true,
+        child: SizedBox(
+          key: const ValueKey('nav-2'),
+          width: 82,
+          height: 48,
+          child: GlassTap(
+            spec: const GlassSpec.gem(PaceColors.go, thick: 3.5),
+            onTap: () {
+              HapticFeedback.selectionClick();
+              onSelect(2);
+            },
+            child: Center(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(verb, maxLines: 1, style: wideStyle(14.5, color: PaceColors.onVivid, height: 1)),
+                ),
+              ),
             ),
-          );
-        }),
+          ),
+        ),
+      );
+
+  Widget _place(BuildContext context, Pal p, int i, Glyph glyph, String name) {
+    final on = index == i;
+    return Semantics(
+      button: true,
+      selected: on,
+      label: name,
+      onTap: () => onSelect(i),
+      excludeSemantics: true,
+      child: _PressScale(
+        key: ValueKey('nav-$i'),
+        onTap: () {
+          if (!on) HapticFeedback.selectionClick();
+          onSelect(i);
+        },
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            PaceGlyph(glyph, color: on ? p.mintBar : p.onFloat, solid: on),
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
+                  style: TextStyle(fontSize: 12, height: 1.15, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.mintText : p.onFloat),
+                ),
+              ),
+            ),
+            const SizedBox(height: 2),
+          ],
+        ),
       ),
     );
   }
@@ -346,10 +341,7 @@ class _PressScaleState extends State<_PressScale> {
       onTapDown: (_) => setState(() => _down = true),
       onTapCancel: () => setState(() => _down = false),
       onTapUp: (_) => setState(() => _down = false),
-      onTap: () {
-        HapticFeedback.selectionClick();
-        widget.onTap();
-      },
+      onTap: widget.onTap,
       child: AnimatedScale(
         scale: _down ? 0.92 : 1,
         duration: motion ? const Duration(milliseconds: 110) : Duration.zero,
