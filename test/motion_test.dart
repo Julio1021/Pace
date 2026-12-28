@@ -81,6 +81,13 @@ Future<void> _run(WidgetTester tester, int ms) async {
   expect(tester.takeException(), isNull);
 }
 
+/// Espera algo que depende do banco de verdade (numa máquina cheia, demora mais).
+Future<void> _until(WidgetTester tester, bool Function() ready) async {
+  for (var i = 0; i < 100 && !ready(); i++) {
+    await _run(tester, 40);
+  }
+}
+
 /// Desmonta e espera os temporizadores acabarem.
 Future<void> _end(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox());
@@ -209,7 +216,7 @@ void main() {
     await _run(tester, 2000);
     expect(find.text('Tudo pronto, Júlio!'), findsOneWidget);
     await tester.tap(find.text('Bora correr'));
-    await _run(tester, 400);
+    await _until(tester, () => _app.profile.name.isNotEmpty);
     expect(_app.profile.name, 'Júlio César');
     expect(_app.profile.level, 'Avançado');
     expect(_app.profile.weeklyGoalKm, 35);
