@@ -562,6 +562,10 @@ void main() {
     Future<void> show(String name, DarkTest? t, PhoneStatus phone, {double height = 1130}) async {
       await tester.runAsync(() => env.app.db.setKv(DarkController.key, t == null ? '' : jsonEncode(t.toJson())));
       await tester.pumpWidget(_wrap(env, DarkScreen(key: ValueKey(name), status: phone)));
+      // Ler o arquivo do teste em andamento são vários passos de disco.
+      for (var i = 0; i < 4; i++) {
+        await _settle(tester);
+      }
       await _shot(tester, '33-$name', height: height);
     }
 

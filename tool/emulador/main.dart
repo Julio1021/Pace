@@ -1,0 +1,145 @@
+// Só para o teste no emulador (tool/emulador/roda.py): o app de verdade, com uma
+// porta local para começar, terminar e consultar o treino sem tocar na tela.
+// Não entra na versão publicada, que é compilada a partir de lib/main.dart.
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter/widgets.dart';
+import 'package:pace/boot.dart';
+import 'package:pace/domain/black_box.dart';
+import 'package:pace/domain/coach.dart';
+import 'package:pace/domain/dark_test.dart';
+import 'package:pace/domain/ghost.dart';
+import 'package:pace/domain/models.dart';
+import 'package:pace/services/native_track.dart';
+import 'package:pace/services/phone.dart';
+import 'package:pace/services/recorder.dart';
+import 'package:pace/services/speech.dart';
+
+const _port = 8787;
+
+int _now() => DateTime.now().millisecondsSinceEpoch;
+
+Future<void> main() async {
+  final born = _now();
+  final said = <Map<String, Object?>>[], played = <Map<String, Object?>>[], errors = <String>[];
+  FlutterError.onError = (d) => errors.add('${d.exceptionAsString()}\n${d.stack}');
+  // ignore: invalid_use_of_visible_for_testing_member
+  Speaker.onDone = (parts, ok) => played.add({'at': _now(), 'ok': ok, 'text': parts.join(' ')});
+  final app = await boot(
+    // ignore: invalid_use_of_visible_for_testing_member
+    onRecorder: (r) => r.onSay = (parts) => said.add({'at': _now(), 'text': parts.join(' ')}),
+  );
+  WidgetsBinding.instance.platformDispatcher.onError = (e, s) {
+    errors.add('$e\n$s');
+    return true;
+  };
+  final rec = app.recorder, state = app.state;
+  final ready = _now();
+  DarkTest? test;
+
+  Future<Object?> run(Uri u) async {
+    final q = u.queryParameters;
+    double n(String k) => double.tryParse(q[k] ?? '') ?? 0;
+    switch (u.path) {
+      case '/situacao':
+        final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+        return {
+          'pid': pid,
+          'nasceu': born,
+          'pronto': ready,
+          'agora': _now(),
+          'estado': rec.state.name,
+          'atividade': rec.activityId,
+          'distancia': rec.distance,
+          'movimento': rec.moving,
+          'pontos': rec.points.length,
+          'parciais': [for (final s in rec.splits) s.sec],
+          'voltas': rec.laps.length,
+          'pausaAuto': rec.autoPaused,
+          'voltouSozinho': rec.woke,
+          'aviso': rec.gpsWarning,
+          'mudo': rec.gpsSilentSec,
+          'localizada': !rec.locationOff,
+          'tela': !(view?.physicalSize.isEmpty ?? true),
+          'vida': WidgetsBinding.instance.lifecycleState?.name,
+          'falou': said,
+          'tocou': played,
+          'erros': errors,
+          'diag': rec.diag.toJson(),
+        };
+      case '/perfil':
+        await state.saveProfile(const UserProfile(name: 'Júlio', weightKg: 70, heightCm: 175, weeklyGoalKm: 20));
+        await state.db.setKv('intro_mode', 'off');
+        return {'completo': state.profile.isComplete};
+      case '/comecar':
+        await rec.start(RunConfig(
+          goalType: n('meta') > 0 ? GoalType.distance : GoalType.none,
+          goalValue: n('meta'),
+          autoLapM: n('volta'),
+          coachStyle: CoachStyle.energetic,
+          ghost: n('alvo') > 0 ? Ghost.pace(n('alvo')) : null,
+        ));
+        return {'atividade': rec.activityId};
+      case '/pausar':
+        rec.pause();
+      case '/retomar':
+        rec.resume();
+      case '/terminar':
+        final id = await rec.finish();
+        await state.reload();
+        rec.clear();
+        final a = id == null ? null : await state.db.getActivity(id);
+        return {
+          'id': id,
+          'status': a?.status,
+          'distancia': a?.distanceM,
+          'movimento': a?.movingSec,
+          'voltas': a?.lapCount,
+          'parciais': [for (final s in id == null ? const <Split>[] : await state.db.getSplits(id)) s.sec],
+          'diagnostico': rec.diag.report(),
+        };
+      case '/descartar':
+        await rec.discard();
+      case '/atividades':
+        return [
+          for (final st in [ActivityStatus.inProgress, ActivityStatus.done])
+            for (final a in await state.db.listActivities(status: st)) {'id': a.id, 'status': a.status, 'distancia': a.distanceM, 'movimento': a.movingSec},
+        ];
+      case '/gravador':
+        final i = await const NativeTrack().info();
+        return {'ligado': i?.on, 'noAr': i?.running, 'sessao': i?.session, 'visto': i?.lastSeen?.millisecondsSinceEpoch, 'arquivo': i?.path};
+      case '/celular':
+        final p = await PhoneStatus.read();
+        return {for (final c in p.checks) c.title: c.ok, 'duraspeed': p.duraSpeed};
+      case '/teste':
+        final now = DateTime.now(), min = n('min').round();
+        final s = 'teste-${now.millisecondsSinceEpoch}';
+        final path = await const NativeTrack().start(s, title: 'Teste da tela apagada', minutes: min);
+        test = DarkTest(session: s, path: path ?? '', from: now, to: now.add(Duration(minutes: min)));
+        return {'arquivo': path};
+      case '/veredito':
+        final t = test;
+        if (t == null) return null;
+        final lines = await BoxReader(t.path).readAll();
+        return DarkResult.of(lines, from: t.from, to: t.to).toJson();
+      default:
+        return {'erro': 'não conheço ${u.path}'};
+    }
+    return {'ok': true};
+  }
+
+  final server = await HttpServer.bind(InternetAddress.loopbackIPv4, _port, shared: true);
+  await for (final req in server) {
+    Object? out;
+    try {
+      out = await run(req.uri);
+    } catch (e, s) {
+      out = {'erro': '$e', 'onde': '$s'};
+    }
+    req.response
+      ..headers.contentType = ContentType('application', 'json', charset: 'utf-8')
+      ..write(jsonEncode(out));
+    await req.response.close();
+  }
+}

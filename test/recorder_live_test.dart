@@ -8,6 +8,7 @@ import 'package:pace/domain/ghost.dart';
 import 'package:pace/domain/models.dart';
 import 'package:pace/services/native_track.dart';
 import 'package:pace/services/recorder.dart';
+import 'package:pace/services/speech.dart';
 
 import 'helpers.dart';
 
@@ -48,6 +49,14 @@ class FakeTrack implements TrackSource {
   Future<void> buzz() async => buzzes++;
 }
 
+/// Sem som nos testes.
+class Mute extends Speaker {
+  @override
+  Future<void> init(String voiceName) async {}
+  @override
+  void say(List<String?> parts) {}
+}
+
 /// Uma corrida de verdade, segundo a segundo: a pessoa anda, o gravador escreve
 /// e o app, se estiver no ar, lê.
 class Stage {
@@ -66,7 +75,7 @@ class Stage {
 
   static Future<Stage> open() async => Stage(await openTestDb());
 
-  Recorder app() => Recorder(db: () => db, weightKg: () => 70, track: track, clock: () => now, autoTick: false)
+  Recorder app() => Recorder(db: () => db, weightKg: () => 70, track: track, clock: () => now, autoTick: false, speaker: Mute())
     ..onSay = (parts) => said.add(parts.join(' '));
 
   Future<void> pass(int seconds, [Recorder? app]) async {

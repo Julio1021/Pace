@@ -130,9 +130,11 @@ class Recorder extends ChangeNotifier {
     this.track = const NativeTrack(),
     DateTime Function()? clock,
     this.autoTick = true,
+    Speaker? speaker,
   })  : _db = db,
         _weightKg = weightKg,
         _defaultStyle = coachStyle ?? (() => CoachStyle.energetic),
+        _speaker = speaker ?? Speaker(),
         _now = clock ?? DateTime.now {
     RunNotification.onAction = (a) {
       if (a != 'toggle') return;
@@ -306,7 +308,7 @@ class Recorder extends ChangeNotifier {
   final _paceWindow = PaceWindow();
   GpsSmoother _smoother = GpsSmoother();
   DateTime? _lastRawTime;
-  final _speaker = Speaker();
+  final Speaker _speaker;
   bool _busy = false;
 
   bool get isActive => state == RecState.running || state == RecState.paused;

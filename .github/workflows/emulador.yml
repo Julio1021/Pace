@@ -1,0 +1,135 @@
+# Teste do gravador num Android de verdade, emulado: corre, derruba o app de
+# propósito e confere o que ficou salvo. Roda só quando pedido na mensagem:
+#   [emulador]                      todos os cenários no Android 12
+#   [emulador: tela|mata_tudo]      só os escolhidos
+name: Teste no emulador
+
+on:
+  push:
+    branches: [design]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: emulador
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: contains(github.event.head_commit.message, '[emulador')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      cenas: ${{ steps.c.outputs.cenas }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: c
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          m = re.search(r"\[emulador(?:: *([^\]]*))?\]", os.environ["MSG"])
+          todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "interrompido", "teste", "tela_do_teste"]
+          pedidas = [x.strip() for x in (m.group(1) or "").split("|") if x.strip()] if m else []
+          inc = []
+          for c in (pedidas or todas + ["mata_tudo@34", "reinicia@34"]):
+              nome, _, api = c.partition("@")
+              inc.append({"cena": nome, "api": int(api or 31)})
+          print("cenas=" + json.dumps({"include": inc}))
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Gerar pastas nativas
+        run: |
+          flutter create --org br.com.julio --project-name pace --platforms=android .
+          python3 tool/setup_platforms.py
+          flutter pub get
+
+      - name: APK de teste
+        run: |
+          set -o pipefail
+          flutter build apk --release -t tool/emulador/main.dart --target-platform android-x64 --build-number=9999 2>&1 | tee compila.txt
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk-teste
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            compila.txt
+
+  cena:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.apk.outputs.cenas) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-teste
+
+      - name: Liberar o acelerador do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Correr e derrubar
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SAIDA: /tmp/saida
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: APK=$(find . -name app-release.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }} 2>&1 | tee /tmp/roda.txt
+
+      - name: Juntar
+        if: always()
+        run: mkdir -p /tmp/saida && cp /tmp/roda.txt /tmp/saida/ 2>/dev/null || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cena-${{ matrix.cena }}-${{ matrix.api }}
+          path: /tmp/saida
+
+  resumo:
+    needs: [apk, cena]
+    if: always() && contains(github.event.head_commit.message, '[emulador')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/tudo
+
+      - name: Guardar na branch "saida-emulador"
+        run: |
+          cd /tmp/tudo
+          rm -f apk-teste/build/app/outputs/flutter-apk/app-release.apk
+          find . -name app-release.apk -delete
+          git init -q -b saida-emulador
+          git -c user.name="github-actions" -c user.email="actions@github.com" add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Emulador ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" saida-emulador

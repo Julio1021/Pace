@@ -11,7 +11,10 @@ import 'state/app_state.dart';
 /// Liga o app. Durante um treino isto também roda sem tela nenhuma, quando o
 /// gravador traz o app de volta depois de o Android encerrá-lo: o treino continua
 /// na hora, e as telas só nascem se a pessoa abrir o app.
-Future<({AppState state, Recorder recorder})> boot() async {
+///
+/// [onRecorder]: só para o teste no emulador (tool/emulador), que acompanha o
+/// treino desde o primeiro instante.
+Future<({AppState state, Recorder recorder})> boot({void Function(Recorder)? onRecorder}) async {
   final binding = WidgetsFlutterBinding.ensureInitialized();
   Intl.defaultLocale = 'pt_BR';
   await initializeDateFormatting('pt_BR');
@@ -21,6 +24,7 @@ Future<({AppState state, Recorder recorder})> boot() async {
     weightKg: () => state.profile.weightForCalc,
     coachStyle: () => state.coachStyle,
   );
+  onRecorder?.call(recorder);
   _whenVisible(
     binding,
     () => runApp(MultiProvider(

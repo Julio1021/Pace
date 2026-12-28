@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:audio_session/audio_session.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:just_audio/just_audio.dart';
@@ -83,6 +84,10 @@ class Speaker {
   bool _busy = false;
   Future<void>? _ready, _readyTts;
 
+  /// Avisa quando uma fala terminou, e se tocou de verdade (teste no emulador).
+  @visibleForTesting
+  static void Function(List<String> parts, bool played)? onDone;
+
   /// Prepara as gravações e, em separado, o leitor do celular (só usado se faltar
   /// alguma): se ele demorar ou não existir, a voz natural não espera.
   Future<void> init(String voiceName) async {
@@ -147,7 +152,8 @@ class Speaker {
         final parts = _queue.removeAt(0);
         try {
           if (_voice == VoiceService.natural && hasAll(parts)) {
-            await _playClips(parts);
+            final played = await _playClips(parts);
+            onDone?.call(parts, played);
           } else {
             await _readyTts?.timeout(const Duration(seconds: 5), onTimeout: () {});
             final tts = _tts;
@@ -161,14 +167,17 @@ class Speaker {
               await session.setActive(false);
             }
           }
-        } catch (_) {}
+        } catch (_) {
+          onDone?.call(parts, false);
+        }
       }
     } finally {
       _busy = false;
     }
   }
 
-  Future<void> _playClips(List<String> parts) async {
+  /// Falso se o tocador travou e a fala foi largada no meio.
+  Future<bool> _playClips(List<String> parts) async {
     final session = await AudioSession.instance;
     await _player.setAudioSources(
       [for (final p in parts) AudioSource.asset('${Speech.dir}${Speech.key(p)}.mp3')],
@@ -176,16 +185,21 @@ class Speaker {
     );
     await _player.seek(Duration.zero, index: 0);
     await session.setActive(true);
+    var done = true;
     try {
       // play() termina quando a lista acaba (ou para); não precisa esperar outro evento.
       unawaited(_player.play());
       await _player.processingStateStream
           .firstWhere((s) => s == ProcessingState.completed)
-          .timeout(const Duration(seconds: 40), onTimeout: () => ProcessingState.completed);
+          .timeout(const Duration(seconds: 40), onTimeout: () {
+        done = false;
+        return ProcessingState.completed;
+      });
       await _player.stop();
     } finally {
       // Devolve o foco: a música volta ao volume normal.
       await session.setActive(false);
     }
+    return done;
   }
 }

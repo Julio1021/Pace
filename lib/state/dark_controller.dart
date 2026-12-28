@@ -75,6 +75,7 @@ class DarkController extends ChangeNotifier {
     _reader = BoxReader(test!.path);
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (_) => _poll());
+    if (!_gone) notifyListeners();
     _poll();
   }
 
