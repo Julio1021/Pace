@@ -759,7 +759,9 @@ class Cena:
             sh(f"settings put global {a} 0")
         self.acende()
         self.abre()
-        time.sleep(20)
+        m = self.ate(lambda: "pace.db" in sh(f"ls /data/data/{PKG}/databases"), 40, 1)
+        self.ok("a versão publicada abriu", m is not None, f"em {m} s")
+        time.sleep(6)
         sh(f"am force-stop {PKG}")
 
         def muda(b):
@@ -776,7 +778,7 @@ class Cena:
 
         self.banco(muda)
         self.abre()
-        time.sleep(15)
+        time.sleep(12)
         self.foto("publicada")
         sh(f"am force-stop {PKG}")
         antes = self.banco()
@@ -844,7 +846,7 @@ def main():
     except Exception as e:
         traceback.print_exc()
         c.ok("rodou até o fim", False, repr(e))
-    if c.c.surdo > 3 or "not found" in adb("shell", "true"):
+    if c.c.surdo > 3 or re.search("not found|no devices|offline", adb("shell", "true")):
         log("o emulador caiu")
         os._exit(3)
     c.grava()
