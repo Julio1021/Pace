@@ -78,7 +78,7 @@ class Stage {
         final w = now.subtract(const Duration(milliseconds: 200));
         final ms = w.millisecondsSinceEpoch;
         if (gps) {
-          final lat = -22.8 + x / 111195, lon = -45.2 + 60 * math.sin(x / 260) / (111195 * math.cos(22.8 * math.pi / 180));
+          final lat = -22.8 + x / 111195, lon = -45.2 + 20 * math.sin(x / 260) / (111195 * math.cos(22.8 * math.pi / 180));
           track.write(w, 'F,$ms,$ms,${lat.toStringAsFixed(7)},${lon.toStringAsFixed(7)},4.0,540.0,3.0,$speed,0.3,0.0,gps,0');
         }
         if (_n % 10 == 0) track.write(w, 'B,$ms,$_n,${gps ? 0 : 20000},9,${gps ? 14 : -1},0,80,$saver,1,${located ? 1 : 0},0');
@@ -89,8 +89,8 @@ class Stage {
 
   void event(String code, String text) => track.write(now, 'E,${now.millisecondsSinceEpoch},$code,$text');
 
-  /// Só o app cai: o gravador continua.
-  Recorder killApp() => app();
+  /// O app nasce de novo, sem lembrar de nada; o que havia está no banco e no arquivo.
+  Recorder reopen() => app();
 
   Future<Activity> openRun() async => (await db.listActivities(status: ActivityStatus.inProgress)).single;
 }
@@ -113,7 +113,7 @@ void main() {
 
     Future<void> fall(int away) async {
       await both(away, dead: true);
-      b = rough.killApp();
+      b = rough.reopen();
       await b.wake();
       expect(b.state, RecState.running);
       expect(b.woke, isTrue);
@@ -156,7 +156,7 @@ void main() {
     await s.pass(60, r);
     s.said.clear();
     await s.pass(700); // passou de 1, 2 km e da meta com o app fora
-    r = s.killApp();
+    r = s.reopen();
     await r.wake();
     await s.pass(3, r);
     expect(r.splits.length, 2);
@@ -179,7 +179,7 @@ void main() {
     s.track.running = true;
     s.event('religado', 'Gravador religado (alarme de segurança)');
     await s.pass(2);
-    r = s.killApp();
+    r = s.reopen();
     s.said.clear();
     await r.wake();
     await s.pass(30, r);
@@ -200,7 +200,7 @@ void main() {
     s.track.running = true;
     s.event('religado', 'Gravador religado (o celular reiniciou)');
     await s.pass(5);
-    r = s.killApp();
+    r = s.reopen();
     await r.wake();
     expect(r.state, RecState.running);
     await s.pass(60, r);
@@ -216,7 +216,7 @@ void main() {
     await s.pass(200); // o app caiu; o gravador seguiu mais um pouco
     s.track.running = false;
     await s.pass(1800);
-    r = s.killApp();
+    r = s.reopen();
     await r.wake();
     expect(r.state, RecState.idle);
     expect(s.track.on, isFalse);
@@ -244,7 +244,7 @@ void main() {
       await s.pass(400, r);
       s.track.running = false;
       await s.pass(900);
-      r = s.killApp();
+      r = s.reopen();
       await r.wake();
       s.track.on = s.track.running = true; // o Android religou o serviço por conta própria
       final a = await s.openRun();
@@ -272,7 +272,7 @@ void main() {
     await s.pass(5, r);
     final d = r.distance, m = r.moving;
     await s.pass(120);
-    r = s.killApp();
+    r = s.reopen();
     await r.wake();
     expect(r.state, RecState.paused);
     expect(r.distance, d);
@@ -290,7 +290,7 @@ void main() {
     await r.start(RunConfig(ghost: Ghost.pace(330), voice: false, voiceEveryKm: 2, type: 'Longão', coachStyle: CoachStyle.gentle));
     await s.pass(300, r);
     final delta = r.ghostDelta;
-    r = s.killApp();
+    r = s.reopen();
     await r.wake();
     expect(r.ghost!.paceSecPerKm, 330);
     expect(r.ghostDelta, delta);
