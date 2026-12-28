@@ -41,6 +41,10 @@ void main() {
     }
     covered(['Corrida iniciada.', 'Corrida pausada.', 'Corrida retomada.', 'Retomando.', 'Pausa automática.',
       'Corrida encerrada.', 'Meta atingida!', 'Tempo', 'Último quilômetro em', 'Pace médio']);
+    // Avisos da gravação.
+    covered(['Pedal retomado.', 'Sem sinal do GPS. O tempo continua contando.', 'GPS de volta.',
+      'A localização do celular foi desligada. Ligue de novo para continuar gravando.',
+      'A economia de bateria está desligando o GPS.']);
     for (var s = 0; s < 6 * 3600; s += 7) {
       covered(Speech.duration(s.toDouble()));
     }

@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import '../../services/phone.dart';
 import '../../services/recorder.dart';
 import '../../services/run_notification.dart';
 import '../../state/app_state.dart';
@@ -402,8 +403,10 @@ class _MapView extends StatelessWidget {
       );
 }
 
-/// Um lugar só para o que muda: a fala do Guará, o placar do fantasma ou o
-/// aviso de notificação. Assim os números nunca pulam de lugar.
+const _slotText = TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white);
+
+/// Um lugar só para o que muda: a fala do Guará, o placar do fantasma ou um aviso
+/// que pede ajuste no celular. Assim os números nunca pulam de lugar.
 class _Slot extends StatelessWidget {
   final Recorder rec;
   final bool notifOff;
@@ -420,6 +423,22 @@ class _Slot extends StatelessWidget {
         leading: GuaraHead(size: 46, face: (rec.goalProgress ?? 0) >= 1 ? GuaraFace.happy : GuaraFace.calm),
         child: Text(msg, maxLines: 3, style: const TextStyle(fontSize: 16, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white)),
       );
+    } else if (rec.locationOff) {
+      child = _Capsule(
+        key: const ValueKey('localizacao'),
+        color: const Color(0xFF4A2A10),
+        leading: const Icon(Icons.location_off_rounded, color: PaceColors.youBright),
+        trailing: TextButton(onPressed: () => PhoneStatus.open('location'), child: const Text('Ligar')),
+        child: const Text('A localização do celular está desligada. Sem ela a distância não conta.', style: _slotText),
+      );
+    } else if (rec.saverCuts && (rec.gpsSilentSec ?? 0) >= 8) {
+      child = _Capsule(
+        key: const ValueKey('economia'),
+        color: const Color(0xFF4A2A10),
+        leading: const Icon(Icons.battery_alert_rounded, color: PaceColors.youBright),
+        trailing: TextButton(onPressed: () => PhoneStatus.open('saver'), child: const Text('Desligar')),
+        child: const Text('A economia de bateria está desligando o GPS.', style: _slotText),
+      );
     } else if (rec.ghost != null) {
       child = _GhostBoard(key: const ValueKey('fantasma'), rec: rec);
     } else if (notifOff) {
@@ -427,8 +446,7 @@ class _Slot extends StatelessWidget {
         key: const ValueKey('aviso'),
         leading: const Icon(Icons.notifications_off_rounded, color: PaceColors.youBright),
         trailing: TextButton(onPressed: onNotif, child: const Text('Ativar')),
-        child: const Text('Ative as notificações para ver o treino com a tela bloqueada.',
-            style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white)),
+        child: const Text('Ative as notificações para ver o treino com a tela bloqueada.', style: _slotText),
       );
     } else {
       child = const SizedBox(key: ValueKey('vazio'), width: double.infinity);
@@ -619,7 +637,8 @@ class _Side extends StatelessWidget {
 /// Linha de aviso do GPS na tela da corrida.
 String? _gpsLine(Recorder rec) {
   final silent = rec.gpsSilentSec;
-  if (silent != null && silent >= 8) return 'Sem GPS há $silent s, reconectando';
+  if (rec.locationOff) return 'Localização desligada';
+  if (silent != null && silent >= 8) return 'Sem GPS há $silent s, procurando';
   final noFix = rec.gpsNoFixSec;
   if (noFix != null && noFix >= 15) {
     return rec.rescueMode ? 'Sinal fraco, modo resgate ligado' : 'Sinal de GPS fraco há $noFix s';

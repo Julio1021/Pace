@@ -286,6 +286,9 @@ class Recorder extends ChangeNotifier {
   /// A localização do celular está desligada.
   bool get locationOff => !_located;
 
+  /// A economia de bateria está num modo que cala o GPS com a tela apagada.
+  bool get saverCuts => _saverCuts;
+
   /// Já avisou por voz que o GPS sumiu (até ele voltar).
   bool _gpsLost = false;
 
