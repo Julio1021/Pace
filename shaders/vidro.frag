@@ -58,6 +58,8 @@ vec3 behind(vec2 at) {
 vec3 milk(vec3 b, float tone, float shade) {
   float m = max(b.r, max(b.g, b.b));
   vec3 lost = (vec3(m) - b) / (m + 0.32);
+  // Cor muito viva não pesa mais que as outras.
+  lost /= 1.0 + 0.8 * max(lost.r, max(lost.g, lost.b));
   float dim = 1.0 - dot(b, vec3(0.30, 0.59, 0.11));
   return -lost * tone - vec3(0.95, 0.72, 0.80) * dim * shade;
 }
@@ -135,17 +137,19 @@ void main() {
     // ---- gema: cor própria, levemente convexa; a luz entra por cima e se junta
     // embaixo, como numa bala de vidro
     vec3 tint = uTint.rgb;
-    vec2 n = outward(c, half_, r);
+    // O volume usa um contorno mais redondo que o da peça: sem isso, barras de
+    // cantos pequenos ganham um vinco em cada quina.
+    vec2 n = outward(c, half_, r), soft = outward(c, half_, min(half_.x, half_.y));
     float shadow = 0.46 * pow(smoothstep(13.0, -6.0, box(c - vec2(0.0, thick + 5.0), half_ - vec2(3.0), r)), 1.3);
     vec3 halo = tint * 0.34 * mix(0.55, 1.0, night) * pow(smoothstep(18.0, -8.0, box(c - vec2(0.0, thick + 7.0), half_ - 6.0, r)), 1.5) * power;
     float hm = max(halo.r, max(halo.g, halo.b));
     o = vec4(halo, max(shadow * mix(0.42, 1.0, night), hm * (1.0 - night)));
     o = mix(o, vec4(tint * mix(0.76, 0.50, tw), 1.0), wall);
     vec3 f = mix(tint + (1.0 - tint) * 0.22, tint * 0.96, smoothstep(0.0, 0.75, v));
-    f += (tint * 0.45 + 0.10) * 0.55 * exp(-e / (bevel * 0.9)) * max(n.y, 0.0) * (1.0 - tint * 0.6);
-    float lit = max(dot(n, normalize(L.xy)), 0.0);
+    f += (tint * 0.45 + 0.10) * 0.55 * exp(-e / (bevel * 0.9)) * sq(max(soft.y, 0.0)) * (1.0 - tint * 0.6);
+    float lit = max(dot(n, normalize(L.xy)), 0.0), wash = max(dot(soft, normalize(L.xy)), 0.0);
     f += (1.0 - f) * 0.66 * exp(-sq((e - 0.75 * px) / px)) * lit * lit;
-    f += (1.0 - f) * 0.16 * exp(-e / (bevel * 0.7)) * lit;
+    f += (1.0 - f) * 0.16 * exp(-e / (bevel * 0.7)) * wash;
     o = mix(o, vec4(f, 1.0), inside);
     fragColor = o * cover + vec4(vec3(g), 0.0) * max(inside, wall);
     return;
@@ -196,11 +200,11 @@ void main() {
     // A beirada da folha é vidro limpo: um lábio curvo em que a paisagem aparece,
     // com um fio de luz por dentro, onde começa o leitoso.
     if (sheet) {
-      float up = 1.0 - smoothstep(r * 0.6, r * 1.7, p.y);
+      float up = smoothstep(0.0, 0.70, -n.y); // some na curva dos cantos
       float lip = 1.0 - smoothstep(bevel - 1.5, bevel + 1.5, e);
       f -= vec3(0.10, 0.07, 0.075) * exp(-max(e - bevel, 0.0) / 9.0) * up;
       f = mix(f, mix(mix(b, edge, 0.42), vec3(1.0), 0.22 + 0.26 * x), lip * up);
-      f = mix(f, vec3(1.0), 0.62 * exp(-sq((e - bevel - 0.4) / 0.9)) * up * max(-n.y, 0.35));
+      f = mix(f, vec3(1.0), 0.62 * exp(-sq((e - bevel - 0.4) / 0.9)) * up);
     }
 
     if (e < 64.0) {

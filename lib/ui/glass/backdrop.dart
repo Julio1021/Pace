@@ -135,8 +135,7 @@ class Backdrop extends ChangeNotifier {
   }
 }
 
-/// Paisagem da hora, feita só com as cores dela: céu, serra, árvores floridas,
-/// trilha e lago.
+/// Paisagem da hora, feita só com as cores dela: céu, serra, mata e lago.
 class HourBackdrop extends Backdrop {
   Object? _key;
 
@@ -167,20 +166,17 @@ Uint8List hourScene(SkyInfo sky, int rows) {
     (0.00, l.top),
     (0.20, l.mid),
     (0.36, l.low),
-    (0.46, Color.lerp(l.ridge, l.low, 0.4)!),
-    (0.56, l.grass),
-    (0.66, lit(0xFFB98A5E)), // a trilha
-    (0.76, l.grass),
-    (0.90, Color.lerp(l.water, l.mid, 0.35)!),
-    (1.00, Color.lerp(l.water, l.top, 0.4)!),
+    (0.50, Color.lerp(l.ridge, l.low, 0.35)!),
+    (0.66, Color.lerp(l.grass, l.mid, 0.25)!),
+    (0.80, l.grass),
+    (0.92, Color.lerp(l.water, l.mid, 0.4)!),
+    (1.00, Color.lerp(l.water, l.top, 0.5)!),
   ];
-  // Sol, ipês, hortênsias e o céu no lago: onde, tamanho, cor e força.
+  // O sol, um ipê florido de um lado e o céu no lago: onde, tamanho, cor e força.
   final spots = <(double, double, double, Color, double)>[
-    (sky.bodyAt.x, 0.08 + 0.26 * sky.bodyAt.y, 0.22, l.sun, 0.5 * l.glow),
-    (0.88, 0.50, 0.17, lit(0xFFF4C21F), 0.80),
-    (0.08, 0.53, 0.16, lit(0xFFE77DB4), 0.70),
-    (0.60, 0.61, 0.10, lit(0xFF6D7BE8), 0.55),
-    (0.30, 0.87, 0.24, l.mid, 0.35),
+    (sky.bodyAt.x, 0.06 + 0.24 * sky.bodyAt.y, 0.26, l.sun, 0.55 * l.glow),
+    (0.96, 0.58, 0.22, lit(0xFFF1CB4B), 0.42),
+    (0.20, 0.86, 0.30, l.mid, 0.30),
   ];
   final out = Uint8List(w * rows * 4);
   var i = 0;

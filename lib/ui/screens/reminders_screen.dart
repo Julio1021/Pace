@@ -50,7 +50,6 @@ class RemindersScreen extends StatelessWidget {
       children: [
         const SectionTitle('Hora de correr', top: 24),
         SettingGroup(
-          indent: SettingGroup.gems,
           children: [
             SettingSwitch(
               leading: const GemIcon(Icons.directions_run_rounded, Bloom.guara),

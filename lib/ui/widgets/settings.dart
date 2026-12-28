@@ -216,8 +216,6 @@ class SheetBody extends StatelessWidget {
                     decoration: GlassDeco(GlassSpec.well(night: Pal.of(context).dark, tint: const Color(0x3351645D))),
                   ),
                 )
-              else
-                const SizedBox(height: 14),
               if (title != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),
@@ -227,7 +225,8 @@ class SheetBody extends StatelessWidget {
               Flexible(
                 child: FadeEdges(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(20, 6, 20, footer == null ? 24 + mq.padding.bottom : 22),
+                    // Sem puxador nem título, o conteúdo pendura na borda da folha.
+                    padding: EdgeInsets.fromLTRB(20, handle || title != null || header != null ? 6 : 0, 20, footer == null ? 24 + mq.padding.bottom : 22),
                     child: child,
                   ),
                 ),

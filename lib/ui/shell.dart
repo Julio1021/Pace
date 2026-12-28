@@ -215,15 +215,23 @@ class PaceNavBar extends StatelessWidget {
     final sport = context.watch<AppState>().sport;
     final below = MediaQuery.paddingOf(context).bottom;
     return Padding(
-      padding: EdgeInsets.fromLTRB(12, 8, 12, below + (below > 0 ? 8 : 14)),
+      padding: EdgeInsets.fromLTRB(10, 8, 10, below + (below > 0 ? 8 : 14)),
       child: GlassFloat(
         radius: height / 2,
         child: SizedBox(
           height: height,
           child: LayoutBuilder(builder: (context, c) {
-            const mid = 94.0, edge = 6.0;
+            const mid = 88.0, edge = 7.0;
             final side = (c.maxWidth - edge * 2 - mid) / 4;
-            final (left, wide) = switch (index) { 0 => (edge, side), 1 => (edge + side, side), 2 => (edge + side * 2, mid), 3 => (edge + side * 2 + mid, side), _ => (edge + side * 3 + mid, side) };
+            // A bolha é um pouco mais larga que o lugar, para o nome não encostar
+            // na curva dela.
+            final (left, wide) = switch (index) {
+              0 => (edge - 2, side + 4),
+              1 => (edge + side - 2, side + 4),
+              2 => (edge + side * 2 - 2, mid + 4),
+              3 => (edge + side * 2 + mid - 2, side + 4),
+              _ => (edge + side * 3 + mid - 2, side + 4),
+            };
             return Stack(
               children: [
                 AnimatedPositioned(
@@ -260,7 +268,7 @@ class PaceNavBar extends StatelessWidget {
         excludeSemantics: true,
         child: SizedBox(
           key: const ValueKey('nav-2'),
-          width: 82,
+          width: 80,
           height: 48,
           child: GlassTap(
             spec: const GlassSpec.gem(PaceColors.go, thick: 3.5),
@@ -298,8 +306,8 @@ class PaceNavBar extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            PaceGlyph(glyph, color: on ? p.mintBar : p.onFloat, solid: on),
-            const SizedBox(height: 4),
+            PaceGlyph(glyph, size: 25, color: on ? p.mintBar : p.onFloat, solid: on),
+            const SizedBox(height: 3),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
               child: FittedBox(
@@ -308,11 +316,11 @@ class PaceNavBar extends StatelessWidget {
                   name,
                   maxLines: 1,
                   textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                  style: TextStyle(fontSize: 12, height: 1.15, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.mintText : p.onFloat),
+                  style: TextStyle(fontSize: 11.5, height: 1.15, letterSpacing: -0.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.mintText : p.onFloat),
                 ),
               ),
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 4),
           ],
         ),
       ),
