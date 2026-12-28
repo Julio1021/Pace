@@ -124,8 +124,8 @@ abstract final class Hood {
     at(840, 924, () => tree(k, 882, 1.25, 21));
     at(890, 1240, () {
       pond(k, 906, 326);
-      _capybara(k, 972, 1);
-      _capybara(k, 934, 0.62);
+      capybara(k, 972, 1);
+      capybara(k, 934, 0.62);
     });
     at(1140, 1180, () => globe(k, 1160));
     at(1200, 1322, () => _footbridge(k, 1206, 110));
@@ -555,7 +555,7 @@ abstract final class Hood {
     g.restore();
   }
 
-  static void _capybara(Brush k, double x, double s) {
+  static void capybara(Brush k, double x, double s) {
     final g = k.g;
     final body = k.t(const Color(0xFFA87448)), dark = k.t(const Color(0xFF7E5232)), back = k.t(const Color(0xFFC08D5E));
     g.save();

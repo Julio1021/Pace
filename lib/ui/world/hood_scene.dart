@@ -133,7 +133,12 @@ class _HoodLifePainter extends CustomPainter {
   final double ground, scale;
   final double Function() cam;
   final ValueListenable<double> sec;
-  _HoodLifePainter(this.look, this.ground, this.scale, this.cam, this.sec, Listenable? tick) : super(repaint: tick == null ? sec : Listenable.merge([sec, tick]));
+
+  /// Onde a câmera estava na montagem: parada, ela só muda com a tela.
+  final double _at;
+  _HoodLifePainter(this.look, this.ground, this.scale, this.cam, this.sec, Listenable? tick)
+      : _at = cam(),
+        super(repaint: tick == null ? sec : Listenable.merge([sec, tick]));
 
   @override
   void paint(Canvas g, Size s) {
@@ -148,5 +153,5 @@ class _HoodLifePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_HoodLifePainter o) => o.look != look || o.ground != ground || o.scale != scale;
+  bool shouldRepaint(_HoodLifePainter o) => o.look != look || o.ground != ground || o.scale != scale || o._at != _at;
 }

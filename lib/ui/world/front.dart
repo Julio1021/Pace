@@ -169,68 +169,76 @@ void _lamp(Brush k) {
   k.rr(18, -107, 10, 2.2, 1, const Color(0xFFFFFAE8).withValues(alpha: 0.5 + 0.5 * n));
 }
 
-/// O parque à frente de quem vai correr: caminho de terra entre árvores altas,
-/// com o lago e o coreto mais adiante.
+/// O parque à frente de quem vai correr: o caminho de terra contorna o lago das
+/// capivaras, com o coreto do lado de fora da curva.
 void paintParkFront(Canvas g, Size size, double yH, Brush k) {
   final l = k.l, p = _Ground(size.width, size.height, yH), s = p.s;
-  double bend(double z) => 0.62 * math.pow(((z - 2.6) / 16).clamp(0.0, 1.0), 1.15);
-
-  final lakeAt = Offset(p.x(2.6, 6.2) - 150 * s, p.y(6) + 16 * s);
-  g.save();
-  g.translate(lakeAt.dx, lakeAt.dy);
-  g.scale(s);
-  Hood.pond(k, 0, 300);
-  g.restore();
-  _stand(g, p, -1.95, 7.2, 0.80 * s, () => Hood.bandstand(k, 0));
+  // O caminho no chão: reto até [z0] e depois um arco de raio [r] para a direita.
+  const z0 = 3.3, r = 8.2, sweep = 1.38, near = 0.86, half = 0.62;
+  double mid(double z) {
+    if (z <= z0) return 0;
+    final d = math.min(z - z0, r * 0.985);
+    return r - math.sqrt(r * r - d * d);
+  }
 
   Path trail(double o) {
-    const n = 48;
-    double z(int i) => 1 / (1 - i / n * 0.985);
-    final path = Path();
+    const n = 90, start = z0 - near;
+    final left = <Offset>[], right = <Offset>[];
     for (var i = 0; i <= n; i++) {
-      final x = p.x(-0.62 * o + bend(z(i)), z(i)), y = p.y(z(i));
-      i == 0 ? path.moveTo(x, y) : path.lineTo(x, y);
+      final t = (start + r * sweep) * math.pow(i / n, 1.5);
+      final a = t < start ? 0.0 : math.min((t - start) / r, sweep);
+      final cx = r * (1 - math.cos(a)), cz = t < start ? near + t : z0 + r * math.sin(a);
+      final nx = math.cos(a) * half * o, nz = -math.sin(a) * half * o;
+      left.add(Offset(p.x(cx - nx, cz - nz), p.y(cz - nz)));
+      right.add(Offset(p.x(cx + nx, cz + nz), p.y(cz + nz)));
     }
-    for (var i = n; i >= 0; i--) {
-      path.lineTo(p.x(0.62 * o + bend(z(i)), z(i)), p.y(z(i)));
-    }
-    return path..close();
+    return Path()..addPolygon([...left, ...right.reversed], true);
   }
+
+  // Bosque do fundo.
+  for (var i = 0; i < 15; i++) {
+    final z = 15 + 7 * hash01(i + 60), u = -12 + i * 1.75 + hash01(i + 61);
+    _stand(g, p, u, z, 1, () => Hood.tree(k, 0, (8.6 + 2.2 * hash01(i + 62)) / z * s, i * 7 + 3, pal: i % 3 == 0 ? Hood.leaf : Hood.deep, far: 0.46));
+  }
+  g.save();
+  g.translate(p.x(1.62, 6.6), p.y(6.3) + 15 * s);
+  g.scale(s, s * 1.15);
+  Hood.pond(k, 0, 300);
+  g.restore();
+  _stand(g, p, 0.18, 9.4, 0.70 * s, () => Hood.bandstand(k, 0));
 
   k.path(trail(1.09), mixC(l.grass, k.t(const Color(0xFF6B5236)), 0.45));
   k.fade(trail(1), yH, size.height,
       [mixC(k.t(const Color(0xFFE6CFA4)), l.mist, 0.3), k.t(const Color(0xFFBFA07A)), k.t(const Color(0xFF7F684D))], const [0, 0.28, 1]);
   for (var i = 0; i < 120; i++) {
-    final z = 1 / (1 - hash01(i + 400) * 0.9), u = (hash01(i + 500) * 2 - 1) * 0.55;
-    k.oval(p.x(u + bend(z), z), p.y(z), (4 + 5 * hash01(i)) / z * s, 2.4 / z * s, k.t(i.isOdd ? const Color(0xFF6E5A42) : const Color(0xFFD9BE94)));
+    final z = 1 / (1 - hash01(i + 400) * 0.86), u = (hash01(i + 500) * 2 - 1) * 0.52;
+    k.oval(p.x(u + mid(z), z), p.y(z), (4 + 5 * hash01(i)) / z * s, 2.4 / z * s, k.t(i.isOdd ? const Color(0xFF6E5A42) : const Color(0xFFD9BE94)));
   }
   // Pétalas na beira do caminho.
   for (var i = 0; i < 26; i++) {
     final z = 1 / (1 - hash01(i + 700) * 0.8), u = (i.isOdd ? 1 : -1) * (0.40 + 0.24 * hash01(i + 800));
-    k.oval(p.x(u + bend(z), z), p.y(z), 7 / z * s, 3.4 / z * s, k.t(i % 3 == 0 ? Hood.pink[1] : Hood.yellow[1]));
+    k.oval(p.x(u + mid(z), z), p.y(z), 7 / z * s, 3.4 / z * s, k.t(i % 3 == 0 ? Hood.pink[1] : Hood.yellow[1]));
   }
 
-  // Árvores altas dos dois lados, do longe para o perto.
-  final trees = [
-    for (var i = 0; i < 8; i++)
-      for (final d in const [-1.0, 1.0]) (z: 2.75 * math.pow(1.25, i) + (d > 0 ? 0.3 : 0), d: d, i: i),
-  ]..sort((a, b) => b.z.compareTo(a.z));
-  for (final e in trees) {
-    if (e.z > 13) continue;
-    final d = e.d, i = e.i, sc = 6.6 / e.z * s, far = p.far(e.z, 16, 0.5);
-    _stand(g, p, d * (1.30 + 0.42 * hash01(i * 3 + d + 8)), e.z, 1, () {
-      if ((i + (d > 0 ? 2 : 0)) % 4 == 1) {
-        Hood.ipe(k, 0, sc * 0.95, i * 9 + d + 20, i.isEven ? Hood.yellow : Hood.pink, far: far * 0.6);
-      } else {
-        Hood.tree(k, 0, sc * (1 + 0.18 * hash01(i + d)), i * 13 + d * 3 + 40, pal: i.isOdd ? Hood.leaf : Hood.deep, far: far);
-      }
+  // Árvores que acompanham a curva, do longe para o perto.
+  for (final (z, d, kind, seed) in const [
+    (10.6, 1.35, 0, 107), (8.8, 1.50, 3, 95), (7.4, -2.15, 1, 58), (6.1, -1.80, 3, 49), (5.0, -1.72, 0, 37), //
+    (4.1, -1.50, 1, 25), (3.35, -1.62, 2, 12), (3.0, 1.70, 0, 71), (2.75, -1.46, 0, 3),
+  ]) {
+    final sc = 6.6 / z * s, far = p.far(z, 16, 0.5);
+    _stand(g, p, mid(z) + d, z, 1, () {
+      kind > 1
+          ? Hood.ipe(k, 0, sc * 0.95, seed, kind == 2 ? Hood.yellow : Hood.pink, far: far * 0.6)
+          : Hood.tree(k, 0, sc * (1 + 0.18 * hash01(seed)), seed, pal: kind == 1 ? Hood.leaf : Hood.deep, far: far);
     });
   }
-  for (var i = 4; i >= 0; i--) {
-    final d = i.isOdd ? 1.0 : -1.0, z = 2.9 * math.pow(1.45, i);
-    _stand(g, p, d * 0.80 + bend(z), z, 4.6 / z * s, () => Hood.globe(k, 0));
+  for (final (z, u, m) in const [(4.95, 2.02, 0.60), (4.85, 1.60, 0.38)]) {
+    _stand(g, p, mid(z) + u, z, 6.2 / z * s, () => Hood.capybara(k, 0, m));
   }
-  _stand(g, p, 0.80, 3.3, 4.2 / 3.3 * s, () => Hood.bench(k, 0));
+  for (final (z, d) in const [(6.9, 0.84), (4.7, -0.84), (3.35, 1.04)]) {
+    _stand(g, p, mid(z) + d, z, 4.6 / z * s, () => Hood.globe(k, 0));
+  }
+  _stand(g, p, -1.02, 3.0, 4.2 / 3.0 * s, () => Hood.bench(k, 0));
 }
 
 /// A estrada do pedal: asfalto entre campos, faixa amarela e árvores soltas.

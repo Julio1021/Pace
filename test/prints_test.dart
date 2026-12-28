@@ -270,17 +270,21 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('02b Guará do Início em cada humor', (tester) async {
-    final n = DateTime.now();
+    // O último sábado: a semana já tem corridas.
+    final today = DateTime.now();
+    final n = today.subtract(Duration(days: (today.weekday - DateTime.saturday) % 7));
     final day = DateTime(n.year, n.month, n.day, 10);
+    final sun = SunTimes.of(n, SkyInfo.defaultLat, SkyInfo.defaultLon);
     final cases = <String, (DateTime, double)>{
       'a-acenando': (day, 200),
       'b-comemorando': (day, 20),
       'c-chamando': (day.add(const Duration(days: 15)), 20),
       'd-dormindo': (DateTime(n.year, n.month, n.day, 23), 20),
-      'e-amanhecer': (DateTime(n.year, n.month, n.day, 5, 50), 120),
-      'f-entardecer': (DateTime(n.year, n.month, n.day, 18, 10), 64),
-      'g-sem-meta': (DateTime(n.year, n.month, n.day, 15), 0),
-      'h-comeco': (DateTime(n.year, n.month, n.day, 8), 420),
+      'e-amanhecer': (sun.sunrise.add(const Duration(minutes: 15)), 90),
+      'f-entardecer': (sun.sunset.subtract(const Duration(minutes: 30)), 45),
+      'g-sem-meta': (sun.sunrise.add(const Duration(hours: 6)), 0),
+      'h-comeco': (sun.sunrise.add(const Duration(hours: 3)), 420),
+      'i-na-reta': (sun.sunrise.add(const Duration(hours: 9)), 31),
     };
     for (final e in cases.entries) {
       HomeScreen.clock = () => e.value.$1;
