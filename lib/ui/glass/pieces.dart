@@ -169,17 +169,19 @@ class _SwitchPainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size s) {
-    Glass.paint(g, s, GlassSpec.well(night: night, tint: Color.lerp(const Color(0x3351645D), const Color(0x0012B886), v)));
-    void at(double x, double y, Size size, GlassSpec spec) {
+    // O gel enche o rebaixo todo; a sombra da beirada cai por cima dele.
+    if (v > 0) {
       g.save();
-      g.translate(x, y);
-      Glass.paint(g, size, spec);
+      g.clipRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2)));
+      Glass.paint(g, s, GlassSpec.gem(night ? PaceColors.mintBright : const Color(0xFF14C790), thick: 0, power: 0, cover: v, night: night));
       g.restore();
     }
-
-    if (v > 0) at(1.5, 1.5, Size(s.width - 3, s.height - 3), GlassSpec.gem(night ? PaceColors.mintBright : const Color(0xFF14C790), thick: 0, power: 0.4 * v, cover: v, night: night));
+    Glass.paint(g, s, GlassSpec.well(night: night, tint: const Color(0xFF51645D).withValues(alpha: 0.2 * (1 - v))));
     const d = 25.0;
-    at(3.5 + (s.width - 7 - d) * v, (s.height - d) / 2 - 1, const Size.square(d), const GlassSpec.blade(thick: 2));
+    g.save();
+    g.translate(3.5 + (s.width - 7 - d) * v, (s.height - d) / 2 - 1);
+    Glass.paint(g, const Size.square(d), const GlassSpec.blade(thick: 2));
+    g.restore();
   }
 
   @override

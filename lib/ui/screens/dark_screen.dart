@@ -150,7 +150,8 @@ class _TestCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final t = test.test, r = t?.result;
     return Slab(
-      padding: const EdgeInsets.fromLTRB(20, 20, 20, 20),
+      // O botão de texto do fim já tem folga embaixo.
+      padding: EdgeInsets.fromLTRB(20, 20, 20, t == null ? 22 : 10),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -63,7 +63,7 @@ class Slab extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
         data: nightTheme,
         child: GlassPiece(
-          spec: GlassSpec(GlassKind.pane, radius: radius, night: true),
+          spec: GlassSpec(GlassKind.pane, radius: radius, night: true, smoked: true),
           padding: padding,
           onTap: onTap,
           child: DefaultTextStyle.merge(style: const TextStyle(color: Color(0xFFF2FAF6)), child: child),

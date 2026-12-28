@@ -261,12 +261,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 KeyedSubtree(key: _stageKey, child: _stage(b)),
-                Stack(
-                  children: [
-                    const Positioned(top: 0, left: 0, right: 0, height: 40, child: ColoredBox(color: PaceColors.bgDark)),
-                    GlassSheet(padding: EdgeInsets.fromLTRB(20, 26, 20, 40 + MediaQuery.paddingOf(context).bottom), child: _sheet(b)),
-                  ],
-                ),
+                GlassSheet(padding: EdgeInsets.fromLTRB(20, 32, 20, 40 + MediaQuery.paddingOf(context).bottom), child: _sheet(b)),
               ],
             ),
           ),
@@ -340,13 +335,24 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
     final top = MediaQuery.paddingOf(context).top + 56;
     return Theme(
       data: nightTheme,
-      child: DecoratedBox(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(center: Alignment(0, -0.1), radius: 1.05, colors: [Color(0xFF16473A), PaceColors.bgDark]),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          // O escuro continua um pouco abaixo, por trás dos cantos da folha.
+          const Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: -40,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: RadialGradient(center: Alignment(0, -0.13), radius: 1.05, colors: [Color(0xFF16473A), PaceColors.bgDark]),
+              ),
+            ),
+          ),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
             Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: _headline(a, profile != null)),
             if (profile != null) ...[
               LayoutBuilder(builder: (context, c) {
@@ -360,8 +366,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
               ),
             ] else
               const SizedBox(height: 28),
-          ],
-        ),
+            ],
+          ),
+        ],
       ),
     );
   }

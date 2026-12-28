@@ -24,7 +24,6 @@ class StartButton extends StatefulWidget {
 
 class _StartButtonState extends State<StartButton> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 2600));
-  bool _down = false;
 
   @override
   void didChangeDependencies() {
@@ -44,65 +43,78 @@ class _StartButtonState extends State<StartButton> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final motion = motionOn(context);
     return Semantics(
       button: true,
       label: widget.semantics,
       onTap: widget.onTap,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: (_) => setState(() => _down = true),
-        onTapCancel: () => setState(() => _down = false),
-        onTapUp: (_) => setState(() => _down = false),
-        onTap: widget.onTap,
-        child: SizedBox.square(
-          dimension: StartButton.box,
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              if (motion)
-                Positioned.fill(
-                  child: RepaintBoundary(child: CustomPaint(painter: _WavePainter(_c))),
-                ),
-              AnimatedScale(
-                scale: _down ? 0.95 : 1,
-                duration: const Duration(milliseconds: 110),
-                child: SizedBox.square(
+      child: Press(
+        builder: (context, v, touch) => GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: (_) => touch(true),
+          onTapCancel: () => touch(false),
+          onTapUp: (_) => touch(false),
+          onTap: widget.onTap,
+          child: SizedBox.square(
+            dimension: StartButton.box,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                if (motionOn(context))
+                  Positioned.fill(
+                    child: RepaintBoundary(child: CustomPaint(painter: _WavePainter(_c))),
+                  ),
+                SizedBox.square(
                   dimension: 172,
                   child: Stack(
                     alignment: Alignment.center,
                     children: [
-                      Positioned.fill(child: CustomPaint(painter: _DiscPainter(widget.progress.clamp(0.0, 1.0)))),
-                      SizedBox(
-                        width: 102,
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar', style: wideStyle(23, color: PaceColors.onVivid, height: 1.1))),
-                            if (widget.caption.isNotEmpty) ...[
-                              const SizedBox(height: 3),
-                              SizedBox(
-                                width: 88,
-                                child: FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  child: Text(widget.caption, maxLines: 1, style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w700, color: PaceColors.onVivid)),
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                      // Um aro de vidro grosso; a rotatória fica cavada nele.
+                      const Positioned.fill(child: GlassLayer(GlassSpec(GlassKind.float, radius: 99, thick: 5, bevel: 5))),
+                      Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _RoadPainter(widget.progress.clamp(0.0, 1.0))))),
+                      _stone(4.2 * v),
                     ],
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  /// A pedra laranja do meio, que afunda no toque.
+  Widget _stone(double by) => Transform.translate(
+        offset: Offset(0, by - 2),
+        child: DecoratedBox(
+          decoration: GlassDeco(const GlassSpec.gem(PaceColors.go, thick: 5.5).press(by)),
+          child: SizedBox.square(
+            dimension: 114,
+            child: Center(
+              child: SizedBox(
+                width: 100,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(fit: BoxFit.scaleDown, child: Text('Iniciar', style: wideStyle(23, color: PaceColors.onVivid, height: 1.1))),
+                    if (widget.caption.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      SizedBox(
+                        width: 86,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(widget.caption, maxLines: 1, style: const TextStyle(fontSize: 13, height: 1.15, fontWeight: FontWeight.w700, color: PaceColors.onVivid)),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
 }
 
 class _WavePainter extends CustomPainter {
@@ -126,20 +138,20 @@ class _WavePainter extends CustomPainter {
   bool shouldRepaint(_WavePainter o) => false;
 }
 
-class _DiscPainter extends CustomPainter {
+/// A rua em volta da pedra: asfalto cavado no vidro, a faixa tracejada e, por
+/// cima dela, o quanto da semana já foi.
+class _RoadPainter extends CustomPainter {
   final double progress;
-  _DiscPainter(this.progress);
+  _RoadPainter(this.progress) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
     final c = s.center(Offset.zero), r = s.width / 2;
-    g.drawCircle(c + const Offset(0, 9), r - 2, Paint()
-      ..color = const Color(0x5204231A)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
-    g.drawCircle(c, r, Paint()..color = Colors.white);
-    g.drawCircle(c, r - 6, Paint()..color = const Color(0xFF3B4A51));
+    g.save();
+    g.translate(6, 6);
+    Glass.paint(g, Size.square(s.width - 12), const GlassSpec.well(tint: Color(0xFF3B4A51)));
+    g.restore();
     final ring = Rect.fromCircle(center: c, radius: r - 17);
-    // Faixa tracejada da rotatória.
     final dash = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2
@@ -161,9 +173,8 @@ class _DiscPainter extends CustomPainter {
           ..color = PaceColors.mintBright,
       );
     }
-    g.drawCircle(c, r - 28, Paint()..color = PaceColors.go);
   }
 
   @override
-  bool shouldRepaint(_DiscPainter o) => o.progress != progress;
+  bool shouldRepaint(_RoadPainter o) => o.progress != progress;
 }

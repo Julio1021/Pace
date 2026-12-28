@@ -221,16 +221,17 @@ class PaceNavBar extends StatelessWidget {
         child: SizedBox(
           height: height,
           child: LayoutBuilder(builder: (context, c) {
-            const mid = 88.0, edge = 7.0;
+            const mid = 92.0, edge = 7.0;
             final side = (c.maxWidth - edge * 2 - mid) / 4;
             // A bolha é um pouco mais larga que o lugar, para o nome não encostar
-            // na curva dela.
-            final (left, wide) = switch (index) {
-              0 => (edge - 2, side + 4),
-              1 => (edge + side - 2, side + 4),
-              2 => (edge + side * 2 - 2, mid + 4),
-              3 => (edge + side * 2 + mid - 2, side + 4),
-              _ => (edge + side * 3 + mid - 2, side + 4),
+            // na curva dela, e fica a meio dedo da pedra laranja. Nas pontas ela
+            // acompanha a curva da barra; no meio, tem cantos menos redondos.
+            final (left, wide, round) = switch (index) {
+              0 => (edge - 2, side + 4, 29.0),
+              1 => (edge + side - 2, side + 2, 25.0),
+              2 => (edge + side * 2, mid, 29.0),
+              3 => (edge + side * 2 + mid, side + 2, 25.0),
+              _ => (edge + side * 3 + mid - 2, side + 4, 29.0),
             };
             return Stack(
               children: [
@@ -241,7 +242,10 @@ class PaceNavBar extends StatelessWidget {
                   width: wide,
                   top: 4,
                   bottom: 6,
-                  child: const DecoratedBox(decoration: GlassDeco(GlassSpec.blade(radius: 29))),
+                  child: AnimatedContainer(
+                    duration: motion ? const Duration(milliseconds: 300) : Duration.zero,
+                    decoration: GlassDeco(GlassSpec.blade(radius: round)),
+                  ),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: edge),

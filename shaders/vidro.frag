@@ -18,7 +18,7 @@ uniform vec2 uAt;      // onde ela está na tela
 uniform vec2 uScreen;  // tamanho da tela
 uniform vec2 uTilt;    // inclinação do celular, de -1 a 1
 uniform vec4 uShape;   // cantos, grossura, largura do chanfro, 1 pixel em dp
-uniform vec4 uKind;    // tipo, força da luz, noite (0 ou 1), quanto a face cobre
+uniform vec4 uKind;    // tipo, força da luz, noite (0 não, 1 sim, 2 vidro escuro em página clara), quanto a face cobre
 uniform vec4 uTint;    // cor da peça; o alfa diz quanto ela pinta o vidro
 uniform vec4 uView;    // onde a paisagem desfocada está na tela: x, y, largura, altura
 uniform vec4 uEdge;    // cor da grossura do vidro na luz de agora; a = força do tom na folha
@@ -81,7 +81,7 @@ float ray(vec2 at) {
 void main() {
   vec2 p = FlutterFragCoord().xy;
   float radius = uShape.x, thick = uShape.y, bevel = uShape.z, px = uShape.w;
-  float kind = uKind.x, power = uKind.y, night = uKind.z, cover = uKind.w;
+  float kind = uKind.x, power = uKind.y, night = min(uKind.z, 1.0), smoked = max(uKind.z - 1.0, 0.0), cover = uKind.w;
   vec2 half_ = uSize * 0.5, c = p - half_, at = uAt + p;
   float g = grain(p / px);
 
@@ -174,11 +174,12 @@ void main() {
       float fall = exp(-max(dT, 0.0) / 7.0) * smoothstep(-0.2, 1.0, outward(c - drop, half_, r).y) * leave * power;
       float s = 0.18 * pow(far, 1.4) + 0.10 * near;
       vec4 day = vec4(vec3(0.05, 0.13, 0.12) * s, s) + vec4(mix(edge, uSun.rgb, 0.35), 1.0) * 0.16 * fall;
-      vec4 dark = vec4(edge * 0.16 * fall, clamp(0.50 * pow(far, 1.5) + 0.34 * near, 0.0, 0.9));
+      // Na página clara a sombra do vidro escuro é leve, como a das outras peças.
+      vec4 dark = mix(vec4(edge * 0.16 * fall, clamp(0.50 * pow(far, 1.5) + 0.34 * near, 0.0, 0.9)), vec4(vec3(0.02, 0.09, 0.07) * s * 1.35, s * 1.35), smoked);
       o = mix(day, dark, night);
 
       vec3 wd = mix(mix(edge, vec3(1.0), 0.46), edge * 0.80, pow(tw, 0.8)) + 0.10 * leave * uSun.rgb;
-      vec3 wn = mix(edge * 0.62, edge * 0.20, pow(tw, 0.7)) * (0.40 + 0.95 * leave) * power;
+      vec3 wn = mix(edge * 0.62, edge * mix(0.20, 0.30, smoked), pow(tw, 0.7)) * (0.40 + 0.95 * leave) * power;
       wn += mix(edge, vec3(1.0), 0.5) * 0.35 * leave * exp(-sq(d / (0.9 * px)));
       o = mix(o, vec4(mix(wd, wn, night), 1.0), wall);
     }
@@ -195,7 +196,13 @@ void main() {
     }
     vec3 N = vec3(n * x, sqrt(max(1.0 - x * x, 0.0)));
     vec3 b = behind(at - N.xy * 46.0); // o chanfro entorta o que está atrás
-    vec3 f = sheet ? paper(b) : body + mix(milk(b, mix(0.15, 0.10, tiny) * power, 0.018), b * 0.22 * power, night);
+    vec3 f = sheet ? paper(b) : body + mix(milk(b, mix(0.15, 0.10, tiny) * power, 0.018), b * mix(0.22, 0.12, smoked) * power, night);
+    // Solta sobre o cenário (avisos e trilhos do Correr): deixa ver a paisagem
+    // desfocada, com o mesmo tratamento que a barra dá ao que passa atrás dela.
+    if (kind > 4.5 && cover > 0.995 && night < 0.5) {
+      vec3 clear = 0.549 + vec3(dot(b, vec3(0.64, -0.14, -0.05)), dot(b, vec3(-0.08, 0.58, -0.05)), dot(b, vec3(-0.08, -0.14, 0.67)));
+      f = mix(clear, f, 0.70);
+    }
 
     // A beirada da folha é vidro limpo: um lábio curvo em que a paisagem aparece,
     // com um fio de luz por dentro, onde começa o leitoso.

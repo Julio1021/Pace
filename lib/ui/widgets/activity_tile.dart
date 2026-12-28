@@ -43,7 +43,8 @@ class RunRow extends StatelessWidget {
         child: InkWell(
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: side, vertical: 11),
+          // O número da esquerda já vem centrado na coluna dele, com folga.
+          padding: EdgeInsets.fromLTRB(side, 11, side + 2, 11),
           child: Row(
             children: [
               SizedBox(

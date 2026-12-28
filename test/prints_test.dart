@@ -840,16 +840,17 @@ void main() {
     }
   }, skip: !_enabled);
 
-  // Celular compacto HD+ (360 x 800 pontos), com barra de status alta e os três
-  // botões do Android. As cores das barras saem no log, para conferir o contraste.
+  // Celular compacto HD (360 x 760 pontos), com barra de status alta e os três
+  // botões do Android, que ficam por cima do app. As cores das barras saem no log,
+  // para conferir o contraste.
   testWidgets('70 celular compacto', (tester) async {
     final env = await _makeEnv(tester, years: true);
     addTearDown(tester.view.reset);
     tester.view
-      ..padding = const FakeViewPadding(top: 72)
-      ..viewPadding = const FakeViewPadding(top: 72);
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
     Future<void> shot(String name) async {
-      await _shot(tester, '70-$name', width: 360, height: 752);
+      await _shot(tester, '70-$name', width: 360, height: 760);
       final s = SystemChrome.latestStyle;
       // ignore: avoid_print
       print('BARRAS 70-$name ${s?.statusBarIconBrightness?.name} ${s?.systemNavigationBarColor?.toARGB32().toRadixString(16)} ${s?.systemNavigationBarIconBrightness?.name}');

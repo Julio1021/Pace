@@ -46,7 +46,22 @@ class SettingRow extends StatelessWidget {
   final bool opens;
   final Color? color;
 
-  const SettingRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.onTap, this.opens = false, this.color});
+  /// Folga à direita, quando não é a de sempre.
+  final double? end;
+
+  const SettingRow({super.key, required this.title, this.subtitle, this.leading, this.trailing, this.onTap, this.opens = false, this.color, this.end});
+
+  /// O que está à direita termina junto com o risco entre as linhas (18). Ícones e
+  /// a chave têm folga própria; botões, a área do toque.
+  double get _end => opens
+      ? 10
+      : switch (trailing) {
+          GlassSwitch() || Icon() => 16,
+          ButtonStyleButton() => 6,
+          IconButton() => 3,
+          PopupMenuButton() => 0,
+          _ => 18,
+        };
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +71,7 @@ class SettingRow extends StatelessWidget {
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 60),
         child: Padding(
-          padding: EdgeInsets.fromLTRB(leading is GemIcon ? 15 : 18, 11, 14, 11),
+          padding: EdgeInsets.fromLTRB(leading is GemIcon ? 15 : 18, 11, end ?? _end, 11),
           child: Row(
             children: [
               if (leading != null) ...[leading!, SizedBox(width: leading is GemIcon ? 15 : 14)],
@@ -131,6 +146,7 @@ class SettingChoice<T> extends StatelessWidget {
         final v = await pickChoice<T>(context, title: title, options: options, value: cur.value);
         if (v != null) onChanged(v.value);
       },
+      end: 12,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -210,7 +226,7 @@ class SheetBody extends StatelessWidget {
               if (handle)
                 Center(
                   child: Container(
-                    margin: const EdgeInsets.only(top: 14, bottom: 14),
+                    margin: const EdgeInsets.only(top: 16, bottom: 13),
                     width: 44,
                     height: 5,
                     decoration: GlassDeco(GlassSpec.well(night: Pal.of(context).dark, tint: const Color(0x3351645D))),

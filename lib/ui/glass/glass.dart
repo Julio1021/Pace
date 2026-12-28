@@ -40,10 +40,10 @@ class GlassSpec {
   /// Cor da peça; o alfa diz quanto ela pinta o vidro.
   final Color? tint;
 
-  /// Vidro escuro, para as telas da noite.
-  final bool night;
+  /// Vidro escuro, para as telas da noite; [smoked], numa página clara.
+  final bool night, smoked;
 
-  const GlassSpec(this.kind, {this.radius = Radii.panel, this.thick = 4.5, this.bevel = 7, this.power = 1, this.cover = 1, this.tint, this.night = false});
+  const GlassSpec(this.kind, {this.radius = Radii.panel, this.thick = 4.5, this.bevel = 7, this.power = 1, this.cover = 1, this.tint, this.night = false, this.smoked = false});
 
   const GlassSpec.well({double radius = 99, Color? tint, bool night = false}) : this(GlassKind.well, radius: radius, thick: 0, tint: tint, night: night);
   const GlassSpec.gem(Color color, {double radius = 99, double thick = 3, double power = 1, double cover = 1, bool night = false})
@@ -51,13 +51,13 @@ class GlassSpec {
   const GlassSpec.blade({double radius = 99, double thick = 2.5, double power = 1, Color? tint, bool night = false})
       : this(GlassKind.blade, radius: radius, thick: thick, bevel: 5, power: power, tint: tint, night: night);
 
-  GlassSpec press(double by) => GlassSpec(kind, radius: radius, thick: math.max(0, thick - by), bevel: bevel, power: power, cover: cover, tint: tint, night: night);
+  GlassSpec press(double by) => GlassSpec(kind, radius: radius, thick: math.max(0, thick - by), bevel: bevel, power: power, cover: cover, tint: tint, night: night, smoked: smoked);
 
   @override
   bool operator ==(Object other) =>
-      other is GlassSpec && other.kind == kind && other.radius == radius && other.thick == thick && other.bevel == bevel && other.power == power && other.cover == cover && other.tint == tint && other.night == night;
+      other is GlassSpec && other.kind == kind && other.radius == radius && other.thick == thick && other.bevel == bevel && other.power == power && other.cover == cover && other.tint == tint && other.night == night && other.smoked == smoked;
   @override
-  int get hashCode => Object.hash(kind, radius, thick, bevel, power, cover, tint, night);
+  int get hashCode => Object.hash(kind, radius, thick, bevel, power, cover, tint, night, smoked);
 }
 
 /// O programa do vidro, carregado ao abrir o app.
@@ -97,7 +97,7 @@ class Glass {
     final v = [
       s.width, s.height, o.dx, o.dy, all.width, all.height, t.dx, t.dy, //
       spec.radius, spec.thick, spec.bevel, px ?? pixel,
-      spec.kind.index.toDouble(), spec.power, spec.night ? 1.0 : 0.0, spec.cover,
+      spec.kind.index.toDouble(), spec.power, spec.night ? (spec.smoked ? 2.0 : 1.0) : 0.0, spec.cover,
       c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, c?.a ?? 0,
       view.dx, view.dy, land.area.width, land.area.height,
       land.edge.r, land.edge.g, land.edge.b, 0.40,
@@ -340,7 +340,8 @@ class GlassDeco extends Decoration {
         power: n(x.power, y.power),
         cover: n(x.cover, y.cover),
         tint: Color.lerp(x.tint, y.tint, t),
-        night: x.night));
+        night: x.night,
+        smoked: x.smoked));
   }
 
   @override
@@ -571,7 +572,7 @@ class GlassShape extends RoundedRectangleBorder {
       );
       canvas.drawRRect(
         rr.shift(Offset(0, thick)),
-        Paint()..shader = ui.Gradient.linear(rect.centerLeft, rect.centerRight, [edge, Color.lerp(edge, Colors.white, 0.42)!, edge], const [0, 0.6, 1]),
+        Paint()..shader = ui.Gradient.linear(rect.centerLeft, rect.centerRight, [edge, Color.lerp(edge, Colors.white, 0.42)!]),
       );
       canvas.restore();
     }
