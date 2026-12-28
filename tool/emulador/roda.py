@@ -844,6 +844,78 @@ class Cena:
         self.mede("paisagens_na_volta", p)
         self.ok("paisagem de volta depois do treino", not p.get("descansando") and p.get("mb", 0) > 15, p)
 
+    def vidro(self):
+        """O vidro numa tela como a do celular de verdade (720 x 1520, três botões): fotos, custo dos quadros e a luz que segue a mão."""
+        sh("wm size 720x1520")
+        sh("wm density 320")
+        sh("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton")
+        self.prepara()
+        for a in ("transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 1")
+        sh(f"am force-stop {PKG}")
+
+        def muda(b):
+            agora = int(time.time() * 1000)
+            for i in range(70):
+                km, n = 4 + (i * 37 % 80) / 10, int((4 + (i * 37 % 80) / 10) * (300 + i * 13 % 60))
+                ini = agora - (i * 3 + 1) * 86400000
+                forma = ";".join(f"{-22.8 + 0.004 * math.sin(k / 6):.5f},{-45.19 + 0.006 * math.cos(k / 6 + i):.5f}" for k in range(38))
+                b.execute("INSERT INTO activities (start, end_time, moving_sec, elapsed_sec, distance_m, type, source, status, preview) VALUES (?,?,?,?,?,?,?,?,?)",
+                          (ini, ini + n * 1000, n, n, km * 1000, "Corrida livre", "gravada", "concluida", forma))
+
+        self.banco(muda)
+        self.abre()
+        self.situ(tries=60, wait=1)
+        time.sleep(14)
+
+        def trecho(nome, rola):
+            api("/quadros", tries=3)
+            if rola:
+                for _ in range(3):
+                    sh("input swipe 360 1050 360 350 350")
+                    time.sleep(0.5)
+                for _ in range(3):
+                    sh("input swipe 360 400 360 1100 350")
+                    time.sleep(0.5)
+            else:
+                time.sleep(5)
+            self.mede(nome, api("/quadros", tries=3))
+            self.foto(nome)
+
+        for liga, fim in ((1, ""), (0, "-simples")):
+            api("/vidro", liga=liga)
+            self.toca_parte("Início")
+            time.sleep(3)
+            trecho("inicio" + fim, False)
+            for aba, nome in (("Histórico", "historico"), ("Evolução", "evolucao"), ("Perfil", "perfil")):
+                self.toca_parte(aba)
+                time.sleep(3)
+                trecho(nome + fim, True)
+            self.toca_parte("Correr", ultimo=True)
+            time.sleep(4)
+            trecho("correr" + fim, False)
+        api("/vidro", liga=1)
+        self.toca_parte("Perfil")
+        time.sleep(3)
+        sh("input swipe 360 1050 360 350 350")
+        time.sleep(1)
+        ouve = lambda: [l.strip()[:150] for l in sh("dumpsys sensorservice", timeout=60).splitlines() if PKG in l][:6]
+        self.mede("sensores_na_frente", ouve())
+        for nome, v in (("reto", "0:9.8:0"), ("inclinado", "5:8:3")):
+            adb("emu", "sensor", "set", "acceleration", v)
+            time.sleep(0.5)
+            q = api("/quadros", tries=3) or {}
+            self.foto("luz-" + nome)
+            self.mede("luz_" + nome, q.get("luz"))
+        luz = self.r["medidas"].get("luz_inclinado") or [0, 0]
+        self.ok("a luz segue a mão", abs(luz[0]) + abs(luz[1]) > 0.1, luz)
+        sh("input keyevent 3")
+        time.sleep(3)
+        self.mede("sensores_ao_fundo", ouve())
+        self.abre()
+        time.sleep(3)
+        self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
+
     def banco(self, muda=None):
         """Lê o banco do app (parado). Com [muda], altera e devolve ao celular."""
         d, f = f"/data/data/{PKG}/databases", f"{OUT}/pace.db"

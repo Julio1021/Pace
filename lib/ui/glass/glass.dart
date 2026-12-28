@@ -91,7 +91,7 @@ class Glass {
   /// [view], onde está o canto da paisagem de trás.
   static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset view = Offset.zero, Backdrop? back, double? px, Size? screen}) {
     if (s.isEmpty) return;
-    final sh = _shader, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value;
+    final sh = ready.value ? _shader : null, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value;
     if (sh == null) return _plain(g, s, spec, land);
     final o = at ?? Offset(0, all.height * 0.45), c = spec.tint;
     final v = [
