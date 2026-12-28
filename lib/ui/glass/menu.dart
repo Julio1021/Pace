@@ -93,18 +93,23 @@ class _MenuRoute<T> extends PopupRoute<T> {
         children: [
           for (final (i, o) in options.indexed) ...[
             if (i > 0) const Groove(indent: 16),
-            InkWell(
-              onTap: () => Navigator.pop(context, o.value),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 50, minWidth: 184),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 22, 8),
-                  child: Row(
-                    children: [
-                      Icon(o.icon, size: 22, color: o.danger ? p.bad : p.mintText),
-                      const SizedBox(width: 13),
-                      Flexible(child: Text(o.label, style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: o.danger ? p.bad : p.ink))),
-                    ],
+            MergeSemantics(
+              child: Semantics(
+                button: true,
+                child: InkWell(
+                  onTap: () => Navigator.pop(context, o.value),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 50, minWidth: 184),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 22, 8),
+                      child: Row(
+                        children: [
+                          Icon(o.icon, size: 22, color: o.danger ? p.bad : p.mintText),
+                          const SizedBox(width: 13),
+                          Flexible(child: Text(o.label, style: TextStyle(fontSize: 15.5, height: 1.25, fontWeight: FontWeight.w600, color: o.danger ? p.bad : p.ink))),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),

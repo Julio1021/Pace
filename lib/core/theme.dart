@@ -78,7 +78,8 @@ class Pal {
   /// pegar a cor do vidro que está embaixo.
   Color get faint => dark ? const Color(0xFF183A2E) : const Color(0x1C0B3A2C);
 
-  /// Nomes dos lugares na barra de baixo, que tem a paisagem passando atrás.
+  /// Texto sobre vidro menos branco: a barra de baixo, com a paisagem passando
+  /// atrás, e os trilhos cavados.
   Color get onFloat => dark ? const Color(0xFFD5E6DE) : const Color(0xFF3B4E47);
   Color get mint => dark ? PaceColors.mintBright : PaceColors.mint;
   Color get mintText => dark ? PaceColors.mintBright : PaceColors.mintDark;

@@ -92,7 +92,7 @@ class Backdrop extends ChangeNotifier {
   void _send() {
     final done = Completer<void>();
     _sent = done.future;
-    ui.decodeImageFromPixels(_now!, cols, _rows, ui.PixelFormat.rgba8888, (im) {
+    ui.decodeImageFromPixels(milky(_now!, cols, _rows), cols * 2, _rows, ui.PixelFormat.rgba8888, (im) {
       if (_gone) {
         im.dispose();
       } else {
@@ -203,6 +203,39 @@ Uint8List hourScene(SkyInfo sky, int rows) {
       out[i++] = (g * 255).round().clamp(0, 255);
       out[i++] = (u * 255).round().clamp(0, 255);
       out[i++] = 255;
+    }
+  }
+  return out;
+}
+
+/// A paisagem e, ao lado, a mesma já leitosa: o branco do vidro com a cor do que
+/// está atrás, na força em que aparece nas folhas e páginas. Só o tom passa, e o
+/// vidro nunca escurece a ponto de atrapalhar a leitura: o texto mais claro do app
+/// ainda tem contraste de 4,5 por 1 sobre ele, seja qual for a paisagem.
+///
+/// É feita aqui, uma vez, para a placa de vídeo não refazer a conta em cada ponto
+/// da tela a cada quadro.
+Uint8List milky(Uint8List src, int w, int h) {
+  final out = Uint8List(w * 2 * h * 4);
+  int byte(double v) => (v * 255).round().clamp(0, 255);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = (y * w + x) * 4, o = (y * 2 * w + x) * 4, m = o + w * 4;
+      final r = src[i] / 255, g = src[i + 1] / 255, b = src[i + 2] / 255;
+      final top = math.max(r, math.max(g, b));
+      double lost(double c) => (top - c) / (top + 0.32);
+      // Cor muito viva não pesa mais que as outras.
+      final calm = 1 + 0.8 * math.max(lost(r), math.max(lost(g), lost(b)));
+      final dim = (1 - (0.30 * r + 0.59 * g + 0.11 * b)) * 0.055;
+      final fr = 0.984 - lost(r) / calm * 0.40 - 0.95 * dim, fg = 0.988 - lost(g) / calm * 0.40 - 0.72 * dim, fb = 0.986 - lost(b) / calm * 0.40 - 0.80 * dim;
+      final lift = math.max(0.0, 0.893 - (0.24 * fr + 0.69 * fg + 0.07 * fb));
+      out[o] = src[i];
+      out[o + 1] = src[i + 1];
+      out[o + 2] = src[i + 2];
+      out[m] = byte(fr + lift);
+      out[m + 1] = byte(fg + lift);
+      out[m + 2] = byte(fb + lift);
+      out[o + 3] = out[m + 3] = 255;
     }
   }
   return out;

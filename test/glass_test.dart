@@ -1,0 +1,142 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
+import 'package:intl/intl.dart';
+import 'package:pace/core/format.dart';
+import 'package:pace/core/theme.dart';
+import 'package:pace/ui/glass/menu.dart';
+import 'package:pace/ui/widgets/pickers.dart';
+import 'package:pace/ui/widgets/settings.dart';
+
+void main() {
+  setUpAll(() async {
+    Intl.defaultLocale = 'pt_BR';
+    await initializeDateFormatting('pt_BR');
+  });
+
+  /// Uma tela com um botão que chama [open] e guarda a resposta.
+  Future<List<Object?>> screen(WidgetTester tester, Future<Object?> Function(BuildContext) open) async {
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final got = <Object?>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Scaffold(
+        body: Center(
+          child: Builder(builder: (context) => TextButton(onPressed: () async => got.add(await open(context)), child: const Text('abrir'))),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('abrir'));
+    await tester.pumpAndSettle();
+    return got;
+  }
+
+  /// Gira a roda [i] por [n] casas (para cima = depois).
+  Future<void> spin(WidgetTester tester, int i, int n) async {
+    await tester.drag(find.byType(ListWheelScrollView).at(i), Offset(0, -54.0 * n));
+    await tester.pumpAndSettle();
+  }
+
+  group('rodas', () {
+    testWidgets('hora: gira, dá a volta e devolve', (tester) async {
+      final got = await screen(tester, (c) => pickTime(c, title: 'Hora do lembrete', start: const TimeOfDay(hour: 23, minute: 45)));
+      expect(find.text('Hora do lembrete'), findsOneWidget);
+      await spin(tester, 0, 2);
+      await spin(tester, 1, -3);
+      await tester.tap(find.text('Pronto'));
+      await tester.pumpAndSettle();
+      expect(got, [const TimeOfDay(hour: 1, minute: 42)]);
+    });
+
+    testWidgets('sem mexer devolve a hora de antes; fechar não muda nada', (tester) async {
+      var got = await screen(tester, (c) => pickTime(c, title: 'Hora', start: const TimeOfDay(hour: 6, minute: 5)));
+      await tester.tap(find.text('Pronto'));
+      await tester.pumpAndSettle();
+      expect(got, [const TimeOfDay(hour: 6, minute: 5)]);
+      got = await screen(tester, (c) => pickTime(c, title: 'Hora', start: const TimeOfDay(hour: 6, minute: 5)));
+      await tester.tapAt(const Offset(180, 60));
+      await tester.pumpAndSettle();
+      expect(got, [null]);
+    });
+
+    testWidgets('data: 31 de janeiro vira 28 em fevereiro', (tester) async {
+      final got = await screen(tester, (c) => pickDate(c, title: 'Data', start: DateTime(1991, 1, 31), firstYear: 1920, last: DateTime(2026, 12, 28)));
+      await spin(tester, 1, 1);
+      await tester.tap(find.text('Pronto'));
+      await tester.pumpAndSettle();
+      expect(got, [DateTime(1991, 2, 28)]);
+    });
+
+    testWidgets('data: não passa do último dia', (tester) async {
+      final got = await screen(tester, (c) => pickDate(c, title: 'Data', start: DateTime(2026, 11, 30), firstYear: 1920, last: DateTime(2026, 12, 28)));
+      await spin(tester, 1, 1);
+      await tester.tap(find.text('Pronto'));
+      await tester.pumpAndSettle();
+      expect(got, [DateTime(2026, 12, 28)]);
+    });
+  });
+
+  testWidgets('menu de três pontinhos abre, escolhe e fecha', (tester) async {
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    final got = <int>[];
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomRight,
+          child: GlassMenuButton<int>(
+            tooltip: 'Opções',
+            onSelected: got.add,
+            options: const [
+              (value: 1, icon: Icons.check, label: 'Guardar', danger: false),
+              (value: 2, icon: Icons.delete, label: 'Excluir', danger: true),
+            ],
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.byTooltip('Opções'));
+    await tester.pumpAndSettle();
+    // No canto de baixo da tela, ele abre por cima do botão e cabe inteiro.
+    expect(tester.getRect(find.text('Excluir')).bottom, lessThan(760));
+    expect(tester.getRect(find.text('Excluir')).right, lessThan(360));
+    await tester.tapAt(const Offset(40, 40));
+    await tester.pumpAndSettle();
+    expect(find.text('Excluir'), findsNothing);
+    expect(got, isEmpty);
+    await tester.tap(find.byTooltip('Opções'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Excluir'));
+    await tester.pumpAndSettle();
+    expect(got, [2]);
+    expect(find.text('Guardar'), findsNothing);
+  });
+
+  testWidgets('o que fica à direita termina junto com o risco', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: buildTheme(Brightness.light),
+      home: Scaffold(
+        body: SettingGroup(children: [
+          SettingRow(title: 'Texto', trailing: const Text('Informar')),
+          SettingSwitch(title: 'Chave', value: true, onChanged: (_) {}),
+          const SettingRow(title: 'Escolha', trailing: CheckGem()),
+        ]),
+      ),
+    ));
+    final edge = tester.getRect(find.byType(Groove).first).right;
+    expect(tester.getRect(find.text('Informar')).right, moreOrLessEquals(edge, epsilon: 0.6));
+    expect(tester.getRect(find.byType(CheckGem)).right, moreOrLessEquals(edge, epsilon: 0.6));
+    expect(tester.getRect(find.byType(GlassSwitch)).right - 2, moreOrLessEquals(edge, epsilon: 0.6));
+  });
+
+  test('a última palavra não fica sozinha', () {
+    expect(Fmt.tie('Sua corrida já está no histórico.'), 'Sua corrida já está no\u00A0histórico.');
+    expect(Fmt.tie('Ativada'), 'Ativada');
+  });
+}

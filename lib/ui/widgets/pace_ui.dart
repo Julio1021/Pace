@@ -102,7 +102,7 @@ class LaneSwitch<T> extends StatelessWidget {
     final p = Pal.of(context);
     final gem = onScene || p.dark;
     final on = gem ? PaceColors.onVivid : p.ink;
-    final off = onScene ? p.onFloat : p.muted;
+    final off = p.onFloat;
     final i = math.max(0, options.indexWhere((o) => o.value == value));
     final n = options.length;
     final k = MediaQuery.textScalerOf(context).scale(10) / 10;
