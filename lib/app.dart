@@ -112,7 +112,7 @@ class SplashScreen extends StatelessWidget {
                 horizon: ground - 40 * unit,
                 ground: ground,
                 scale: unit,
-                cam: () => Hood.home + 40,
+                cam: () => Hood.home - 30,
                 body: const Offset(0.84, 0.17),
                 weight: 0.46,
               ),

@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +48,7 @@ import 'package:pace/ui/shell.dart';
 import 'package:pace/ui/widgets/medal_rack.dart';
 import 'package:pace/ui/widgets/route_widgets.dart';
 import 'package:pace/ui/world/hood.dart';
+import 'package:pace/ui/world/hood_scene.dart';
 import 'package:pace/ui/world/sky.dart';
 import 'package:provider/provider.dart';
 
@@ -760,6 +762,18 @@ void main() {
     await run(1500);
     await frame('abertura-espiando');
 
+    // O Início correndo pelo bairro até a chegada.
+    final today = DateTime.now();
+    final sat = today.subtract(Duration(days: (today.weekday - DateTime.saturday) % 7));
+    HomeScreen.clock = () => DateTime(sat.year, sat.month, sat.day, 15);
+    await tester.runAsync(() => env.app.saveProfile(env.app.profile.copyWith(weeklyGoalKm: 20)));
+    await open('home', const HomeShell());
+    for (final (i, ms) in const [500, 500, 500, 600, 700, 700, 400].indexed) {
+      await run(ms);
+      await frame('inicio-correndo-${i + 1}');
+    }
+    HomeScreen.clock = DateTime.now;
+
     await open('on', const OnboardingScreen());
     await run(600);
     await tester.tap(find.text('Vamos começar'));
@@ -893,6 +907,29 @@ void main() {
       await _shot(tester, '14-contagem-${e.key}');
     }
     await tester.pumpWidget(const SizedBox());
+  }, skip: !_enabled);
+
+  testWidgets('90 custo do bairro', (tester) async {
+    final look = SkyInfo.at(SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon).sunset.add(const Duration(minutes: 40))).look;
+    const size = Size(360, 424);
+    await tester.runAsync(() async {
+      for (final cam in const [0.0, 300.0, 560.0, 900.0, 1180.0, 1534.0]) {
+        final w = Stopwatch()..start();
+        late ui.Picture pic;
+        for (var i = 0; i < 60; i++) {
+          final r = ui.PictureRecorder();
+          paintHoodStretch(Canvas(r), size, look, ground: 236, scale: 1, cam: cam + i, arch: 'META', dashes: false);
+          pic = r.endRecording();
+        }
+        final record = w.elapsedMicroseconds / 60000;
+        w.reset();
+        for (var i = 0; i < 5; i++) {
+          (await pic.toImage(1080, 1272)).dispose();
+        }
+        // ignore: avoid_print
+        print('CUSTO $cam: grava ${record.toStringAsFixed(2)} ms, ${pic.approximateBytesUsed ~/ 1024} KB, imagem ${(w.elapsedMicroseconds / 5000).toStringAsFixed(1)} ms');
+      }
+    });
   }, skip: !_enabled);
 
   testWidgets('11 importar', (tester) async {

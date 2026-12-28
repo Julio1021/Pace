@@ -183,6 +183,8 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
     // O sol e a lua ficam sempre abaixo da saudação.
     final hello = 14 + 52 * MediaQuery.textScalerOf(context).scale(10) / 10;
     final body = widget.sky.bodyAt;
+    // Na chegada, o pórtico toma a direita: o sol vai para o meio das palmeiras.
+    final arrived = _hasGoal && widget.km >= widget.goalKm * 0.94;
     return SizedBox.fromSize(
       size: size,
       child: Stack(
@@ -199,7 +201,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
               moving: _run.isAnimating,
               arch: _hasGoal ? 'META' : null,
               dashes: false,
-              body: Offset(body.x, math.max(body.y, (l.topPad + hello + l.width * 0.07 + 8) / l.horizon)),
+              body: Offset(arrived ? math.min(body.x, 0.40) : body.x, math.max(body.y, (l.topPad + hello + l.width * 0.07 + 8) / l.horizon)),
               running: widget.running,
             ),
           ),
