@@ -81,15 +81,22 @@ class Speaker {
   FlutterTts? _tts;
   String _voice = VoiceService.natural;
   bool _busy = false;
-  bool _ready = false;
+  Future<void>? _ready, _readyTts;
 
+  /// Prepara as gravações e, em separado, o leitor do celular (só usado se faltar
+  /// alguma): se ele demorar ou não existir, a voz natural não espera.
   Future<void> init(String voiceName) async {
     _voice = voiceName;
-    if (_ready) {
-      if (_tts != null) await VoiceService.apply(_tts!, _voice);
-      return;
+    final first = _ready == null;
+    await (_ready ??= _prepare());
+    if (first) {
+      _readyTts = _prepareTts();
+    } else if (_tts != null) {
+      await VoiceService.apply(_tts!, _voice);
     }
-    _ready = true;
+  }
+
+  Future<void> _prepare() async {
     try {
       final manifest = await AssetManifest.loadFromAssetBundle(rootBundle);
       _clips = manifest
@@ -103,6 +110,9 @@ class Speaker {
       await session.configure(_session);
       await _player.setAndroidAudioAttributes(_attrs);
     } catch (_) {}
+  }
+
+  Future<void> _prepareTts() async {
     try {
       final tts = FlutterTts();
       await tts.awaitSpeakCompletion(true);
@@ -131,17 +141,22 @@ class Speaker {
   Future<void> _drain() async {
     _busy = true;
     try {
+      // Uma fala pedida logo no início (ou quando o app volta sozinho) espera a voz carregar.
+      await _ready;
       while (_queue.isNotEmpty) {
         final parts = _queue.removeAt(0);
         try {
           if (_voice == VoiceService.natural && hasAll(parts)) {
             await _playClips(parts);
-          } else if (_tts != null) {
+          } else {
+            await _readyTts?.timeout(const Duration(seconds: 5), onTimeout: () {});
+            final tts = _tts;
+            if (tts == null) continue;
             // Reserva (trecho sem gravação): também abaixa a música em vez de pausar.
             final session = await AudioSession.instance;
             await session.setActive(true);
             try {
-              await _tts!.speak(parts.join(' '));
+              await tts.speak(parts.join(' '));
             } finally {
               await session.setActive(false);
             }

@@ -344,7 +344,8 @@ class AppState extends ChangeNotifier {
   /// Em testes o trabalho de fundo é chamado à mão (ver [afterChange]).
   bool autoBackground = true;
 
-  Future<void> init({PaceDatabase? database}) async {
+  /// [beforeReady] roda com o banco aberto e antes de as telas aparecerem.
+  Future<void> init({PaceDatabase? database, Future<void> Function()? beforeReady}) async {
     try {
       _db = database ?? await PaceDatabase.open();
       profile = await db.getProfile();
@@ -366,6 +367,14 @@ class AppState extends ChangeNotifier {
       showIntroNow = introEnabled && profile.isComplete && open.isEmpty && (introMode == IntroMode.always || last != today);
     } catch (e) {
       error = 'Não foi possível abrir o banco de dados: $e';
+    }
+    if (error == null) {
+      try {
+        await beforeReady?.call();
+      } catch (e, s) {
+        // Um treino que não dá para continuar não pode impedir o app de abrir.
+        FlutterError.reportError(FlutterErrorDetails(exception: e, stack: s, library: 'pace'));
+      }
     }
     ready = true;
     notifyListeners();

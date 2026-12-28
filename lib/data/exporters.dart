@@ -105,8 +105,9 @@ class TcxWriter {
 /// Backup completo: um .zip com backup.json (tudo: corridas, pontos, perfil e configurações).
 /// Opcionalmente inclui um .gpx por corrida, só para abrir em outros apps (a restauração não usa).
 class BackupCodec {
-  /// Chaves que não vão no backup: perfil (já vai à parte), acesso ao pCloud e caches.
-  static const _skipKv = {'profile', 'pcloud', 'weather', 'efforts_v1'};
+  /// Chaves que não vão no backup: perfil (já vai à parte), acesso ao pCloud, caches
+  /// e o que só vale para este celular (treino em andamento, teste da tela apagada).
+  static const _skipKv = {'profile', 'pcloud', 'weather', 'efforts_v1', 'rec_live', 'dark_test'};
 
   static const format = 'pace-backup';
   /// 2: pontos compactos ('pc'). Restaura também o formato 1 ('points').

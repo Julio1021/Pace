@@ -9,6 +9,7 @@ import '../services/home_widget.dart';
 import '../services/recorder.dart';
 import '../state/app_state.dart';
 import 'screens/activity_detail_screen.dart';
+import 'screens/dark_screen.dart';
 import 'screens/evolution_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/home_screen.dart';
@@ -53,12 +54,18 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (state == AppLifecycleState.resumed) _checkLaunchAction();
   }
 
-  /// Aberto pelo botão "Correr" do widget: vai direto para a tela de treino.
+  /// Aberto por fora: o botão "Correr" do widget vai direto para a tela de treino,
+  /// e o aviso de fim do teste, para o resultado dele.
   Future<void> _checkLaunchAction() async {
     final a = await HomeWidget.takeLaunchAction();
-    if (a != 'run' || !mounted) return;
-    Navigator.of(context).popUntil((r) => r.isFirst);
-    go(2);
+    if (a == null || !mounted) return;
+    final nav = Navigator.of(context);
+    nav.popUntil((r) => r.isFirst);
+    if (a == 'run') go(2);
+    if (a == 'test') {
+      go(4);
+      nav.push(MaterialPageRoute(builder: (_) => const DarkScreen()));
+    }
   }
 
   bool _checkedRecovery = false;
@@ -77,11 +84,15 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     }
   }
 
-  /// Se o app fechou no meio de uma corrida, oferece retomar ou salvar.
+  /// O app fechou no meio de um treino. Se ele ainda valia, já continuou sozinho:
+  /// é só mostrá-lo. Se ficou parado tempo demais, pergunta o que fazer.
   Future<void> _checkInterrupted() async {
     final app = context.read<AppState>();
     final rec = context.read<Recorder>();
-    if (rec.isActive) return;
+    if (rec.isActive) {
+      if (rec.woke) await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen()));
+      return;
+    }
     final open = await app.db.listActivities(status: ActivityStatus.inProgress);
     if (open.isEmpty || !mounted) return;
     final a = open.first;
@@ -92,10 +103,10 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       context: context,
       barrierDismissible: false,
       builder: (c) => AlertDialog(
-        title: const Text('Corrida interrompida'),
+        title: Text(a.isBike ? 'Pedal interrompido' : 'Corrida interrompida'),
         content: Text(
-          'Uma corrida iniciada em ${Fmt.dateTime(a.start)} não foi encerrada '
-          '(${Fmt.kmUnit(dist)} gravados). O que deseja fazer?',
+          '${a.isBike ? 'O pedal iniciado' : 'A corrida iniciada'} em ${Fmt.dateTime(a.start)} ficou sem gravação. '
+          'O que foi feito até ali está salvo: ${Fmt.kmUnit(dist)}.',
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, 'discard'), child: const Text('Descartar')),
@@ -111,12 +122,12 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         if (!mounted) return;
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen()));
       case 'save':
-        await Recorder.finalizeActivity(app.db, a.id!, weightKg: app.profile.weightForCalc);
+        await rec.saveInterrupted(a);
         await app.reload();
         if (!mounted) return;
         await Navigator.of(context).push(MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)));
       case 'discard':
-        await app.db.deleteActivity(a.id!);
+        await rec.discardInterrupted(a);
         await app.reload();
     }
   }

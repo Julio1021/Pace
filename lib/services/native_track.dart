@@ -1,14 +1,69 @@
 import 'dart:io';
 
 import 'package:flutter/services.dart';
-import 'package:geolocator/geolocator.dart';
 
-/// GPS gravado pelo serviço nativo do Android (TrackService).
-///
-/// O serviço fica ligado do início ao fim do treino e guarda as posições;
-/// o app busca o que chegou a cada segundo. Assim a gravação continua com a
-/// tela apagada, mesmo se o Android segurar o app por um tempo.
-class NativeTrack {
+/// Situação do gravador do Android.
+class TrackInfo {
+  /// Há uma gravação valendo (mesmo que o Android a tenha encerrado há pouco).
+  final bool on;
+
+  /// O gravador está no ar agora.
+  final bool running;
+  final String session;
+  final DateTime? startedAt;
+
+  /// Hora marcada para desligar sozinho (teste da tela apagada).
+  final DateTime? until;
+
+  /// Última vez em que o gravador escreveu alguma coisa.
+  final DateTime? lastSeen;
+  final String dir;
+
+  const TrackInfo({this.on = false, this.running = false, this.session = '', this.startedAt, this.until, this.lastSeen, this.dir = ''});
+
+  String get path => '$dir/$session.log';
+
+  static TrackInfo of(Map<Object?, Object?> m) {
+    DateTime? d(String k) {
+      final v = (m[k] as num?)?.toInt() ?? 0;
+      return v <= 0 ? null : DateTime.fromMillisecondsSinceEpoch(v);
+    }
+
+    return TrackInfo(
+      on: m['on'] == true,
+      running: m['running'] == true,
+      session: '${m['session'] ?? ''}',
+      startedAt: d('startedAt'),
+      until: d('until'),
+      lastSeen: d('lastSeen'),
+      dir: '${m['dir'] ?? ''}',
+    );
+  }
+}
+
+/// Quem grava as posições do treino.
+abstract class TrackSource {
+  /// Liga o gravador (precisa do app aberto) e devolve o arquivo em que ele
+  /// escreve; nulo se não deu. Com a mesma [session], continua no mesmo arquivo.
+  /// [minutes] > 0 desliga sozinho.
+  Future<String?> start(String session, {String title = '', int minutes = 0});
+
+  /// Refaz o pedido de posições; se o gravador tiver caído, religa.
+  Future<void> kick();
+  Future<void> stop();
+
+  /// Nulo onde não existe gravador (testes, computador).
+  Future<TrackInfo?> info();
+
+  /// Vibra para avisar que algo parou.
+  Future<void> buzz();
+}
+
+/// O gravador do Android (TrackService.kt): um processo separado, que segue
+/// gravando com a tela apagada e mesmo se o app fechar ou travar.
+class NativeTrack implements TrackSource {
+  const NativeTrack();
+
   static const _ch = MethodChannel('pace/run_notification');
 
   static bool get supported {
@@ -19,49 +74,31 @@ class NativeTrack {
     }
   }
 
-  /// Liga o serviço (precisa do app aberto). Devolve false se não deu.
-  static Future<bool> start() async {
-    if (!supported) return false;
+  Future<T?> _call<T>(String method, [Object? args]) async {
+    if (!supported) return null;
     try {
-      return await _ch.invokeMethod<bool>('trackStart') ?? false;
+      return await _ch.invokeMethod<T>(method, args);
     } catch (_) {
-      return false;
+      return null;
     }
   }
 
-  /// Refaz o pedido de posições trocando de provedor (GPS ↔ fused).
-  static Future<void> kick() async {
-    try {
-      await _ch.invokeMethod('trackKick');
-    } catch (_) {}
+  @override
+  Future<String?> start(String session, {String title = '', int minutes = 0}) =>
+      _call<String>('trackStart', {'session': session, 'title': title, 'minutes': minutes});
+
+  @override
+  Future<void> kick() => _call('trackKick');
+
+  @override
+  Future<void> stop() => _call('trackStop');
+
+  @override
+  Future<TrackInfo?> info() async {
+    final m = await _call<Map<Object?, Object?>>('trackInfo');
+    return m == null ? null : TrackInfo.of(m);
   }
 
-  static Future<void> stop() async {
-    if (!supported) return;
-    try {
-      await _ch.invokeMethod('trackStop');
-    } catch (_) {}
-  }
-
-  /// Posições que chegaram desde a última busca (em ordem).
-  static Future<List<Position>> drain() async {
-    try {
-      final raw = await _ch.invokeMethod<List<Object?>>('trackDrain') ?? const [];
-      return [
-        for (final m in raw)
-          if (m is Map) Position.fromMap(m),
-      ];
-    } catch (_) {
-      return const [];
-    }
-  }
-
-  static Future<Map<String, Object?>> status() async {
-    try {
-      final m = await _ch.invokeMethod<Map<Object?, Object?>>('trackStatus');
-      return {for (final e in (m ?? const {}).entries) '${e.key}': e.value};
-    } catch (_) {
-      return const {};
-    }
-  }
+  @override
+  Future<void> buzz() => _call('buzz');
 }
