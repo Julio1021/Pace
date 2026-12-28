@@ -290,6 +290,43 @@ void main() {
     expect(r.gpsWarning, contains('economia de bateria'));
   });
 
+  test('posição ruim do Wi-Fi não esconde que o GPS foi cortado', () async {
+    final s = await Stage.open();
+    final r = s.app();
+    await r.start(_cfg);
+    await s.pass(60, r);
+    s.said.clear();
+    s.saver = 11;
+    s.gps = false;
+    for (var i = 0; i < 8; i++) {
+      // Torre de celular: chega sempre, mas com 800 m de erro.
+      final ms = s.now.millisecondsSinceEpoch;
+      s.track.write(s.now, 'F,$ms,$ms,-22.81,-45.21,800.0,,,,,,reserva,0');
+      await s.pass(5, r);
+    }
+    expect(s.said, ['A economia de bateria está desligando o GPS.']);
+    expect(r.gpsSilentSec, greaterThanOrEqualTo(38));
+    expect(r.gpsWarning, contains('economia de bateria'));
+    s.gps = true;
+    await s.pass(3, r);
+    expect(s.said.last, 'GPS de volta.');
+  });
+
+  test('modo bolso: diz por que a tela ficou acesa', () async {
+    final s = await Stage.open();
+    final r = s.app();
+    await r.start(_cfg);
+    await s.pass(30, r);
+    s.said.clear();
+    s.event('corta', 'O celular desliga o GPS com a tela apagada: ela fica acesa, bem fraca');
+    await s.pass(5, r);
+    expect(s.said, ['O celular desligou o GPS com a tela apagada. Deixei a tela acesa, bem fraca.']);
+    expect(r.litForGps, isTrue);
+    await r.finish();
+    r.clear();
+    expect(r.litForGps, isFalse);
+  });
+
   test('localização desligada: avisa na hora', () async {
     final s = await Stage.open();
     final r = s.app();

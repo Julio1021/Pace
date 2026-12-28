@@ -272,7 +272,7 @@ class Recorder extends ChangeNotifier {
   DateTime _lastDiagSave = DateTime.now();
 
   /// Segundos sem receber posição do GPS (nulo se não está gravando).
-  int? get gpsSilentSec => state == RecState.running ? _since(diag.lastRaw).inSeconds : null;
+  int? get gpsSilentSec => state == RecState.running ? _since(_heardAt).inSeconds : null;
 
   /// Segundos sem um ponto aproveitado (sinal fraco).
   int? get gpsNoFixSec => state == RecState.running && !autoPaused ? _since(_lastAcceptedAt).inSeconds : null;
@@ -280,9 +280,17 @@ class Recorder extends ChangeNotifier {
   /// Tempo desde [t], ou desde que o GPS foi ligado, o que for mais recente.
   Duration _since(DateTime? t) => _now().difference(t != null && t.isAfter(_listenAt) ? t : _listenAt);
 
+  /// Última posição que serve para o treino: do satélite, ou da reserva com precisão
+  /// de GPS. Uma torre de celular a 800 m não é sinal.
+  DateTime? _heardAt;
+
   /// O que está atrapalhando o GPS, segundo o gravador.
   bool _located = true;
   bool _saverCuts = false;
+
+  /// Este celular desliga o GPS com a tela apagada, e o gravador a deixou acesa, bem
+  /// fraca (ver "Modo bolso" em TrackService.kt).
+  bool litForGps = false;
 
   /// A localização do celular está desligada.
   bool get locationOff => !_located;
@@ -322,7 +330,7 @@ class Recorder extends ChangeNotifier {
 
   /// Ritmo de agora: some quando o GPS está mudo, em vez de mostrar o último.
   double? get currentPace =>
-      (manuallyPaused || autoPaused || _since(diag.lastRaw).inSeconds >= 10) ? null : _paceWindow.current;
+      (manuallyPaused || autoPaused || _since(_heardAt).inSeconds >= 10) ? null : _paceWindow.current;
   double? get avgPace => Calc.pace(moving, distance);
 
   bool get isBike => config.sport == Sport.bike;
@@ -458,7 +466,7 @@ class Recorder extends ChangeNotifier {
     try {
       final end = _now();
       // Terminou sem GPS (túnel, garagem): vale o tempo que estava na tela.
-      final blind = state == RecState.running && !autoPaused && _since(diag.lastRaw).inSeconds >= 20;
+      final blind = state == RecState.running && !autoPaused && _since(_heardAt).inSeconds >= 20;
       await _stopStream();
       if (state == RecState.running && end.isAfter(_clock ?? end)) _advanceClock(end);
       await _flush(force: true);
@@ -670,6 +678,7 @@ class Recorder extends ChangeNotifier {
         if (state == RecState.running) _advanceClock(at);
         _located = line.located;
         _saverCuts = line.saver >= 10 && saverCutsGps(line.saver - 10);
+        if (state == RecState.running) diag.onBeat(line);
       case BoxEvent():
         _onEvent(line, at);
     }
@@ -682,6 +691,9 @@ class Recorder extends ChangeNotifier {
       case 'religado':
         diag.revived++;
         _listenAt = at;
+      case 'corta':
+        litForGps = true;
+        _say(['O celular desligou o GPS com a tela apagada. Deixei a tela acesa, bem fraca.']);
       case 'localizacao':
         final on = !e.text.contains('desligada');
         if (!on && _located && state == RecState.running) {
@@ -757,7 +769,7 @@ class Recorder extends ChangeNotifier {
       if (deaf >= 15) _reconnect('sem notícia há $deaf s');
     }
     if (state != RecState.running) return;
-    final silent = _since(diag.lastRaw).inSeconds;
+    final silent = _since(_heardAt).inSeconds;
     if (silent >= 12) {
       gpsWarning = !_located
           ? 'A localização do celular está desligada'
@@ -779,7 +791,7 @@ class Recorder extends ChangeNotifier {
     // Sem ponto bom há 25 s, mas o GPS está mandando posições: entra no modo resgate.
     final noFix = _since(_lastAcceptedAt).inSeconds;
     final badRecently = _lastBadAt != null && now.difference(_lastBadAt!).inSeconds < 5;
-    if (!_rescue && !autoPaused && noFix >= 25 && silent < 5 && badRecently) {
+    if (!_rescue && !autoPaused && noFix >= 25 && _since(diag.lastRaw).inSeconds < 5 && badRecently) {
       _rescue = true;
       diag.rescue = true;
       diag.log('Modo resgate: aceitando sinal menos preciso (melhor ${diag.bestAccuracy?.round() ?? '?'} m)');
@@ -832,7 +844,7 @@ class Recorder extends ChangeNotifier {
     diag.log('App de volta (${points.length} pontos, ${diag.raw} posições recebidas)');
     // Religado sem a permissão "o tempo todo", o gravador só recebe o GPS de volta
     // se for chamado com o app na frente.
-    if (_box != null && _since(diag.lastRaw).inSeconds >= 5) unawaited(track.start(_session!, title: _title));
+    if (_box != null && _since(_heardAt).inSeconds >= 5) unawaited(track.start(_session!, title: _title));
     unawaited(tick());
   }
 
@@ -872,16 +884,25 @@ class Recorder extends ChangeNotifier {
     }
     final t = p.time;
     accuracy = p.accuracy;
-    diag.onRaw(p.accuracy, now);
-    gpsWarning = p.accuracy > _maxAcc ? 'Sinal de GPS fraco (${p.accuracy.round()} m)' : null;
-    if (_gpsLost) {
-      _gpsLost = false;
-      _say(['GPS de volta.']);
+    diag.onRaw(p, now);
+    if (!p.backup || p.accuracy <= GpsFilter.maxAccuracyM) {
+      _heardAt = now;
+      gpsWarning = p.accuracy > _maxAcc ? 'Sinal de GPS fraco (${p.accuracy.round()} m)' : null;
+      if (_gpsLost) {
+        _gpsLost = false;
+        _say(['GPS de volta.']);
+      }
     }
     // Descarta localização simulada, pontos antigos do cache (de antes do início)
     // e repetidos/fora de ordem.
     if (p.mocked) {
       diag.mocked++;
+      return;
+    }
+    // Da reserva, imprecisa não serve para nada: nem velocidade, nem pausa automática.
+    if (p.backup && p.accuracy > _maxInputAcc(p)) {
+      diag.badAccuracy++;
+      _lastBadAt = now;
       return;
     }
     final st = startTime;
@@ -1261,6 +1282,8 @@ class Recorder extends ChangeNotifier {
     _located = true;
     _saverCuts = false;
     _gpsLost = false;
+    _heardAt = null;
+    litForGps = false;
     _sub?.cancel();
     _sub = null;
     _ticker?.cancel();

@@ -630,14 +630,14 @@ void main() {
 
   testWidgets('33 tela apagada', (tester) async {
     final env = await _makeEnv(tester);
-    Future<void> show(String name, DarkTest? t, PhoneStatus phone, {double height = 1130}) async {
+    Future<void> show(String name, DarkTest? t, PhoneStatus phone, {double height = 1240, double width = 390}) async {
       await tester.runAsync(() => env.app.db.setKv(DarkController.key, t == null ? '' : jsonEncode(t.toJson())));
       await tester.pumpWidget(_wrap(env, DarkScreen(key: ValueKey(name), status: phone)));
       // Ler o arquivo do teste em andamento são vários passos de disco.
       for (var i = 0; i < 4; i++) {
         await _settle(tester);
       }
-      await _shot(tester, '33-$name', height: height);
+      await _shot(tester, '33-$name', height: height, width: width);
     }
 
     DarkTest ended(DarkResult r) {
@@ -649,29 +649,98 @@ void main() {
     // Em andamento há 4 min: o GPS demorou 20 s e falhou um pouco no meio.
     final from = DateTime.now().subtract(const Duration(seconds: 252));
     final file = File('${Directory.systemTemp.createTempSync('teste').path}/teste-2.log');
+    String at(int i) => '${from.add(Duration(seconds: i)).millisecondsSinceEpoch}';
     file.writeAsStringSync([
       for (var i = 0; i <= 251; i++)
-        if (i > 20 && !(i > 130 && i < 147 && i.isEven))
-          'F,${from.add(Duration(seconds: i)).millisecondsSinceEpoch},1,-22.8,-45.2,4.0,,,3.0,,,gps,0\n',
+        if (i > 20 && !(i > 130 && i < 147 && i.isEven)) 'F,${at(i)},${at(i)},-22.8,-45.2,4.0,,,3.0,,,gps,0\n',
     ].join());
     await show('b-durante', DarkTest(session: 'teste-2', path: file.path, from: from, to: from.add(DarkTest.length)), const PhoneStatus());
+    // Dentro de casa: só o Wi-Fi responde.
+    file.writeAsStringSync([
+      for (var i = 10; i <= 251; i++) ...[
+        if (i % 5 == 0) 'F,${at(i)},${at(i)},-22.8,-45.2,22.0,,,,,,reserva,0\n',
+        if (i % 10 == 0) 'B,${at(i)},0,9000,1,7,0,80,0,1,1,1,19,10,0,0,0,0\n',
+      ],
+    ].join());
+    await show('b-durante-casa', DarkTest(session: 'teste-3', path: file.path, from: from, to: from.add(DarkTest.length)), const PhoneStatus());
+    final full = [0.2, 0.9, for (var i = 0; i < 58; i++) i == 31 ? 0.7 : 1.0];
     await show(
       'c-passou',
-      ended(DarkResult(verdict: DarkVerdict.perfect, covered: 588, expected: 600, slices: [0.2, 0.9, for (var i = 0; i < 58; i++) i == 31 ? 0.7 : 1.0])),
+      ended(DarkResult(verdict: DarkVerdict.perfect, sat: 588, expected: 600, satSlices: full, slices: full, everyMs: 1000, used: 17, seen: 34, full: true)),
       const PhoneStatus(),
     );
+    final cut = [for (var i = 0; i < 60; i++) i >= 24 && i < 30 ? 0.0 : i == 30 ? 0.4 : 1.0];
     await show(
       'd-voltou',
       ended(DarkResult(
         verdict: DarkVerdict.revived,
-        covered: 531,
+        sat: 531,
         expected: 600,
         restarts: 1,
         downSec: 66,
-        slices: [for (var i = 0; i < 60; i++) i >= 24 && i < 30 ? 0.0 : i == 30 ? 0.4 : 1.0],
+        satSlices: cut,
+        slices: cut,
+        everyMs: 1000,
+        used: 15,
+        seen: 31,
+        full: true,
       )),
       const PhoneStatus(always: false, duraSpeed: true, saver: true, saverCuts: true),
     );
+    // O teste de 28/12, na tela do celular dele, nas três causas possíveis.
+    final bars = [0.0, 1.0, for (var i = 2; i < 60; i++) const {2, 5, 13, 21, 29, 37, 44, 52}.contains(i) ? 0.1 : 0.2];
+    await show(
+      'e-casa',
+      ended(DarkResult(
+        verdict: DarkVerdict.weak,
+        sat: 11,
+        other: 108,
+        expected: 600,
+        satSlices: [for (final (i, b) in bars.indexed) i == 1 ? b : 0.0],
+        slices: bars,
+        everyMs: 1000,
+        used: 2,
+        seen: 9,
+        longestSec: 580,
+      )),
+      const PhoneStatus(),
+      width: 360,
+    );
+    await show(
+      'f-lento',
+      ended(DarkResult(verdict: DarkVerdict.slow, sat: 119, expected: 600, satSlices: bars, slices: bars, everyMs: 5300, used: 14, seen: 31, full: true, force: 3)),
+      const PhoneStatus(),
+      width: 360,
+    );
+    await show(
+      'g-cortado',
+      ended(DarkResult(
+        verdict: DarkVerdict.gpsCut,
+        sat: 11,
+        other: 108,
+        expected: 600,
+        satSlices: [for (final (i, b) in bars.indexed) i == 1 ? b : 0.0],
+        slices: bars,
+        everyMs: 1000,
+        used: 12,
+        seen: 28,
+        offSec: 580,
+        saver: true,
+      )),
+      const PhoneStatus(saver: true, saverCuts: true),
+      width: 360,
+    );
+    final lit = [for (var i = 0; i < 60; i++) i >= 3 && i < 6 ? 0.0 : i == 6 ? 0.5 : 1.0];
+    await show(
+      'h-bolso',
+      ended(DarkResult(verdict: DarkVerdict.perfect, sat: 565, expected: 600, satSlices: lit, slices: lit, everyMs: 1000, used: 16, seen: 33, full: true, pocket: true, saver: true)),
+      const PhoneStatus(saver: true, saverCuts: true),
+      width: 360,
+    );
+    // Rolada, com o título na barra do alto (era aqui que ele saía cortado).
+    await _shot(tester, '33-i-titulo', width: 360, height: 700);
+    await tester.drag(find.byType(ListView).first, const Offset(0, -160));
+    await _shot(tester, '33-i-titulo', width: 360, height: 700);
     await tester.pumpWidget(const SizedBox());
   }, skip: !_enabled);
 

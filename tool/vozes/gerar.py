@@ -62,7 +62,8 @@ def trechos():
               # Avisos da gravação: só quando algo está de fato atrapalhando o GPS.
               "Sem sinal do GPS. O tempo continua contando.", "GPS de volta.",
               "A localização do celular foi desligada. Ligue de novo para continuar gravando.",
-              "A economia de bateria está desligando o GPS."]:
+              "A economia de bateria está desligando o GPS.",
+              "O celular desligou o GPS com a tela apagada. Deixei a tela acesa, bem fraca."]:
         t[f] = f
     for n in range(1, 201):
         t[f"{n} {'quilômetro' if n == 1 else 'quilômetros'}."] = f"{ext(n)} {'quilômetro' if n == 1 else 'quilômetros'}."

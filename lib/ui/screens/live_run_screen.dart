@@ -461,6 +461,12 @@ class _Slot extends StatelessWidget {
         trailing: TextButton(onPressed: onNotif, child: const Text('Ativar')),
         child: const Text('Ative as notificações para ver o treino com a tela bloqueada.', style: _slotText),
       );
+    } else if (rec.litForGps) {
+      child = const _Capsule(
+        key: ValueKey('bolso'),
+        leading: Icon(Icons.brightness_low_rounded, color: PaceColors.mintBright),
+        child: Text('O celular corta o GPS com a tela apagada. Ela fica acesa, bem fraca.', style: _slotText),
+      );
     } else {
       child = const SizedBox(key: ValueKey('vazio'), width: double.infinity);
     }

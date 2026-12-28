@@ -14,11 +14,14 @@ import android.content.IntentFilter
 import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
+import android.location.GnssMeasurementRequest
+import android.location.GnssMeasurementsEvent
 import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
 import android.location.LocationRequest
+import android.location.OnNmeaMessageListener
 import android.media.AudioAttributes
 import android.os.BatteryManager
 import android.os.Build
@@ -38,6 +41,7 @@ import java.util.Locale
 import java.util.concurrent.Executor
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.roundToInt
 
 /**
  * Gravador do treino.
@@ -47,12 +51,19 @@ import kotlin.math.min
  * gravação segue; se o próprio gravador for derrubado, o Android ou o alarme de
  * segurança ([ReviveAlarm]) o religa e ele continua no mesmo arquivo.
  *
+ * O GPS trabalha em força total do começo ao fim: se o celular tentar deixá-lo
+ * mais lento ou desligá-lo com a tela apagada, o gravador percebe e reage (ver
+ * "Força total" e "Modo bolso").
+ *
  * Linhas do arquivo (separadas por vírgula, hora em milissegundos):
  *   F  posição: chegou, hora do GPS, lat, lon, precisão, altitude, precisão da
- *      altitude, velocidade, precisão da velocidade, direção, fonte, simulada
- *   B  batida a cada 10 s: posições até agora, silêncio (ms), satélites usados,
- *      satélites vistos (-1 = o GPS está desligado, nem procura), tela acesa,
- *      bateria, economia, app vivo, localização ligada, fonte reserva
+ *      altitude, velocidade, precisão da velocidade, direção, fonte (gps, chip
+ *      ou reserva), simulada
+ *   B  batida a cada 10 s: posições até agora, silêncio do GPS (ms), satélites
+ *      usados, satélites vistos (-1 = o GPS está desligado, nem procura), tela
+ *      acesa, bateria, economia, app vivo, localização ligada, fonte reserva,
+ *      força do sinal (dB-Hz), medidas brutas e cochilos do chip desde a última
+ *      batida, degrau da insistência, sono do processador (ms), modo bolso
  *   E  acontecimento: código, texto
  */
 class TrackService : Service() {
@@ -66,6 +77,12 @@ class TrackService : Service() {
         private const val EXTRA_NOTE = "note"
 
         private const val TICK = 5_000L
+
+        /** Janela em que se mede o ritmo do GPS: o normal são 15 posições nela. */
+        private const val WINDOW = 15_000L
+
+        /** Este celular desliga o GPS quando a tela apaga (ver "Modo bolso"). */
+        private const val CUTS = "corta"
 
         /** Situação do serviço: fora do primeiro plano, nele mas sem direito ao GPS, completo. */
         private const val NONE = 0
@@ -205,6 +222,13 @@ class TrackService : Service() {
 
     private lateinit var thread: HandlerThread
     private lateinit var h: Handler
+
+    /**
+     * Para os pedidos que passam direto ao chip e podem travar lá dentro do Android
+     * (já aconteceu no Android 14 emulado): se travarem, a gravação nem percebe.
+     */
+    private lateinit var aside: HandlerThread
+    private lateinit var x: Handler
     private val lm by lazy { getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     private val pm by lazy { getSystemService(Context.POWER_SERVICE) as PowerManager }
     private var wake: PowerManager.WakeLock? = null
@@ -216,8 +240,11 @@ class TrackService : Service() {
     private var out: FileOutputStream? = null
     private var ticks = 0
     private var fixes = 0L
-    private var lastFix = 0L
+
+    /** Última posição do satélite entregue pelo Android, lida do chip e que servia para o treino. */
     private var lastGps = 0L
+    private var lastChip = 0L
+    private var lastGood = 0L
     private var lastKick = 0L
     private var kicks = 0
     private var lost = false
@@ -235,6 +262,40 @@ class TrackService : Service() {
     private var good: Location? = null
     private var listening = false
 
+    // Força total.
+    private val pace = Pace(WINDOW)
+    private val chipPace = Pace(WINDOW)
+    private val words = Nmea()
+    private var fullOn = false
+    private var fullAt = 0L
+    private var fullDrops = 0
+    private var raws = 0
+    private var naps = 0
+    private var napCount = -1
+    private var signal = 0f
+    private var clearSince = 0L
+    private var slow = 0
+    private var force = 0
+    private var forceAt = 0L
+    private var chipOn = false
+    private var chipAt = 0L
+    private var gpsTime = 0L
+    private var gpsAccuracy = 0f
+    private var gpsSince = 0L
+    private var sleepBase = 0L
+
+    /** Só no teste do emulador (tool/emulador/roda.py): finge que o Android entrega uma posição em cada [hold]. */
+    private var hold = 0
+    private var held = 0
+    private var samples = 0
+
+    // Modo bolso.
+    private var near: PowerManager.WakeLock? = null
+    private var dim: PowerManager.WakeLock? = null
+    private var pocketAt = 0L
+    private var pocketWorks = false
+    private var pocketFails = 0
+
     // Processo do app (telas e voz), mantido vivo por este serviço.
     private var bound = false
     private var appLost = false
@@ -248,11 +309,13 @@ class TrackService : Service() {
         super.onCreate()
         thread = HandlerThread("pace-gps", Process.THREAD_PRIORITY_FOREGROUND).apply { start() }
         h = Handler(thread.looper)
+        aside = HandlerThread("pace-chip").apply { start() }
+        x = Handler(aside.looper)
     }
 
     // Só mexidos na thread principal.
     private val main = Handler(Looper.getMainLooper())
-    private var front = NONE
+    @Volatile private var front = NONE
     private var lastId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -307,7 +370,7 @@ class TrackService : Service() {
         val now = SystemClock.elapsedRealtime()
         if (id == session) {
             // Já estava gravando: só confere o GPS se ele estiver calado.
-            if (action != ACTION_REVIVE && now - lastFix > 5_000 && !searching(now)) request("pedido do app")
+            if (action != ACTION_REVIVE && mute(now) > 5_000 && !searching(now)) request("pedido do app")
             return
         }
         if (session.isNotEmpty()) event("fim", "Outra gravação começou")
@@ -318,14 +381,29 @@ class TrackService : Service() {
         out = Box.append(this, id)
         ticks = 0
         fixes = 0
-        lastFix = now
         lastGps = now
+        lastChip = 0
+        lastGood = now
         kicks = 0
         lost = false
         revived = action != ACTION_START
         asked = false
         meters = 0.0
         good = null
+        pace.clear()
+        chipPace.clear()
+        fullDrops = 0
+        raws = 0
+        naps = 0
+        clearSince = 0
+        slow = 0
+        force = 0
+        forceAt = 0
+        gpsTime = 0
+        gpsSince = 0
+        sleepBase = asleep()
+        pocketWorks = false
+        pocketFails = 0
         when (action) {
             ACTION_REVIVE -> event("religado", "Gravador religado ($why)")
             ACTION_KICK -> event("religado", "Gravador religado (pedido do app)")
@@ -338,6 +416,7 @@ class TrackService : Service() {
         checkSaver(first = true)
         checkLocated(first = true)
         request(null)
+        full(true)
         h.removeCallbacks(tick)
         h.postDelayed(tick, TICK)
         // Sem primeiro plano o Android pode calar o GPS: tenta de novo já.
@@ -350,8 +429,16 @@ class TrackService : Service() {
     /** O GPS está ligado e procurando (mesmo que ainda sem posição). */
     private fun searching(now: Long) = now - lastSat < 4_000
 
+    /** Há quanto tempo não vem posição do satélite (a reserva não conta). */
+    private fun mute(now: Long) = now - max(lastGps, lastChip)
+
+    /** Tempo em que o processador esteve dormindo desde que o celular ligou. */
+    private fun asleep() = SystemClock.elapsedRealtime() - SystemClock.uptimeMillis()
+
     private val gps = object : LocationListener {
-        override fun onLocationChanged(l: Location) = onFix(l, "gps")
+        override fun onLocationChanged(l: Location) {
+            if (hold <= 1 || ++held % hold == 0) onFix(l, "gps")
+        }
 
         @Deprecated("API antiga")
         override fun onStatusChanged(provider: String?, status: Int, extras: Bundle?) {
@@ -372,26 +459,38 @@ class TrackService : Service() {
 
     private val sky = object : GnssStatus.Callback() {
         override fun onSatelliteStatusChanged(s: GnssStatus) {
-            lastSat = SystemClock.elapsedRealtime()
+            val now = SystemClock.elapsedRealtime()
+            if (now - lastSat > 8_000) clearSince = 0
+            lastSat = now
             satSeen = s.satelliteCount
-            satUsed = (0 until s.satelliteCount).count { s.usedInFix(it) }
+            satUsed = (0 until satSeen).count { s.usedInFix(it) }
+            val best = FloatArray(satSeen) { s.getCn0DbHz(it) }.apply { sort() }
+            signal = if (satSeen < 4) 0f else (1..4).map { best[satSeen - it] }.sum() / 4
+            // Quatro satélites em uso bastam para uma posição por segundo.
+            if (satUsed < 4) clearSince = 0 else if (clearSince == 0L) clearSince = now
         }
     }
 
+    /**
+     * Pede as posições. O normal é desligar e ligar de novo, o que acorda um GPS
+     * calado; [soft] só troca o pedido, sem mexer no que está funcionando.
+     */
     @SuppressLint("MissingPermission")
-    private fun request(why: String?) {
+    private fun request(why: String?, every: Long = 1000L, soft: Boolean = false) {
         lastKick = SystemClock.elapsedRealtime()
         if (why != null) event("pedido", "GPS pedido de novo ($why)")
-        try {
-            lm.removeUpdates(gps)
-        } catch (_: Throwable) {
+        if (!soft) {
+            try {
+                lm.removeUpdates(gps)
+            } catch (_: Throwable) {
+            }
         }
         try {
             if (lm.allProviders.contains(LocationManager.GPS_PROVIDER)) {
                 if (Build.VERSION.SDK_INT >= 31) {
-                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, everySecond(), Executor { h.post(it) }, gps)
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, order(every), Executor { h.post(it) }, gps)
                 } else {
-                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gps, thread.looper)
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, every, 0f, gps, thread.looper)
                 }
             }
         } catch (e: Throwable) {
@@ -407,9 +506,9 @@ class TrackService : Service() {
         if (fusedOn) fused(true, again = true)
     }
 
-    /** Uma posição por segundo, com folga para não perder as que chegam um pouco antes da hora. */
+    /** Uma posição a cada [every] ms, com folga para não perder as que chegam um pouco antes da hora. */
     @SuppressLint("NewApi")
-    private fun everySecond() = LocationRequest.Builder(1000L)
+    private fun order(every: Long) = LocationRequest.Builder(every)
         .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
         .setMinUpdateIntervalMillis(500L)
         .build()
@@ -422,7 +521,7 @@ class TrackService : Service() {
             lm.removeUpdates(second)
             if (on) {
                 if (!lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) return
-                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, everySecond(), Executor { h.post(it) }, second)
+                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, order(1000L), Executor { h.post(it) }, second)
             }
             if (on && !fusedOn) fusedAt = SystemClock.elapsedRealtime()
             fusedOn = on
@@ -434,14 +533,26 @@ class TrackService : Service() {
     private fun onFix(l: Location, from: String) {
         if (session.isEmpty()) return
         val now = SystemClock.elapsedRealtime()
-        val silent = now - lastFix
         fixes++
-        lastFix = now
-        if (from == "gps") lastGps = now
-        if (lost) {
-            lost = false
-            event("gps_volta", "GPS de volta depois de ${silent / 1000} s")
+        if (from != "reserva") {
+            val quiet = mute(now)
+            if (lost) {
+                lost = false
+                event("gps_volta", "GPS de volta depois de ${quiet / 1000} s")
+            }
+            if (from == "gps") {
+                if (quiet >= 12_000 || gpsSince == 0L) gpsSince = now
+                lastGps = now
+                gpsTime = l.time
+                gpsAccuracy = if (l.hasAccuracy()) l.accuracy else 0f
+                pace.mark(now)
+            } else {
+                lastChip = now
+                chipPace.mark(now)
+            }
         }
+        // Torre de celular a 800 m não segura um treino: só conta a reserva que serve.
+        if (from != "reserva" || (l.hasAccuracy() && l.accuracy <= 20f)) lastGood = now
         if (asked) {
             asked = false
             Reminders.hide(this, STOPPED_NOTE)
@@ -522,6 +633,7 @@ class TrackService : Service() {
             quit()
             return
         }
+        hold = s.optInt("ensaio")
         val wall = System.currentTimeMillis()
         if (until > 0 && wall >= until) {
             Box.save(this, s.put("on", false).put("done", true))
@@ -535,15 +647,16 @@ class TrackService : Service() {
             return
         }
         val now = SystemClock.elapsedRealtime()
-        val silent = now - lastFix
-        if (silent >= 8_000) {
+        val mute = mute(now)
+        val silent = now - lastGood
+        if (mute >= 8_000) {
             fused(true)
-        } else if (fusedOn && now - lastGps < 3_000 && now - fusedAt > 60_000) {
+        } else if (fusedOn && mute < 3_000 && now - fusedAt > 60_000) {
             fused(false)
         }
-        if (silent >= 20_000 && !lost) {
+        if (mute >= 20_000 && !lost) {
             lost = true
-            event("gps_mudo", if (searching(now)) "Sem posição há ${silent / 1000} s ($satSeen satélites à vista)" else "GPS desligado há ${silent / 1000} s")
+            event("gps_mudo", if (searching(now)) "GPS sem posição há ${mute / 1000} s ($satSeen satélites à vista)" else "GPS desligado há ${mute / 1000} s")
         }
         // Com o app fora do ar não há voz: vibra para avisar que algo parou.
         if (silent >= 60_000 && !buzzed && !appAlive && until == 0L) {
@@ -552,7 +665,6 @@ class TrackService : Service() {
         }
         // Procurando, o GPS está trabalhando (é só sinal fraco): insiste pouco.
         // Desligado, foi cortado: insiste mais.
-        val mute = now - lastGps
         val wait = if (searching(now)) 120_000L else min(12_000L * (1 + kicks), 60_000L)
         if (mute >= 12_000 && now - lastKick >= wait) {
             kicks++
@@ -560,14 +672,17 @@ class TrackService : Service() {
         }
         if (mute < 5_000) kicks = 0
         if (silent < 5_000) buzzed = false
+        keepStrong(now, mute)
+        keepPace(now)
+        keepLit(now, mute)
         // Religado sem a permissão "o tempo todo", o Android liga o gravador mas não
         // devolve o GPS: só abrir o app resolve.
-        if (revived && !asked && silent >= 15_000 && !searching(now) && !always()) {
+        if (revived && !asked && mute >= 15_000 && !searching(now) && !always()) {
             asked = true
             event("toque", "Sem a permissão \"o tempo todo\", o GPS só volta ao abrir o app")
             Reminders.show(this, STOPPED_NOTE, "O GPS do treino parou", "Toque para ele voltar. O tempo continua contando.", urgent = true)
         }
-        if (ticks % 2 == 0) beat(silent)
+        if (ticks % 2 == 0) beat(mute)
         if (ticks % 6 == 0) {
             try {
                 out?.fd?.sync()
@@ -585,7 +700,9 @@ class TrackService : Service() {
         }
     }
 
-    private fun beat(silent: Long) {
+    private fun beat(mute: Long) {
+        // Há celulares que soltam a trava por conta própria: segura de novo.
+        holdWake()
         val bat = try {
             (getSystemService(Context.BATTERY_SERVICE) as BatteryManager).getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)
         } catch (_: Throwable) {
@@ -596,7 +713,234 @@ class TrackService : Service() {
             satUsed = 0
         }
         fun n(b: Boolean) = if (b) 1 else 0
-        write("B,${System.currentTimeMillis()},$fixes,$silent,$satUsed,$satSeen,${n(pm.isInteractive)},$bat,$saver,${n(appAlive)},${n(located)},${n(fusedOn)}")
+        write(
+            "B,${System.currentTimeMillis()},$fixes,$mute,$satUsed,$satSeen,${n(pm.isInteractive)},$bat,$saver,${n(appAlive)},${n(located)},${n(fusedOn)}," +
+                "${signal.roundToInt()},$raws,$naps,$force,${asleep() - sleepBase},${n(dim != null)}"
+        )
+        raws = 0
+        naps = 0
+    }
+
+    // -----------------------------------------------------------------------
+    // Força total
+    // -----------------------------------------------------------------------
+
+    /**
+     * Medidas brutas dos satélites. O conteúdo não interessa: enquanto alguém as
+     * pede com rastreio completo, o chip não pode cochilar entre uma posição e
+     * outra, que é como ele poupa energia com a tela apagada.
+     */
+    private val raw = object : GnssMeasurementsEvent.Callback() {
+        override fun onGnssMeasurementsReceived(e: GnssMeasurementsEvent) {
+            raws++
+            // O contador do chip muda sempre que o rastreio foi interrompido.
+            val n = e.clock.hardwareClockDiscontinuityCount
+            if (napCount >= 0 && n != napCount) naps++
+            napCount = n
+        }
+    }
+
+    /** Liga o rastreio completo (Android 12+). Num aparelho sem ele, nada muda. */
+    @SuppressLint("MissingPermission", "NewApi")
+    private fun full(on: Boolean) {
+        if (Build.VERSION.SDK_INT < 31 || on == fullOn) return
+        fullOn = on
+        fullAt = SystemClock.elapsedRealtime()
+        napCount = -1
+        x.post {
+            try {
+                if (on) {
+                    val r = GnssMeasurementRequest.Builder().setFullTracking(true)
+                    if (Build.VERSION.SDK_INT >= 33) r.setIntervalMillis(1000)
+                    lm.registerGnssMeasurementsCallback(r.build(), Executor { h.post(it) }, raw)
+                } else {
+                    lm.unregisterGnssMeasurementsCallback(raw)
+                }
+            } catch (e: Throwable) {
+                h.post { event("erro", "Força total negada (${e.javaClass.simpleName})") }
+            }
+        }
+    }
+
+    /**
+     * Quatro minutos procurando sem achar posição nenhuma: tenta sem a força total,
+     * para o caso de ser ela que atrapalha neste aparelho. Com o GPS de volta ao
+     * ritmo ela retorna; na segunda vez, fica de fora até o fim.
+     */
+    private fun keepStrong(now: Long, mute: Long) {
+        if (fullOn) {
+            if (fullDrops < 2 && mute >= 240_000 && now - fullAt >= 240_000 && searching(now)) {
+                fullDrops++
+                full(false)
+            }
+        } else if (fullDrops < 2 && now - fullAt > 60_000 && pace.count(now) >= 12) {
+            full(true)
+        }
+    }
+
+    /**
+     * Com satélites em uso, o GPS manda uma posição por segundo. Se vier bem menos
+     * que isso não é o céu, é o celular poupando energia. Insiste, um degrau por
+     * vez, até o ritmo voltar: pedido mais rápido, leitura direta do chip e, por
+     * fim, GPS desligado e ligado de novo.
+     */
+    private fun keepPace(now: Long) {
+        val got = pace.count(now)
+        if (got >= 12) {
+            slow = 0
+            if (force > 0 && now - forceAt > 20_000) {
+                force = 0
+                event("ritmo", "GPS de volta a uma posição por segundo")
+            }
+            // O Android voltou a entregar tudo: não precisa mais ler o chip.
+            if (chipOn && force == 0 && now - chipAt > 60_000) chip(false)
+            return
+        }
+        // Há céu quando satélites de sobra estão em uso, ou quando as posições, mesmo
+        // espaçadas, seguem chegando precisas. Se pararam de vez, o caso é outro.
+        val inUse = searching(now) && clearSince > 0 && now - clearSince >= 20_000
+        val sharp = gpsSince > 0 && now - gpsSince >= 20_000 && now - lastGps < 7_000 && gpsAccuracy > 0 && gpsAccuracy <= 15
+        slow = if ((inUse || sharp) && got < 9) slow + 1 else 0
+        if (slow < 2 || now - forceAt < 20_000) return
+        // A leitura direta já dá conta: não mexe em mais nada.
+        if (chipOn && chipPace.count(now) + got >= 9) return
+        when {
+            force == 0 -> {
+                event("lento", "GPS lento: $got posições em 15 s, com $satUsed satélites em uso. Pedindo com mais força")
+                request(null, every = 500L, soft = true)
+            }
+            force == 1 -> chip(true)
+            force == 2 || now - forceAt > 180_000 -> request("ritmo lento", every = 500L)
+            else -> return
+        }
+        force = min(force + 1, 3)
+        forceAt = now
+    }
+
+    /** O texto que o chip escreve a cada segundo. Serve quando o Android segura as posições. */
+    private val nmea = OnNmeaMessageListener { line, _ ->
+        // No teste do emulador, guarda uma amostra do texto.
+        if (hold > 1 && samples++ < 6) event("nmea", line.trim())
+        val f = try {
+            words.read(line)
+        } catch (_: Throwable) {
+            null
+        }
+        // Espera um pouco: se o Android entregar a mesma posição, ela vem mais completa.
+        if (f != null) h.postDelayed({ if (chipOn && session.isNotEmpty() && f.time >= gpsTime + 400) onFix(fromChip(f), "chip") }, 350)
+    }
+
+    private fun fromChip(f: Nmea.Fix) = Location("chip").apply {
+        time = f.time
+        elapsedRealtimeNanos = SystemClock.elapsedRealtimeNanos()
+        latitude = f.lat
+        longitude = f.lon
+        // O chip não diz a precisão em metros: vale a da última posição do Android.
+        accuracy = if (gpsAccuracy > 0) gpsAccuracy else max(f.hdop * 5f, 5f)
+        if (!f.alt.isNaN()) altitude = f.alt
+        if (f.speed >= 0) speed = f.speed
+        if (f.bearing >= 0) bearing = f.bearing
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun chip(on: Boolean) {
+        if (on == chipOn) return
+        chipOn = on
+        chipAt = SystemClock.elapsedRealtime()
+        event("chip", if (on) "Lendo o GPS direto do chip" else "Leitura direta do chip desligada")
+        x.post {
+            try {
+                if (on) lm.addNmeaListener(nmea, h) else lm.removeNmeaListener(nmea)
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    // -----------------------------------------------------------------------
+    // Modo bolso
+    // -----------------------------------------------------------------------
+
+    /**
+     * Há celulares (e a economia de bateria de alguns) que desligam o GPS quando a
+     * tela apaga, e pedido nenhum o traz de volta. Neles a tela fica acesa, bem
+     * fraca, e é o sensor de proximidade que a apaga dentro do bolso: o Android
+     * continua se achando acordado e o GPS segue ligado.
+     */
+    private fun keepLit(now: Long, mute: Long) {
+        if (dim != null) {
+            if (pocketWorks) {
+                if (!pm.isInteractive && now - pocketAt > 10_000) pocket(true)
+            } else if (mute < 4_000) {
+                pocketWorks = true
+                // Lembra para o próximo treino, menos quando a culpa é da economia de bateria.
+                if (!saverCuts()) habits.edit().putBoolean(CUTS, true).apply()
+                event("corta", "O celular desliga o GPS com a tela apagada: ela fica acesa, bem fraca")
+            } else if (now - pocketAt > 40_000) {
+                pocketFails++
+                pocket(false)
+                event("bolso", "Não era a tela: ela pode apagar de novo")
+            } else if (now - lastKick > 8_000) {
+                request("tela acesa")
+            }
+            return
+        }
+        if (pm.isInteractive || searching(now) || !located || front != FULL || pocketFails >= 2 || (revived && !always())) return
+        // Sabendo que é a tela, age logo; sem saber, primeiro tenta só pedir de novo.
+        val known = saverCuts() || habits.getBoolean(CUTS, false)
+        if (mute >= (if (known) 10_000 else 30_000)) {
+            event("bolso", "Acendendo a tela para ver se o GPS volta")
+            lastKick = now
+            pocket(true)
+        }
+    }
+
+    /** O que já se sabe sobre este celular. */
+    private val habits by lazy { getSharedPreferences("pace_gps", Context.MODE_PRIVATE) }
+
+    /** A economia de bateria está num modo que desliga o GPS com a tela apagada. */
+    private fun saverCuts() = saver == 11 || saver == 12 || saver == 14
+
+    /** Acende a tela no mínimo e deixa o sensor de proximidade apagá-la. */
+    @Suppress("DEPRECATION")
+    @SuppressLint("WakelockTimeout")
+    private fun pocket(on: Boolean) {
+        try {
+            dim?.release()
+            // Dentro do bolso a tela só volta quando ele sair de lá.
+            near?.release(PowerManager.RELEASE_FLAG_WAIT_FOR_NO_PROXIMITY)
+        } catch (_: Throwable) {
+        }
+        dim = null
+        near = null
+        if (!on) return
+        pocketAt = SystemClock.elapsedRealtime()
+        try {
+            // Sem o sensor, a tela acesa no bolso tocaria em tudo.
+            if (!pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) {
+                pocketFails = 2
+                return
+            }
+            near = pm.newWakeLock(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK, "pace:bolso").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+            dim = pm.newWakeLock(PowerManager.SCREEN_DIM_WAKE_LOCK or PowerManager.ACQUIRE_CAUSES_WAKEUP, "pace:tela").apply {
+                setReferenceCounted(false)
+                acquire()
+            }
+        } catch (_: Throwable) {
+            pocketFails = 2
+        }
+    }
+
+    /** A tela apagou pelo botão: se este celular corta o GPS assim, volta ao modo bolso. */
+    private fun onDark() {
+        if (pocketWorks) h.postDelayed({ if (pocketWorks && session.isNotEmpty() && !pm.isInteractive) pocket(true) }, 1_500)
+    }
+
+    /** O celular foi desbloqueado: a tela volta a ser de quem o usa. */
+    private fun onUnlock() {
+        if (dim != null && SystemClock.elapsedRealtime() - pocketAt > 5_000) pocket(false)
     }
 
     /** 0 = economia desligada; 10 + modo de localização quando ligada. */
@@ -604,6 +948,11 @@ class TrackService : Service() {
         val v = if (!pm.isPowerSaveMode) 0 else if (Build.VERSION.SDK_INT >= 28) 10 + pm.locationPowerSaveMode else 10
         if (v == saver && !first) return
         saver = v
+        if (v == 0 && pocketWorks) {
+            // Era a economia que cortava o GPS: a tela já pode apagar.
+            pocketWorks = false
+            pocket(false)
+        }
         if (v == 0 && first) return
         event("economia", if (v == 0) "Economia de bateria desligada" else "Economia de bateria ligada (modo ${v - 10})")
     }
@@ -628,8 +977,12 @@ class TrackService : Service() {
         override fun onReceive(c: Context, i: Intent) {
             when (i.action) {
                 PowerManager.ACTION_POWER_SAVE_MODE_CHANGED -> checkSaver(false)
-                Intent.ACTION_SCREEN_OFF -> event("tela", "Tela apagada")
+                Intent.ACTION_SCREEN_OFF -> {
+                    event("tela", "Tela apagada")
+                    onDark()
+                }
                 Intent.ACTION_SCREEN_ON -> event("tela", "Tela acesa")
+                Intent.ACTION_USER_PRESENT -> onUnlock()
                 else -> checkLocated(false)
             }
         }
@@ -645,6 +998,7 @@ class TrackService : Service() {
             addAction(LocationManager.MODE_CHANGED_ACTION)
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
         }
         try {
             if (Build.VERSION.SDK_INT >= 33) {
@@ -657,14 +1011,13 @@ class TrackService : Service() {
         }
     }
 
+    /** Mantém o processador acordado. Pedir de novo não acumula: só garante que vale. */
     @SuppressLint("WakelockTimeout")
     private fun holdWake() {
-        if (wake?.isHeld == true) return
         try {
-            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pace:gravador").apply {
-                setReferenceCounted(false)
-                acquire()
-            }
+            val w = wake ?: pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "pace:gravador").apply { setReferenceCounted(false) }
+            wake = w
+            w.acquire()
         } catch (_: Throwable) {
         }
     }
@@ -743,6 +1096,10 @@ class TrackService : Service() {
             }
         }
         fusedOn = false
+        full(false)
+        chip(false)
+        pocketWorks = false
+        pocket(false)
         if (hearing) {
             hearing = false
             try {
@@ -779,7 +1136,10 @@ class TrackService : Service() {
 
     override fun onDestroy() {
         // Com um treino valendo, o alarme de segurança continua armado e religa o gravador.
-        h.post { letGo("derrubado", "O Android desligou o gravador") }
+        h.post {
+            letGo("derrubado", "O Android desligou o gravador")
+            aside.quitSafely()
+        }
         thread.quitSafely()
         super.onDestroy()
     }
@@ -841,4 +1201,23 @@ object Buzz {
         } catch (_: Throwable) {
         }
     }
+}
+
+/** Quantas posições chegaram nos últimos [span] ms. */
+private class Pace(private val span: Long) {
+    private val at = LongArray(64)
+    private var next = 0
+
+    init {
+        clear()
+    }
+
+    fun mark(now: Long) {
+        at[next] = now
+        next = (next + 1) % at.size
+    }
+
+    fun count(now: Long) = at.count { now - it < span }
+
+    fun clear() = at.fill(-span)
 }
