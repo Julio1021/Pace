@@ -254,21 +254,22 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
       body: BackdropScope(
         backdrop: Backdrop.hour,
         child: Stack(
-        children: [
-          SingleChildScrollView(
-            controller: _scroll,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                KeyedSubtree(key: _stageKey, child: _stage(b)),
-                GlassSheet(padding: EdgeInsets.fromLTRB(20, 32, 20, 40 + MediaQuery.paddingOf(context).bottom), child: _sheet(b)),
-              ],
+          children: [
+            SingleChildScrollView(
+              controller: _scroll,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KeyedSubtree(key: _stageKey, child: _stage(b)),
+                  GlassSheet(padding: EdgeInsets.fromLTRB(20, 32, 20, 40 + MediaQuery.paddingOf(context).bottom), child: _sheet(b)),
+                ],
+              ),
             ),
-          ),
-          ValueListenableBuilder<bool>(valueListenable: _onPaper, builder: (context, on, _) => Stack(children: [if (on) const FootMist()])),
-          _bar(a, b),
-        ],
-      )),
+            ValueListenableBuilder<bool>(valueListenable: _onPaper, builder: (context, on, _) => Stack(children: [if (on) const FootMist()])),
+            _bar(a, b),
+          ],
+        ),
+      ),
     );
   }
 
@@ -286,41 +287,41 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
               children: [
                 GlassMist(solid: MediaQuery.paddingOf(context).top + 48, on: paper),
                 Padding(
-              padding: EdgeInsets.fromLTRB(6, MediaQuery.paddingOf(context).top + 4, 6, 4),
-              child: Row(
-                children: [
-                  IconButton(tooltip: 'Voltar', onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back_rounded, color: ink)),
-                  const SizedBox(width: 4),
-                  Expanded(
-                    child: AnimatedOpacity(
-                      opacity: paper ? 1 : 0,
-                      duration: const Duration(milliseconds: 180),
-                      child: Text('${Fmt.km(a.distanceM)} km', style: numStyle(24, color: ink)),
-                    ),
-                  ),
-                  IconButton(tooltip: 'Compartilhar imagem', onPressed: _shareImage, icon: Icon(Icons.ios_share_rounded, color: ink)),
-                  PopupMenuButton<String>(
-                    tooltip: 'Mais opções',
-                    icon: Icon(Icons.more_vert_rounded, color: ink),
-                    onSelected: (v) {
-                      switch (v) {
-                        case 'gpx':
-                          _export('gpx');
-                        case 'tcx':
-                          _export('tcx');
-                        case 'delete':
-                          _delete();
-                      }
-                    },
-                    itemBuilder: (_) => [
-                      if (b.points.isNotEmpty) const PopupMenuItem(value: 'gpx', child: Text('Exportar .gpx')),
-                      const PopupMenuItem(value: 'tcx', child: Text('Exportar .tcx')),
-                      PopupMenuItem(value: 'delete', child: Text(a.isBike ? 'Excluir pedal' : 'Excluir corrida', style: TextStyle(color: p.bad))),
+                  padding: EdgeInsets.fromLTRB(6, MediaQuery.paddingOf(context).top + 4, 6, 4),
+                  child: Row(
+                    children: [
+                      IconButton(tooltip: 'Voltar', onPressed: () => Navigator.maybePop(context), icon: Icon(Icons.arrow_back_rounded, color: ink)),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: AnimatedOpacity(
+                          opacity: paper ? 1 : 0,
+                          duration: const Duration(milliseconds: 180),
+                          child: Text('${Fmt.km(a.distanceM)} km', style: numStyle(24, color: ink)),
+                        ),
+                      ),
+                      IconButton(tooltip: 'Compartilhar imagem', onPressed: _shareImage, icon: Icon(Icons.ios_share_rounded, color: ink)),
+                      PopupMenuButton<String>(
+                        tooltip: 'Mais opções',
+                        icon: Icon(Icons.more_vert_rounded, color: ink),
+                        onSelected: (v) {
+                          switch (v) {
+                            case 'gpx':
+                              _export('gpx');
+                            case 'tcx':
+                              _export('tcx');
+                            case 'delete':
+                              _delete();
+                          }
+                        },
+                        itemBuilder: (_) => [
+                          if (b.points.isNotEmpty) const PopupMenuItem(value: 'gpx', child: Text('Exportar .gpx')),
+                          const PopupMenuItem(value: 'tcx', child: Text('Exportar .tcx')),
+                          PopupMenuItem(value: 'delete', child: Text(a.isBike ? 'Excluir pedal' : 'Excluir corrida', style: TextStyle(color: p.bad))),
+                        ],
+                      ),
                     ],
                   ),
-                ],
-              ),
-            ),
+                ),
               ],
             ),
           );
@@ -353,19 +354,19 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
           Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-            Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: _headline(a, profile != null)),
-            if (profile != null) ...[
-              LayoutBuilder(builder: (context, c) {
-                return SizedBox(height: (c.maxWidth * 0.95).clamp(300.0, 480.0), child: _map ? _mapView(b) : _model(profile));
-              }),
-              Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), child: _legend(profile)),
-              Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 4), child: _readout(profile, a.isBike)),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
-                child: EffortChart(profile: profile, cursor: _cursor, onScrub: _scrub),
-              ),
-            ] else
-              const SizedBox(height: 28),
+              Padding(padding: EdgeInsets.fromLTRB(20, top, 20, 0), child: _headline(a, profile != null)),
+              if (profile != null) ...[
+                LayoutBuilder(builder: (context, c) {
+                  return SizedBox(height: (c.maxWidth * 0.95).clamp(300.0, 480.0), child: _map ? _mapView(b) : _model(profile));
+                }),
+                Padding(padding: const EdgeInsets.fromLTRB(20, 0, 20, 0), child: _legend(profile)),
+                Padding(padding: const EdgeInsets.fromLTRB(20, 12, 20, 4), child: _readout(profile, a.isBike)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 20),
+                  child: EffortChart(profile: profile, cursor: _cursor, onScrub: _scrub),
+                ),
+              ] else
+                const SizedBox(height: 28),
             ],
           ),
         ],
@@ -376,15 +377,15 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
   Widget _headline(Activity a, bool hasRoute) {
     const soft = Color(0xFFB5CBC2);
     Widget side(String v, String l) => Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Text(v, style: numStyle(31, color: Colors.white, height: 1.12)),
-            const SizedBox(width: 6),
-            Text(l, style: const TextStyle(fontSize: 14, color: soft, fontWeight: FontWeight.w500)),
-          ],
-        );
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.baseline,
+      textBaseline: TextBaseline.alphabetic,
+      children: [
+        Text(v, style: numStyle(31, color: Colors.white, height: 1.12)),
+        const SizedBox(width: 6),
+        Text(l, style: const TextStyle(fontSize: 14, color: soft, fontWeight: FontWeight.w500)),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -466,34 +467,34 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
           child: _map
               ? const SizedBox()
               : Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        children: [
-                          const Text('lento', style: soft),
-                          Container(
-                            width: 56,
-                            height: 6,
-                            margin: const EdgeInsets.symmetric(horizontal: 7),
-                            decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), gradient: const LinearGradient(colors: effortRamp)),
-                          ),
-                          const Text('rápido', style: soft),
-                        ],
-                      ),
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Row(
+                      children: [
+                        const Text('lento', style: soft),
+                        Container(
+                          width: 56,
+                          height: 6,
+                          margin: const EdgeInsets.symmetric(horizontal: 7),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), gradient: const LinearGradient(colors: effortRamp)),
+                        ),
+                        const Text('rápido', style: soft),
+                      ],
                     ),
-                    Text(
-                      switch (profile.height) {
-                        RouteHeight.altitude => 'A altura é a do terreno',
-                        RouteHeight.pace => 'Mais alto, mais rápido',
-                        RouteHeight.laps => 'Cada volta sobe um andar',
-                      },
-                      style: soft,
-                    ),
-                  ],
-                ),
+                  ),
+                  Text(
+                    switch (profile.height) {
+                      RouteHeight.altitude => 'A altura é a do terreno',
+                      RouteHeight.pace => 'Mais alto, mais rápido',
+                      RouteHeight.laps => 'Cada volta sobe um andar',
+                    },
+                    style: soft,
+                  ),
+                ],
+              ),
         ),
         const SizedBox(width: 12),
         SizedBox(

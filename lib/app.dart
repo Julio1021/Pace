@@ -6,6 +6,7 @@ import 'core/theme.dart';
 import 'services/recorder.dart';
 import 'state/app_state.dart';
 import 'ui/glass/backdrop.dart';
+import 'ui/glass/tilt.dart';
 import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
@@ -49,6 +50,9 @@ class RootGate extends StatefulWidget {
 class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   DateTime? _leftAt;
 
+  /// O app está na frente: só então o sensor da luz do vidro fica ligado.
+  bool _front = true;
+
   @override
   void initState() {
     super.initState();
@@ -60,13 +64,18 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    MovingLight.follow(false);
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
 
+  void _light() => MovingLight.follow(_front && context.read<AppState>().movingLight && !context.read<Recorder>().isActive && !MediaQuery.disableAnimationsOf(context));
+
   /// Voltou ao app depois de um tempo fora: o Guará aparece de novo (modo "sempre").
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _front = state == AppLifecycleState.resumed;
+    _light();
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
       final rec = context.read<Recorder>();
       if (_leftAt == null) rec.onBackground();
@@ -85,6 +94,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     if (!app.ready) return const SplashScreen();
+    context.select<Recorder, bool>((r) => r.isActive);
+    _light();
     // A paisagem da hora já fica pronta para a primeira página que abrir.
     Backdrop.hour.sync(context);
     if (app.error != null) {

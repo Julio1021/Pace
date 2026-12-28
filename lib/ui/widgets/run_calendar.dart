@@ -63,144 +63,145 @@ class _RunCalendarState extends State<RunCalendar> {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 14),
       child: Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Panel(
-          padding: const EdgeInsets.fromLTRB(0, 8, 0, 18),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(18, 0, 6, 6),
-          child: Row(
-            children: [
-              Expanded(child: Text(Fmt.monthYear(_month), style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
-              IconButton(tooltip: 'Mês anterior', onPressed: canBack ? () => _go(DateTime(_month.year, _month.month - 1)) : null, icon: const Icon(Icons.chevron_left_rounded, size: 30)),
-              IconButton(tooltip: 'Próximo mês', onPressed: canFwd ? () => _go(next) : null, icon: const Icon(Icons.chevron_right_rounded, size: 30)),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          child: Column(
-            children: [
-              Row(
-                children: [
-                  for (final w in _wd)
-                    Expanded(
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(w, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: p.muted)),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Panel(
+            padding: const EdgeInsets.fromLTRB(0, 8, 0, 18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 0, 6, 6),
+                  child: Row(
+                    children: [
+                      Expanded(child: Text(Fmt.monthYear(_month), style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
+                      IconButton(tooltip: 'Mês anterior', onPressed: canBack ? () => _go(DateTime(_month.year, _month.month - 1)) : null, icon: const Icon(Icons.chevron_left_rounded, size: 30)),
+                      IconButton(tooltip: 'Próximo mês', onPressed: canFwd ? () => _go(next) : null, icon: const Icon(Icons.chevron_right_rounded, size: 30)),
+                    ],
+                  ),
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Column(
+                    children: [
+                      Row(
+                        children: [
+                          for (final w in _wd)
+                            Expanded(
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text(w, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: p.muted)),
+                              ),
+                            ),
+                        ],
                       ),
-                    ),
-                ],
-              ),
-              const SizedBox(height: 6),
-              for (var r = 0; r < rows; r++)
-                Row(
-                  children: [
-                    for (var c = 0; c < 7; c++)
-                      Expanded(
-                        child: AspectRatio(
-                          aspectRatio: 0.98,
-                          child: Builder(builder: (context) {
-                            final d = r * 7 + c - lead + 1;
-                            if (d < 1 || d > days) return const SizedBox();
-                            final km = kmOf(d);
-                            final date = DateTime(_month.year, _month.month, d);
-                            final today = date == DateTime(now.year, now.month, now.day);
-                            final on = sel == d;
-                            final frac = km <= 0 ? 0.0 : (0.50 + 0.50 * math.sqrt(km / maxKm)).clamp(0.5, 1.0);
-                            return Semantics(
-                              button: km > 0,
-                              selected: on,
-                              label: '$d${km > 0 ? ', ${Fmt.kmShort(km * 1000)} km' : ''}${today ? ', hoje' : ''}',
-                              excludeSemantics: true,
-                              child: InkWell(
-                                customBorder: const CircleBorder(),
-                                onTap: km <= 0
-                                    ? null
-                                    : () {
-                                        HapticFeedback.selectionClick();
-                                        setState(() => _day = on ? null : date);
-                                      },
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    if (km > 0)
-                                      FractionallySizedBox(
-                                        widthFactor: frac * 0.94,
-                                        heightFactor: frac * 0.94,
-                                        child: Gel(radius: 99, color: on ? PaceColors.mintInk : Color.lerp(const Color(0xFFA9DEC9), PaceColors.mint, ((frac - 0.5) * 2).clamp(0.0, 1.0))),
+                      const SizedBox(height: 6),
+                      for (var r = 0; r < rows; r++)
+                        Row(
+                          children: [
+                            for (var c = 0; c < 7; c++)
+                              Expanded(
+                                child: AspectRatio(
+                                  aspectRatio: 0.98,
+                                  child: Builder(builder: (context) {
+                                    final d = r * 7 + c - lead + 1;
+                                    if (d < 1 || d > days) return const SizedBox();
+                                    final km = kmOf(d);
+                                    final date = DateTime(_month.year, _month.month, d);
+                                    final today = date == DateTime(now.year, now.month, now.day);
+                                    final on = sel == d;
+                                    final frac = km <= 0 ? 0.0 : (0.50 + 0.50 * math.sqrt(km / maxKm)).clamp(0.5, 1.0);
+                                    return Semantics(
+                                      button: km > 0,
+                                      selected: on,
+                                      label: '$d${km > 0 ? ', ${Fmt.kmShort(km * 1000)} km' : ''}${today ? ', hoje' : ''}',
+                                      excludeSemantics: true,
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: km <= 0
+                                            ? null
+                                            : () {
+                                              HapticFeedback.selectionClick();
+                                              setState(() => _day = on ? null : date);
+                                            },
+                                        child: Stack(
+                                          alignment: Alignment.center,
+                                          children: [
+                                            if (km > 0)
+                                              FractionallySizedBox(
+                                                widthFactor: frac * 0.94,
+                                                heightFactor: frac * 0.94,
+                                                child: Gel(radius: 99, color: on ? PaceColors.mintInk : Color.lerp(const Color(0xFFA9DEC9), PaceColors.mint, ((frac - 0.5) * 2).clamp(0.0, 1.0))),
+                                              ),
+                                            if (today)
+                                              FractionallySizedBox(
+                                                widthFactor: math.max(0.72, frac * 0.94),
+                                                heightFactor: math.max(0.72, frac * 0.94),
+                                                child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: PaceColors.you, width: 2.4))),
+                                              ),
+                                            Text(
+                                              '$d',
+                                              textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
+                                              style: numStyle(18, color: on ? Colors.white : (km > 0 ? p.ink : p.muted), weight: km > 0 || today ? FontWeight.w700 : FontWeight.w500, height: 1),
+                                            ),
+                                          ],
+                                        ),
                                       ),
-                                    if (today)
-                                      FractionallySizedBox(
-                                        widthFactor: math.max(0.72, frac * 0.94),
-                                        heightFactor: math.max(0.72, frac * 0.94),
-                                        child: DecoratedBox(decoration: BoxDecoration(shape: BoxShape.circle, border: Border.all(color: PaceColors.you, width: 2.4))),
-                                      ),
-                                    Text(
-                                      '$d',
-                                      textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                                      style: numStyle(18, color: on ? Colors.white : (km > 0 ? p.ink : p.muted), weight: km > 0 || today ? FontWeight.w700 : FontWeight.w500, height: 1),
-                                    ),
-                                  ],
+                                    );
+                                  }),
                                 ),
                               ),
-                            );
-                          }),
+                          ],
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-            ],
-          ),
-        ),
-        const Groove(height: 28, indent: 18),
-        Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 18),
-          child: FigureRow(
-            children: [
-              Figure(value: Fmt.kmShort(st.distanceM), label: 'km no mês'),
-              Figure(value: '${st.activeDays}', label: st.activeDays == 1 ? 'dia de treino' : 'dias de treino'),
-              Figure(value: '$streak', label: streak == 1 ? 'semana correndo' : 'semanas seguidas'),
-            ],
-          ),
-        ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(6, 28, 6, 12),
-          child: Row(
-            children: [
-              Expanded(
-                child: Text(
-                  st.count == 0
-                      ? 'Nenhum treino neste mês'
-                      : picked.isEmpty
-                          ? 'Treinos de ${Fmt.month(_month)}'
-                          : 'Dia $sel de ${Fmt.month(_month)}',
-                  style: wideStyle(19, color: p.ink, weight: FontWeight.w600),
+                const Groove(height: 28, indent: 18),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 18),
+                  child: FigureRow(
+                    children: [
+                      Figure(value: Fmt.kmShort(st.distanceM), label: 'km no mês'),
+                      Figure(value: '${st.activeDays}', label: st.activeDays == 1 ? 'dia de treino' : 'dias de treino'),
+                      Figure(value: '$streak', label: streak == 1 ? 'semana correndo' : 'semanas seguidas'),
+                    ],
+                  ),
                 ),
-              ),
-              if (picked.isNotEmpty) TextButton(onPressed: () => setState(() => _day = null), child: const Text('Ver o mês')),
-            ],
-          ),
-        ),
-        if (rowsOf.isNotEmpty)
-          Panel(
-            padding: const EdgeInsets.symmetric(vertical: 5),
-            child: Column(
-              children: [
-                for (final (i, a) in rowsOf.indexed) ...[
-                  if (i > 0) const Groove(indent: 18),
-                  RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)))),
-                ],
               ],
             ),
           ),
-      ],
-    ));
+          Padding(
+            padding: const EdgeInsets.fromLTRB(6, 28, 6, 12),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    st.count == 0
+                        ? 'Nenhum treino neste mês'
+                        : picked.isEmpty
+                            ? 'Treinos de ${Fmt.month(_month)}'
+                            : 'Dia $sel de ${Fmt.month(_month)}',
+                    style: wideStyle(19, color: p.ink, weight: FontWeight.w600),
+                  ),
+                ),
+                if (picked.isNotEmpty) TextButton(onPressed: () => setState(() => _day = null), child: const Text('Ver o mês')),
+              ],
+            ),
+          ),
+          if (rowsOf.isNotEmpty)
+            Panel(
+              padding: const EdgeInsets.symmetric(vertical: 5),
+              child: Column(
+                children: [
+                  for (final (i, a) in rowsOf.indexed) ...[
+                    if (i > 0) const Groove(indent: 18),
+                    RunRow(a: a, onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)))),
+                  ],
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }

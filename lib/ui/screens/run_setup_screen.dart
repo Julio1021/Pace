@@ -694,57 +694,58 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     return SceneGlass(
       sky: sky,
       builder: (context, scene) => AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars(lightStatus: true, nav: sky.look.grass),
-      child: Scaffold(
-        backgroundColor: sky.look.grass,
-        body: LayoutBuilder(builder: (context, c) {
-          // A paisagem segue por trás da barra de vidro, até o pé da tela. O
-          // horizonte conta só o que aparece acima dela, e desce o que for preciso
-          // para a imagem cobrir tudo sem ser aproximada.
-          final foot = MediaQuery.paddingOf(context).bottom, seen = c.maxHeight - foot;
-          final horizon = math.max((seen * 0.455).clamp(210.0, 460.0), math.min(c.maxHeight - c.maxWidth * placeGround, seen * 0.5));
-          // O sol e a lua ficam abaixo da frase, nunca atrás dela.
-          final scaler = MediaQuery.textScalerOf(context), wide = c.maxWidth - 40;
-          final said = MediaQuery.paddingOf(context).top + 14 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
-          final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
-          return Stack(
-            children: [
-              // Um lugar por dia na corrida; no pedal, a estrada.
-              Positioned.fill(
-                child: scene(AnimatedSwitcher(
-                  duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
-                  child: PlaceScene(key: ValueKey(place), sky: sky, place: place, horizon: horizon, body: body, clear: said + 6, running: widget.active),
-                )),
-              ),
-              SafeArea(
-                bottom: false,
-                child: LayoutBuilder(
-                  builder: (context, box) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: box.maxHeight),
-                      child: IntrinsicHeight(
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(20, 12, 20, 6 + foot),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _header(app, phrase, day, wide),
-                              const Spacer(),
-                              const SizedBox(height: 24),
-                              if (rec.isActive) _active(rec) else ..._ready(app, now),
-                            ],
+        value: systemBars(lightStatus: true, nav: sky.look.grass),
+        child: Scaffold(
+          backgroundColor: sky.look.grass,
+          body: LayoutBuilder(builder: (context, c) {
+            // A paisagem segue por trás da barra de vidro, até o pé da tela. O
+            // horizonte conta só o que aparece acima dela, e desce o que for preciso
+            // para a imagem cobrir tudo sem ser aproximada.
+            final foot = MediaQuery.paddingOf(context).bottom, seen = c.maxHeight - foot;
+            final horizon = math.max((seen * 0.455).clamp(210.0, 460.0), math.min(c.maxHeight - c.maxWidth * placeGround, seen * 0.5));
+            // O sol e a lua ficam abaixo da frase, nunca atrás dela.
+            final scaler = MediaQuery.textScalerOf(context), wide = c.maxWidth - 40;
+            final said = MediaQuery.paddingOf(context).top + 14 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
+            final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
+            return Stack(
+              children: [
+                // Um lugar por dia na corrida; no pedal, a estrada.
+                Positioned.fill(
+                  child: scene(AnimatedSwitcher(
+                    duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
+                    child: PlaceScene(key: ValueKey(place), sky: sky, place: place, horizon: horizon, body: body, clear: said + 6, running: widget.active),
+                  )),
+                ),
+                SafeArea(
+                  bottom: false,
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box.maxHeight),
+                        child: IntrinsicHeight(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(20, 12, 20, 6 + foot),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _header(app, phrase, day, wide),
+                                const Spacer(),
+                                const SizedBox(height: 24),
+                                if (rec.isActive) _active(rec) else ..._ready(app, now),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        }),
+              ],
+            );
+          }),
+        ),
       ),
-    ));
+    );
   }
 
   static const _dayStyle = TextStyle(fontFamily: kTextFont, fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white);
@@ -904,7 +905,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_applied!.label, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: PaceColors.mintDark)),
+                    Text(_applied!.label, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: _link)),
                     const SizedBox(height: 2),
                     Text(
                       app.plan?.plan?.sessions[_applied!.sessionIndex].detail ?? '',
@@ -949,12 +950,16 @@ class _Notice extends StatelessWidget {
               const GemIcon(Icons.priority_high_rounded, Bloom.guara, size: 30, round: true),
               const SizedBox(width: 12),
               Expanded(child: Text(text, style: const TextStyle(color: PaceColors.ink, fontSize: 15, height: 1.35))),
-              TextButton(onPressed: onTap, child: Text(action)),
+              TextButton(style: TextButton.styleFrom(foregroundColor: _link), onPressed: onTap, child: Text(action)),
             ],
           ),
         ),
       );
 }
+
+/// Verde dos nomes e ações nas peças soltas sobre a paisagem, onde o vidro é
+/// menos branco que nos cartões.
+const _link = Color(0xFF005C3C);
 
 /// Ação ao lado do botão de largada: ícone solto, com o nome embaixo.
 class _SideAction extends StatelessWidget {

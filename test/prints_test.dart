@@ -929,6 +929,75 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   }, skip: !_enabled);
 
+  // Janelas, menus e avisos do sistema, no mesmo celular compacto.
+  testWidgets('71 janelas e menus', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> shot(String name) => _shot(tester, '71-$name', width: 360, height: 760);
+    Future<void> open(String name, Widget screen) async {
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(name), child: screen)));
+      await _settle(tester);
+    }
+
+    Future<void> tap(Finder f) async {
+      await tester.ensureVisible(f.first);
+      await _settle(tester);
+      await tester.tap(f.first);
+      await _settle(tester);
+    }
+
+    tester.view.physicalSize = const Size(720, 1520);
+    tester.view.devicePixelRatio = 2;
+    await open('detalhe', ActivityDetailScreen(activityId: env.app.activities.first.id!));
+    await tap(find.byTooltip('Mais opções'));
+    await shot('a-menu');
+    await tap(find.text('Excluir corrida'));
+    await shot('b-excluir');
+    await tap(find.text('Cancelar'));
+    await tap(find.text('Tipo de treino'));
+    await shot('c-opcoes');
+    await tap(find.text('Corrida livre').last);
+    await tap(find.text('Observações'));
+    await tester.enterText(find.byType(TextField), 'Calor forte, mas o ritmo encaixou no fim.');
+    await shot('d-observacoes');
+    await tap(find.text('Salvar'));
+    await shot('e-aviso');
+    await tester.pump(const Duration(seconds: 6));
+
+    await open('perfil', const ProfileEditScreen());
+    await shot('f-editar');
+    await tap(find.text('10/05/1990'));
+    await shot('g-data');
+    await tap(find.text('Cancelar'));
+
+    await tester.runAsync(() => env.app.setReminders(env.app.reminders.copyWith(reminder: true)));
+    await open('lembretes', const RemindersScreen());
+    await shot('h-lembretes');
+    await tap(find.text('Mudar'));
+    await shot('i-hora');
+    await tap(find.text('Cancelar'));
+
+    await open('abas', const HomeShell());
+    await tap(find.byIcon(Icons.edit_rounded));
+    await shot('j-metas');
+    await tester.tapAt(const Offset(180, 40));
+    await _settle(tester);
+    await _tab(tester, 'Correr');
+    await tap(find.byKey(const ValueKey('run-settings')));
+    await tap(find.text('Distância'));
+    await shot('k-meta-km');
+    await tap(find.text('Toque para digitar'));
+    await shot('l-digitar');
+    await tester.enterText(find.byType(TextField), '0');
+    await tap(find.text('Definir'));
+    await shot('m-erro');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
   testWidgets('60 quadros em movimento', (tester) async {
     final env = await _makeEnv(tester, years: true);
     tester.view.physicalSize = const Size(780, 1688);

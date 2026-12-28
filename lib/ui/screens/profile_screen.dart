@@ -228,6 +228,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
               onChanged: app.setIntroMode,
             ),
+            SettingSwitch(
+              leading: const GemIcon(Icons.wb_twilight_rounded, Bloom.lake),
+              title: 'Luz acompanha o celular',
+              subtitle: 'O brilho do vidro se mexe quando você inclina o aparelho',
+              value: app.movingLight,
+              onChanged: app.setMovingLight,
+            ),
           ],
         ),
         const SectionTitle('Seus dados'),

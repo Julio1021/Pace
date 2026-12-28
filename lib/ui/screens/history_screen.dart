@@ -451,34 +451,36 @@ class _HistoryScreenState extends State<HistoryScreen> {
           return Padding(
             padding: EdgeInsets.fromLTRB(14, i == 0 ? 16 : 6, 14, 14),
             child: Panel(
-            padding: const EdgeInsets.only(bottom: 5),
-            child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        g.month.year == thisYear ? Fmt.cap(Fmt.month(g.month)) : '${Fmt.cap(Fmt.month(g.month))} de ${g.month.year}',
-                        style: wideStyle(20, color: p.ink, weight: FontWeight.w600),
-                      ),
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            g.month.year == thisYear ? Fmt.cap(Fmt.month(g.month)) : '${Fmt.cap(Fmt.month(g.month))} de ${g.month.year}',
+                            style: wideStyle(20, color: p.ink, weight: FontWeight.w600),
+                          ),
+                        ),
+                        Text(Fmt.km(st.distanceM, decimals: 1), style: numStyle(28, color: p.ink, height: 1)),
+                        const SizedBox(width: 4),
+                        Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
+                      ],
                     ),
-                    Text(Fmt.km(st.distanceM, decimals: 1), style: numStyle(28, color: p.ink, height: 1)),
-                    const SizedBox(width: 4),
-                    Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
+                  ),
+                  for (final (k, a) in g.items.indexed) ...[
+                    if (k > 0) const Groove(indent: 18),
+                    RunRow(a: a, record: recordIds.contains(a.id), onTap: () => open(a)),
                   ],
-                ),
+                ],
               ),
-              for (final (k, a) in g.items.indexed) ...[
-                if (k > 0) const Groove(indent: 18),
-                RunRow(a: a, record: recordIds.contains(a.id), onTap: () => open(a)),
-              ],
-            ],
-          )));
+            ),
+          );
         },
       ),
     ];
