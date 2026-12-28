@@ -101,7 +101,7 @@ class AchievementsScreen extends StatelessWidget {
         return SheetBody(
           handle: false,
           footer: b.unlocked && run != null
-              ? FilledButton(
+              ? GemButton(
                   onPressed: () {
                     Navigator.pop(ctx);
                     Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: run.id!)));

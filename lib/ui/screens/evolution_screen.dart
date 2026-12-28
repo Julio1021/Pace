@@ -86,6 +86,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           text: 14 + 33 * k + 6 + 92 + 4 + 22 * k,
         );
         return SceneScroll(
+          sky: sky,
           sceneHeight: layout.height,
           sheetTop: layout.sheetTop,
           onRefresh: app.reload,
@@ -403,7 +404,7 @@ class _Empty extends StatelessWidget {
         art: const Guara(pose: GuaraPose.stretch, size: 160),
         title: 'A serra começa vazia',
         message: 'Cada semana de corrida ergue um pedaço dela. Grave ou importe treinos para ver a sua.',
-        actions: [FilledButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora'))],
+        actions: [GemButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora'))],
       );
 }
 
@@ -445,11 +446,11 @@ class _CmpGrid extends StatelessWidget {
     return Column(
       children: [
         FigureRow(children: [cell(rows[0], big: true), cell(rows[1], big: true)]),
-        const Divider(height: 28),
+        const Groove(height: 28),
         FigureRow(children: [cell(rows[2], big: true), cell(rows[3], big: true)]),
-        const Divider(height: 28),
+        const Groove(height: 28),
         FigureRow(children: [for (final r in rows.sublist(4, 6)) cell(r)]),
-        const Divider(height: 28),
+        const Groove(height: 28),
         FigureRow(children: [for (final r in rows.sublist(6)) cell(r)]),
       ],
     );
@@ -471,8 +472,10 @@ class _Doors extends StatelessWidget {
     void open(Widget w) => Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     Widget value(String v) => Text(v, style: numStyle(24, color: p.ink, height: 1));
     return SettingGroup(
+      indent: SettingGroup.gems,
       children: [
         SettingRow(
+          leading: const GemIcon(Icons.timer_rounded, Bloom.goldIpe),
           title: 'Recordes',
           subtitle: r5 == null ? 'Suas melhores marcas' : 'Melhor tempo nos 5 km',
           trailing: r5 == null ? null : value(recordValue(r5)),
@@ -480,6 +483,7 @@ class _Doors extends StatelessWidget {
           onTap: () => open(const RecordsScreen()),
         ),
         SettingRow(
+          leading: const GemIcon(Icons.military_tech_rounded, Bloom.pinkIpe),
           title: 'Medalhas',
           subtitle: 'De ${badges.length} possíveis',
           trailing: value('$got'),
@@ -487,6 +491,7 @@ class _Doors extends StatelessWidget {
           onTap: () => open(const AchievementsScreen()),
         ),
         SettingRow(
+          leading: const GemIcon(Icons.event_note_rounded, Bloom.leaf),
           title: 'Plano de treino',
           subtitle: plan?.plan == null ? 'Escolha um objetivo' : plan!.plan!.name,
           trailing: plan?.plan == null ? null : value('${plan!.done.length} de ${plan.plan!.sessions.length}'),

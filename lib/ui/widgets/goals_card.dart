@@ -111,7 +111,7 @@ Future<void> editGoals(BuildContext context) async {
         return SheetBody(
           title: 'Metas',
           subtitle: 'Só as corridas contam. A meta da semana é o caminho do Início.',
-          footer: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
+          footer: GemButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -126,7 +126,7 @@ Future<void> editGoals(BuildContext context) async {
                 const SizedBox(height: 8),
                 Wrap(
                   spacing: 8,
-                  runSpacing: 8,
+                  runSpacing: 11,
                   children: [
                     PickPill(text: 'Mês de ${Fmt.integer((w * 4.3 / 5).round() * 5.0)} km', selected: false, onTap: () => set(() => m = (w * 4.3 / 5).round() * 5.0)),
                     PickPill(text: 'Ano de ${Fmt.integer((w * 52 / 50).round() * 50.0)} km', selected: false, onTap: () => set(() => y = (w * 52 / 50).round() * 50.0)),
@@ -165,7 +165,6 @@ class _GoalStepperState extends State<_GoalStepper> {
   }
 
   Widget _btn(IconData icon, String tip, VoidCallback? Function() on) {
-    final p = Pal.of(context);
     final enabled = on() != null;
     return Semantics(
       button: true,
@@ -179,12 +178,7 @@ class _GoalStepperState extends State<_GoalStepper> {
         },
         onLongPressStart: (_) => _t = Timer.periodic(const Duration(milliseconds: 110), (_) => on()?.call()),
         onLongPressEnd: (_) => _t?.cancel(),
-        child: Container(
-          width: 48,
-          height: 48,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: enabled ? p.mintSoft : p.faint),
-          child: Icon(icon, color: enabled ? p.mintText : p.muted.withValues(alpha: 0.5)),
-        ),
+        child: RoundGlass(icon, on: enabled),
       ),
     );
   }

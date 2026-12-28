@@ -3,6 +3,7 @@
 // Não entra na versão publicada, que é compilada a partir de lib/main.dart.
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show FramePhase, FrameTiming;
 
 import 'package:flutter/widgets.dart' hide Split;
 import 'package:pace/boot.dart';
@@ -15,12 +16,23 @@ import 'package:pace/services/native_track.dart';
 import 'package:pace/services/phone.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/services/speech.dart';
+import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/screens/live_run_screen.dart';
 import 'package:pace/ui/world/scenery.dart';
 
 const _port = 8787;
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
+
+/// Quanto tempo os quadros levaram para montar e para desenhar, em ms.
+Map<String, Object?> _paceOf(List<FrameTiming> l) {
+  if (l.length < 2) return {'n': l.length};
+  final build = [for (final t in l) t.buildDuration.inMicroseconds / 1000]..sort(), draw = [for (final t in l) t.rasterDuration.inMicroseconds / 1000]..sort();
+  final span = (l.last.timestampInMicroseconds(FramePhase.rasterFinish) - l.first.timestampInMicroseconds(FramePhase.buildStart)) / 1e6;
+  double mean(List<double> v) => (v.reduce((a, b) => a + b) / v.length * 10).round() / 10;
+  double p90(List<double> v) => (v[(v.length * 0.9).floor()] * 10).round() / 10;
+  return {'n': l.length, 'porSegundo': (l.length / span).round(), 'monta': mean(build), 'monta90': p90(build), 'desenha': mean(draw), 'desenha90': p90(draw)};
+}
 
 /// A tela [T] está montada?
 bool _shows<T extends Widget>() {
@@ -53,6 +65,11 @@ Future<void> main() async {
     return true;
   };
   final rec = app.recorder, state = app.state;
+  final frames = <FrameTiming>[];
+  WidgetsBinding.instance.addTimingsCallback((l) {
+    frames.addAll(l);
+    if (frames.length > 4000) frames.removeRange(0, 2000);
+  });
   final ready = _now();
   DarkTest? test;
 
@@ -135,6 +152,13 @@ Future<void> main() async {
       case '/paisagens':
         final s = Scenery.instance;
         return {'mb': s.bytes / 1048576, 'descansando': s.resting, 'agua': s.water != null};
+      case '/quadros':
+        final r = _paceOf(List.of(frames));
+        frames.clear();
+        return {...r, 'luz': [Glass.tilt.value.dx, Glass.tilt.value.dy], 'vidro': Glass.ready.value};
+      case '/vidro':
+        // Sem o programa, vale o desenho simples: serve para comparar o custo.
+        Glass.ready.value = q['liga'] != '0';
       case '/teste':
         final now = DateTime.now(), min = n('min').round();
         final s = 'teste-${now.millisecondsSinceEpoch}';

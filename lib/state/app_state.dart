@@ -114,6 +114,15 @@ class AppState extends ChangeNotifier {
     await db.setKv('priority_mode', v ? '1' : '0');
   }
 
+  /// A luz do vidro acompanha a inclinação do celular.
+  bool movingLight = true;
+
+  Future<void> setMovingLight(bool v) async {
+    movingLight = v;
+    notifyListeners();
+    await db.setKv('moving_light', v ? '1' : '0');
+  }
+
   Future<void> setBikeVoiceEveryKm(int v) async {
     bikeVoiceEveryKm = v;
     notifyListeners();
@@ -353,6 +362,7 @@ class AppState extends ChangeNotifier {
       sport = SportX.parse(await db.getKv('sport'));
       bikeVoiceEveryKm = int.tryParse(await db.getKv('bike_voice_every_km') ?? '') ?? 5;
       priorityMode = (await db.getKv('priority_mode')) != '0';
+      movingLight = (await db.getKv('moving_light')) != '0';
       introMode = IntroModeX.parse(await db.getKv('intro_mode'), legacyEnabled: await db.getKv('intro_enabled'));
       try {
         _introRecent = ((jsonDecode(await db.getKv('intro_recent') ?? '[]') as List).cast<String>());

@@ -20,6 +20,7 @@ import '../../services/phone.dart';
 import '../../services/recorder.dart';
 import '../../services/weather.dart';
 import '../../state/app_state.dart';
+import '../glass/backdrop.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
@@ -248,7 +249,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
 
         final app = context.watch<AppState>();
         return SheetBody(
-          footer: FilledButton(onPressed: () => Navigator.pop(sheetCtx), child: const Text('Pronto')),
+          footer: GemButton(onPressed: () => Navigator.pop(sheetCtx), child: const Text('Pronto')),
           header: LaneSwitch<int>(
             options: [
               (value: 0, label: 'Treino', icon: null),
@@ -275,10 +276,10 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SectionTitle('Tipo de treino'),
+        const SectionTitle('Tipo de treino', top: 14),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 11,
           children: [for (final ty in app.sport.types) PickPill(text: ty, selected: ty == _type, onTap: () => upd(() => _type = ty))],
         ),
         const SectionTitle('Meta'),
@@ -347,25 +348,31 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     );
   }
 
+  static const _ruler = GemIcon(Icons.straighten_rounded, Bloom.jacaranda);
+
   Widget _optionsTab(AppState app, void Function(VoidCallback) upd) {
     final bike = app.sport == Sport.bike;
     return Padding(
       padding: const EdgeInsets.only(top: 20, bottom: 8),
       child: SettingGroup(
+        indent: SettingGroup.gems,
         children: [
           SettingSwitch(
+            leading: const GemIcon(Icons.shield_rounded, Bloom.leaf),
             title: 'Modo prioridade',
             subtitle: 'Confere GPS preciso, bateria e notificações antes de iniciar',
             value: app.priorityMode,
             onChanged: (v) => upd(() => app.setPriorityMode(v)),
           ),
           SettingSwitch(
+            leading: const GemIcon(Icons.pause_rounded, Bloom.guara),
             title: 'Pausa automática',
             subtitle: 'Pausa quando você para no semáforo',
             value: _autoPause,
             onChanged: (v) => upd(() => _autoPause = v),
           ),
           SettingChoice<double>(
+            leading: const GemIcon(Icons.loop_rounded, Bloom.hydrangea),
             title: 'Volta automática',
             value: _autoLap,
             options: [
@@ -377,6 +384,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             onChanged: (v) => upd(() => _autoLap = v),
           ),
           SettingSwitch(
+            leading: const GemIcon(Icons.record_voice_over_rounded, Bloom.lake),
             title: 'Avisos por voz',
             subtitle: bike ? 'Tempo, distância, velocidade e incentivo' : 'Tempo, distância, ritmo e incentivo',
             value: _voice,
@@ -384,9 +392,10 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           ),
           if (_voice)
             bike
-                ? VoiceEveryRow(value: app.bikeVoiceEveryKm, onChanged: app.setBikeVoiceEveryKm, options: VoiceEveryRow.bikeOptions)
-                : VoiceEveryRow(value: app.voiceEveryKm, onChanged: app.setVoiceEveryKm),
+                ? VoiceEveryRow(leading: _ruler, value: app.bikeVoiceEveryKm, onChanged: app.setBikeVoiceEveryKm, options: VoiceEveryRow.bikeOptions)
+                : VoiceEveryRow(leading: _ruler, value: app.voiceEveryKm, onChanged: app.setVoiceEveryKm),
           SettingChoice<CoachStyle>(
+            leading: const GemIcon(Icons.favorite_rounded, Bloom.pinkIpe),
             title: 'Incentivo',
             subtitle: app.coachStyle.hint,
             value: app.coachStyle,
@@ -477,9 +486,9 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
   }
 
   Future<void> _askLocation() async {
-    final ok = await showDialog<bool>(
+    final ok = await showGlass<bool>(
       context: context,
-      builder: (c) => AlertDialog(
+      builder: (c) => GlassDialog(
         icon: const Icon(Icons.location_on_outlined),
         title: const Text('Localização durante a corrida'),
         content: const Text(
@@ -488,7 +497,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         ),
         actions: [
           TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('Agora não')),
-          FilledButton(onPressed: () => Navigator.pop(c, true), child: const Text('Permitir')),
+          GemButton(onPressed: () => Navigator.pop(c, true), child: const Text('Permitir')),
         ],
       ),
     );
@@ -536,7 +545,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FilledButton(style: goStyle, onPressed: () => Navigator.pop(ctx, true), child: Text(must == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
+              GemButton(style: goStyle, onPressed: () => Navigator.pop(ctx, true), child: Text(must == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
               TextButton(onPressed: again, child: const Text('Conferir de novo')),
             ],
           ),
@@ -682,52 +691,59 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     final place = Place.of(app.sport, now);
     final phrase = sportPhrase(sky.phrase, app.sport);
     final day = _dayLine(Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label, sky.weather);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars(lightStatus: true, nav: Pal.of(context).card),
-      child: Scaffold(
-        backgroundColor: sky.look.grass,
-        body: LayoutBuilder(builder: (context, c) {
-          final horizon = (c.maxHeight * 0.455).clamp(210.0, 460.0);
-          // O sol e a lua ficam abaixo da frase, nunca atrás dela.
-          final scaler = MediaQuery.textScalerOf(context), wide = c.maxWidth - 40;
-          final said = MediaQuery.paddingOf(context).top + 14 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
-          final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
-          return Stack(
-            children: [
-              // Um lugar por dia na corrida; no pedal, a estrada.
-              Positioned.fill(
-                child: AnimatedSwitcher(
-                  duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
-                  child: PlaceScene(key: ValueKey(place), sky: sky, place: place, horizon: horizon, body: body, clear: said + 6, running: widget.active),
+    return SceneGlass(
+      sky: sky,
+      builder: (context, scene) => AnnotatedRegion<SystemUiOverlayStyle>(
+        value: systemBars(lightStatus: true, nav: sky.look.grass),
+        child: Scaffold(
+          backgroundColor: sky.look.grass,
+          body: LayoutBuilder(builder: (context, c) {
+            // A paisagem segue por trás da barra de vidro, até o pé da tela. O
+            // horizonte conta só o que aparece acima dela, e desce o que for preciso
+            // para a imagem cobrir tudo sem ser aproximada.
+            final foot = MediaQuery.paddingOf(context).bottom, seen = c.maxHeight - foot;
+            final horizon = math.max((seen * 0.455).clamp(210.0, 460.0), math.min(c.maxHeight - c.maxWidth * placeGround, seen * 0.5));
+            // O sol e a lua ficam abaixo da frase, nunca atrás dela.
+            final scaler = MediaQuery.textScalerOf(context), wide = c.maxWidth - 40;
+            final said = MediaQuery.paddingOf(context).top + 17 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
+            final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
+            return Stack(
+              children: [
+                // Um lugar por dia na corrida; no pedal, a estrada.
+                Positioned.fill(
+                  child: scene(AnimatedSwitcher(
+                    duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
+                    child: PlaceScene(key: ValueKey(place), sky: sky, place: place, horizon: horizon, body: body, clear: said + 6, running: widget.active),
+                  )),
                 ),
-              ),
-              SafeArea(
-                bottom: false,
-                child: LayoutBuilder(
-                  builder: (context, box) => SingleChildScrollView(
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: box.maxHeight),
-                      child: IntrinsicHeight(
-                        child: Padding(
-                          padding: const EdgeInsets.fromLTRB(20, 12, 20, 6),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              _header(app, phrase, day, wide),
-                              const Spacer(),
-                              const SizedBox(height: 24),
-                              if (rec.isActive) _active(rec) else ..._ready(app, now),
-                            ],
+                SafeArea(
+                  bottom: false,
+                  child: LayoutBuilder(
+                    builder: (context, box) => SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(minHeight: box.maxHeight),
+                        child: IntrinsicHeight(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(20, 12, 20, foot),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                _header(app, phrase, day, wide),
+                                const Spacer(),
+                                const SizedBox(height: 24),
+                                if (rec.isActive) _active(rec) else ..._ready(app, now),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
-          );
-        }),
+              ],
+            );
+          }),
+        ),
       ),
     );
   }
@@ -774,7 +790,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             ),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         // Largura toda para a frase: nenhuma palavra quebra no meio nem fica sozinha.
         Text(balanceLines(phrase, _phraseStyle, width, MediaQuery.textScalerOf(context)), style: _phraseStyle),
       ],
@@ -785,7 +801,6 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
   Widget _active(Recorder rec) => Padding(
         padding: const EdgeInsets.only(bottom: 20),
         child: Slab(
-          color: const Color(0xE607140F),
           radius: Radii.sheet,
           padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           child: Column(
@@ -807,7 +822,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                 ],
               ),
               const SizedBox(height: 14),
-              FilledButton(
+              GemButton(
                 style: goStyle,
                 onPressed: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
                 child: Text(rec.isBike ? 'Abrir pedal' : 'Abrir corrida'),
@@ -882,6 +897,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
   Widget _planCard(AppState app) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Panel(
+          onScene: true,
           padding: const EdgeInsets.fromLTRB(18, 12, 6, 14),
           child: Row(
             children: [
@@ -889,7 +905,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_applied!.label, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: PaceColors.mintDark)),
+                    Text(_applied!.label, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: _link)),
                     const SizedBox(height: 2),
                     Text(
                       app.plan?.plan?.sessions[_applied!.sessionIndex].detail ?? '',
@@ -927,18 +943,23 @@ class _Notice extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
         padding: const EdgeInsets.only(bottom: 14),
         child: Panel(
-          padding: const EdgeInsets.fromLTRB(18, 10, 8, 10),
+          onScene: true,
+          padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
           child: Row(
             children: [
-              const Icon(Icons.error_rounded, color: PaceColors.you, size: 26),
+              const GemIcon(Icons.priority_high_rounded, Bloom.guara, size: 30, round: true),
               const SizedBox(width: 12),
               Expanded(child: Text(text, style: const TextStyle(color: PaceColors.ink, fontSize: 15, height: 1.35))),
-              TextButton(onPressed: onTap, child: Text(action)),
+              TextButton(style: TextButton.styleFrom(foregroundColor: _link), onPressed: onTap, child: Text(action)),
             ],
           ),
         ),
       );
 }
+
+/// Verde dos nomes e ações nas peças soltas sobre a paisagem, onde o vidro é
+/// menos branco que nos cartões.
+const _link = Color(0xFF005C3C);
 
 /// Ação ao lado do botão de largada: ícone solto, com o nome embaixo.
 class _SideAction extends StatelessWidget {
@@ -1061,22 +1082,16 @@ class _SummaryPill extends StatelessWidget {
         label: 'Treino: $text. Toque para ajustar.',
         excludeSemantics: true,
         onTap: onTap,
-        child: Material(
-          color: const Color(0xB307211A),
-          borderRadius: BorderRadius.circular(23),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-              child: Text(
-                text,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w600, color: Colors.white),
-              ),
-            ),
+        child: GlassPiece(
+          spec: const GlassSpec(GlassKind.float, radius: 22, thick: 3, bevel: 5),
+          onTap: onTap,
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          child: Text(
+            text,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w600, color: PaceColors.ink),
           ),
         ),
       );
@@ -1092,16 +1107,21 @@ class _PaceStep extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    return IconButton(
-      tooltip: label,
-      onPressed: onTap == null
-          ? null
-          : () {
-              HapticFeedback.selectionClick();
-              onTap!();
-            },
-      style: IconButton.styleFrom(backgroundColor: p.mintSoft, foregroundColor: p.mintText, fixedSize: const Size(58, 58)),
-      icon: Icon(icon, size: 28),
+    final on = onTap != null;
+    return Semantics(
+      button: true,
+      enabled: on,
+      label: label,
+      child: GlassTap(
+        spec: on ? const GlassSpec.blade(thick: 3) : const GlassSpec.well(),
+        onTap: on
+            ? () {
+                HapticFeedback.selectionClick();
+                onTap!();
+              }
+            : null,
+        child: SizedBox.square(dimension: 58, child: Icon(icon, size: 28, color: on ? p.mintText : p.muted.withValues(alpha: 0.5))),
+      ),
     );
   }
 }
@@ -1118,7 +1138,7 @@ class _GhostRunTile extends StatelessWidget {
         onTap: onTap,
         leading: RouteThumbnail(points: a.previewPoints, size: 46, strokeWidth: 2.4),
         title: '${Fmt.km(a.distanceM)} km em ${Fmt.duration(a.movingSec)}',
-        subtitle: '${Fmt.day(a.start, DateTime.now())}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
-        trailing: selected ? Icon(Icons.check_circle_rounded, color: Pal.of(context).mintBar) : null,
+        subtitle: '${Fmt.dayTight(a.start, DateTime.now())}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
+        trailing: CheckGem(on: selected),
       );
 }

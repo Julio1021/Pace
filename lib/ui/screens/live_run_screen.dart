@@ -128,7 +128,10 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
             ? const Color(0xFF3B2712)
             : const Color(0xFF0F3B2D);
     final mq = MediaQuery.of(context);
-    final ring = EdgeInsets.fromLTRB(9, mq.padding.top + 9, 9, 9 + mq.padding.bottom * 0.6);
+    // Com os três botões do Android no pé, o anel fica todo acima deles; com a
+    // barrinha dos gestos, pode encostar nela.
+    final foot = mq.padding.bottom >= 40 ? mq.padding.bottom : mq.padding.bottom * 0.6;
+    final ring = EdgeInsets.fromLTRB(9, mq.padding.top + 9, 9, 9 + foot);
 
     return Theme(
       data: nightTheme,
@@ -487,7 +490,7 @@ class _Capsule extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         constraints: const BoxConstraints(minHeight: 60),
         padding: EdgeInsets.fromLTRB(14, 7, trailing == null ? 20 : 8, 7),
-        decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(30)),
+        decoration: GlassDeco(GlassSpec.blade(radius: 30, night: true, tint: color.withValues(alpha: 0.86))),
         child: Row(
           children: [
             leading,
@@ -568,7 +571,7 @@ class _Controls extends StatelessWidget {
               Expanded(
                 child: SizedBox(
                   height: 72,
-                  child: FilledButton(
+                  child: GemButton(
                     onPressed: () {
                       HapticFeedback.mediumImpact();
                       onPauseResume();
@@ -599,17 +602,13 @@ class _Controls extends StatelessWidget {
             Semantics(
               button: true,
               label: 'Pausar',
-              child: Material(
-                color: PaceColors.go,
-                shape: const CircleBorder(),
-                clipBehavior: Clip.antiAlias,
-                child: InkWell(
-                  onTap: () {
-                    HapticFeedback.mediumImpact();
-                    onPauseResume();
-                  },
-                  child: const SizedBox(width: 98, height: 98, child: Icon(Icons.pause_rounded, size: 54, color: PaceColors.onVivid)),
-                ),
+              child: GlassTap(
+                spec: const GlassSpec.gem(PaceColors.go, thick: 4, night: true),
+                onTap: () {
+                  HapticFeedback.mediumImpact();
+                  onPauseResume();
+                },
+                child: const SizedBox(width: 96, height: 96, child: Icon(Icons.pause_rounded, size: 54, color: PaceColors.onVivid)),
               ),
             ),
             Expanded(child: Center(child: _Side(icon: Icons.flag_rounded, label: 'Volta', onTap: onLap))),

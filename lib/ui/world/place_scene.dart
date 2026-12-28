@@ -37,6 +37,9 @@ enum Place {
 /// Medidas das imagens (tool/cenarios): o horizonte fica a 760 pontos do alto.
 const _width = 1080.0, _height = 2100.0, _horizon = 760.0;
 
+/// Quanto de chão a imagem tem abaixo do horizonte, em larguras dela.
+const placeGround = (_height - _horizon) / _width;
+
 /// Preenche a largura; numa tela muito comprida, aproxima até o chão chegar ao
 /// pé dela.
 Rect _frame(Size s, double horizon) {

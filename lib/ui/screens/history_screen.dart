@@ -94,8 +94,12 @@ class _HistoryScreenState extends State<HistoryScreen> {
         _searching = false;
       });
 
+  /// Já rolou: o que passa do alto some na névoa.
+  final _moved = ValueNotifier<bool>(false);
+
   @override
   void dispose() {
+    _moved.dispose();
     _search.dispose();
     super.dispose();
   }
@@ -187,14 +191,14 @@ class _HistoryScreenState extends State<HistoryScreen> {
         final types = {for (final a in app.allActivities) if (_sportF == null || a.sport == _sportF) a.type}.toList()..sort();
         Widget group(String title, List<Widget> pills, {bool first = false}) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: [SectionTitle(title, top: first ? 2 : 26), Wrap(spacing: 8, runSpacing: 8, children: pills)],
+              children: [SectionTitle(title, top: first ? 2 : 24), Wrap(spacing: 8, runSpacing: 11, children: pills)],
             );
         return SheetBody(
           title: 'Filtros',
           footer: Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: BladeButton(
                   onPressed: _sheetFilters == 0
                       ? null
                       : () => upd(() {
@@ -207,7 +211,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 ),
               ),
               const SizedBox(width: 12),
-              Expanded(child: FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto'))),
+              Expanded(child: GemButton(onPressed: () => Navigator.pop(ctx), child: const Text('Pronto'))),
             ],
           ),
           child: Column(
@@ -244,6 +248,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
   Widget build(BuildContext context) {
     final app = context.watch<AppState>();
     final p = Pal.of(context);
+    final pad = MediaQuery.paddingOf(context);
     final now = DateTime.now();
     final all = app.allActivities;
     final list = all.where((a) => _matches(a, now)).toList();
@@ -271,7 +276,6 @@ class _HistoryScreenState extends State<HistoryScreen> {
     final byDate = _sort == _Sort.recent || _sort == _Sort.oldest;
     final recordIds = {for (final r in app.records.list) if (r.activityId != null) r.activityId!};
 
-
     void open(Activity a) => Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)));
 
     final Widget body;
@@ -284,8 +288,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
             title: 'Nenhum treino ainda',
             message: 'As corridas gravadas e importadas aparecem aqui, organizadas por mês.',
             actions: [
-              FilledButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
-              OutlinedButton(
+              GemButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
+              BladeButton(
                 onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
                 child: const Text('Importar .tcx ou .gpx'),
               ),
@@ -296,9 +300,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
     } else {
       body = CustomScrollView(
         slivers: [
+          SliverToBoxAdapter(child: SizedBox(height: pad.top)),
           SliverToBoxAdapter(child: _head(app)),
           if (_view == _View.calendar)
-            SliverPadding(padding: const EdgeInsets.only(bottom: 32), sliver: SliverToBoxAdapter(child: RunCalendar(activities: all)))
+            SliverToBoxAdapter(child: RunCalendar(activities: all))
           else ...[
             SliverToBoxAdapter(child: _filters(app, all, years)),
             SliverToBoxAdapter(child: Padding(padding: const EdgeInsets.fromLTRB(20, 6, 20, 0), child: _Total(total: total, list: list))),
@@ -309,7 +314,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   art: const Guara(pose: GuaraPose.sleep, size: 140),
                   title: 'Nada por aqui',
                   message: 'Nenhum treino com esses filtros.',
-                  actions: [OutlinedButton(onPressed: _clear, child: const Text('Limpar filtros'))],
+                  actions: [BladeButton(onPressed: _clear, child: const Text('Limpar filtros'))],
                 ),
               )
             else if (_view == _View.wall)
@@ -317,28 +322,52 @@ class _HistoryScreenState extends State<HistoryScreen> {
             else if (byDate)
               ..._byMonth(list, recordIds, open)
             else
-              SliverPadding(
-                padding: const EdgeInsets.only(top: 12),
-                sliver: SliverList.separated(
+              _card(
+                SliverList.separated(
                   itemCount: list.length,
-                  separatorBuilder: (_, __) => const Divider(height: 1, indent: 20, endIndent: 20),
+                  separatorBuilder: (_, __) => const Groove(indent: 18),
                   itemBuilder: (_, i) => RunRow(a: list[i], rank: i + 1, record: recordIds.contains(list[i].id), onTap: () => open(list[i])),
                 ),
               ),
-            const SliverToBoxAdapter(child: SizedBox(height: 32)),
           ],
+          SliverToBoxAdapter(child: SizedBox(height: 26 + pad.bottom)),
         ],
       );
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars(lightStatus: false, nav: p.card),
-      child: Scaffold(body: SafeArea(bottom: false, child: body)),
+      value: systemBars(lightStatus: false, nav: p.bg),
+      child: Scaffold(
+        body: GlassPage(
+          child: Stack(
+            children: [
+              NotificationListener<ScrollUpdateNotification>(
+                onNotification: (n) {
+                  if (n.depth == 0 && n.metrics.axis == Axis.vertical) _moved.value = n.metrics.pixels > 1;
+                  return false;
+                },
+                child: body,
+              ),
+              const FootMist(),
+              Positioned(top: 0, left: 0, right: 0, child: ValueListenableBuilder<bool>(valueListenable: _moved, builder: (context, on, _) => GlassMist(solid: pad.top, on: on))),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
+  /// Cartão de vidro em volta de uma lista comprida, montada aos poucos.
+  static Widget _card(Widget sliver, {double top = 14}) => SliverPadding(
+        padding: EdgeInsets.fromLTRB(14, top, 14, 4),
+        sliver: DecoratedSliver(
+          decoration: const GlassDeco(GlassSpec(GlassKind.pane), follow: true),
+          sliver: SliverPadding(padding: const EdgeInsets.symmetric(vertical: 5), sliver: sliver),
+        ),
+      );
+
   Widget _head(AppState app) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 14),
+        padding: const EdgeInsets.fromLTRB(20, 6, 20, 14),
         child: Column(
           children: [
             Row(
@@ -389,14 +418,15 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
   Widget _filters(AppState app, List<Activity> all, List<int> years) => SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        clipBehavior: Clip.none,
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
         child: Row(
           children: [
-            _Drop(label: _periodLabel, active: _period != 'all', onTap: () => _pickPeriod(all, years)),
+            PickPill(drop: true, text: _periodLabel, selected: _period != 'all', onTap: () => _pickPeriod(all, years)),
             const SizedBox(width: 8),
-            _Drop(label: _sortLabels[_sort]!, active: _sort != _Sort.recent, onTap: _pickSort),
+            PickPill(drop: true, text: _sortLabels[_sort]!, selected: _sort != _Sort.recent, onTap: _pickSort),
             const SizedBox(width: 8),
-            _Drop(label: _sheetFilters == 0 ? 'Filtros' : 'Filtros ($_sheetFilters)', active: _sheetFilters > 0, onTap: () => _openFilters(app)),
+            PickPill(drop: true, text: _sheetFilters == 0 ? 'Filtros' : 'Filtros ($_sheetFilters)', selected: _sheetFilters > 0, onTap: () => _openFilters(app)),
             if (_filtered) TextButton(onPressed: _clear, child: const Text('Limpar')),
           ],
         ),
@@ -418,32 +448,38 @@ class _HistoryScreenState extends State<HistoryScreen> {
         itemBuilder: (context, i) {
           final g = groups[i];
           final st = PeriodStats.of(g.items);
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(20, 28, 20, 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        g.month.year == thisYear ? Fmt.cap(Fmt.month(g.month)) : '${Fmt.cap(Fmt.month(g.month))} de ${g.month.year}',
-                        style: wideStyle(20, color: p.ink, weight: FontWeight.w600),
-                      ),
+          return Padding(
+            padding: EdgeInsets.fromLTRB(14, i == 0 ? 16 : 6, 14, 14),
+            child: Panel(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(18, 16, 18, 8),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.baseline,
+                      textBaseline: TextBaseline.alphabetic,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            g.month.year == thisYear ? Fmt.cap(Fmt.month(g.month)) : '${Fmt.cap(Fmt.month(g.month))} de ${g.month.year}',
+                            style: wideStyle(20, color: p.ink, weight: FontWeight.w600),
+                          ),
+                        ),
+                        Text(Fmt.km(st.distanceM, decimals: 1), style: numStyle(28, color: p.ink, height: 1)),
+                        const SizedBox(width: 4),
+                        Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
+                      ],
                     ),
-                    Text(Fmt.km(st.distanceM, decimals: 1), style: numStyle(28, color: p.ink, height: 1)),
-                    const SizedBox(width: 4),
-                    Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
+                  ),
+                  for (final (k, a) in g.items.indexed) ...[
+                    if (k > 0) const Groove(indent: 18),
+                    RunRow(a: a, record: recordIds.contains(a.id), onTap: () => open(a)),
                   ],
-                ),
+                ],
               ),
-              for (final (k, a) in g.items.indexed) ...[
-                if (k > 0) const Divider(height: 1, indent: 20, endIndent: 20),
-                RunRow(a: a, record: recordIds.contains(a.id), onTap: () => open(a)),
-              ],
-            ],
+            ),
           );
         },
       ),
@@ -477,7 +513,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
               Text('ritmo mais lento', style: TextStyle(fontSize: 13.5, color: p.muted)),
               Expanded(
                 child: Container(
-                  height: 7,
+                  height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: const LinearGradient(colors: effortRamp)),
                 ),
@@ -487,50 +523,59 @@ class _HistoryScreenState extends State<HistoryScreen> {
           ),
         ),
       ),
-      for (final g in groups) ...[
-        SliverToBoxAdapter(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 26, 20, 10),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(child: Text(byDate ? '${g.year}' : _sortLabels[_sort]!, style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
-                Text(Fmt.integer(PeriodStats.of(g.items).distanceM / 1000), style: numStyle(28, color: p.ink, height: 1)),
-                const SizedBox(width: 4),
-                Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
-              ],
-            ),
-          ),
-        ),
-        SliverPadding(
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          sliver: SliverGrid.builder(
-            gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 88, mainAxisExtent: 86 + MediaQuery.textScalerOf(context).scale(20)),
-            itemCount: g.items.length,
-            itemBuilder: (context, i) {
-              final a = g.items[i];
-              return Semantics(
-                button: true,
-                label: '${Fmt.date(a.start)}, ${Fmt.kmUnit(a.distanceM)}',
-                excludeSemantics: true,
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(Radii.tile),
-                  onTap: () => open(a),
-                  child: Column(
+      for (final (k, g) in groups.indexed)
+        _card(
+          top: k == 0 ? 16 : 14,
+          SliverMainAxisGroup(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(18, 11, 18, 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
                     children: [
-                      const SizedBox(height: 6),
-                      RouteThumbnail(points: cachedPreview(a), size: 70, strokeWidth: 2.7, color: tone(a)),
-                      const SizedBox(height: 3),
-                      Text(Fmt.km(a.distanceM, decimals: 1), style: numStyle(16, color: p.ink, height: 1.1)),
+                      Expanded(child: Text(byDate ? '${g.year}' : _sortLabels[_sort]!, style: wideStyle(20, color: p.ink, weight: FontWeight.w600))),
+                      Text(Fmt.integer(PeriodStats.of(g.items).distanceM / 1000), style: numStyle(28, color: p.ink, height: 1)),
+                      const SizedBox(width: 4),
+                      Text('km', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w500, color: p.muted)),
                     ],
                   ),
                 ),
-              );
-            },
+              ),
+              SliverPadding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                sliver: SliverGrid.builder(
+                  gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(maxCrossAxisExtent: 86, mainAxisExtent: 82 + MediaQuery.textScalerOf(context).scale(20)),
+                  itemCount: g.items.length,
+                  itemBuilder: (context, i) {
+                    final a = g.items[i];
+                    return Semantics(
+                      button: true,
+                      label: '${Fmt.date(a.start)}, ${Fmt.kmUnit(a.distanceM)}',
+                      excludeSemantics: true,
+                      child: Material(
+                        type: MaterialType.transparency,
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(Radii.tile),
+                          onTap: () => open(a),
+                          child: Column(
+                            children: [
+                              const SizedBox(height: 6),
+                              RouteThumbnail(points: cachedPreview(a), size: 64, strokeWidth: 2.7, color: tone(a)),
+                              const SizedBox(height: 3),
+                              Text(Fmt.km(a.distanceM, decimals: 1), style: numStyle(16, color: p.ink, height: 1.1)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ],
           ),
         ),
-      ],
     ];
   }
 }
@@ -577,42 +622,6 @@ class _Total extends StatelessWidget {
           style: TextStyle(fontSize: 15, height: 1.4, color: p.muted),
         ),
       ],
-    );
-  }
-}
-
-/// Botão de filtro que abre uma folha.
-class _Drop extends StatelessWidget {
-  final String label;
-  final bool active;
-  final VoidCallback onTap;
-  const _Drop({required this.label, required this.active, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Pal.of(context);
-    final ink = active ? PaceColors.onVivid : p.ink;
-    return Material(
-      color: active ? PaceColors.vivid : p.card,
-      shape: const StadiumBorder(),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 9, 10, 9),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(label, style: TextStyle(fontSize: 14.5, height: 1.2, fontWeight: FontWeight.w600, color: ink)),
-                const SizedBox(width: 3),
-                Icon(Icons.expand_more_rounded, size: 20, color: ink),
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

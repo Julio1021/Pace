@@ -9,10 +9,12 @@ import '../../data/exporters.dart';
 import '../../domain/models.dart';
 import '../../services/pcloud.dart';
 import '../../state/app_state.dart';
+import '../glass/backdrop.dart';
 import '../widgets/common.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/pickers.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
 import '../world/journey.dart';
@@ -100,10 +102,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       builder: (ctx) => SheetBody(
         title: 'Trazer meus treinos',
         child: SettingGroup(
+          indent: SettingGroup.gems,
           children: [
             if (PCloudService.configured)
-              SettingRow(title: 'Do pCloud', subtitle: 'Conecta e restaura a cópia mais recente', opens: true, onTap: () => Navigator.pop(ctx, 0)),
-            SettingRow(title: 'De um arquivo de backup', subtitle: 'O .zip exportado pelo PACE', opens: true, onTap: () => Navigator.pop(ctx, 1)),
+              SettingRow(leading: const GemIcon(Icons.cloud_rounded, Bloom.hydrangea), title: 'Do pCloud', subtitle: 'Conecta e restaura a cópia mais recente', opens: true, onTap: () => Navigator.pop(ctx, 0)),
+            SettingRow(leading: const GemIcon(Icons.folder_zip_rounded, Bloom.goldIpe), title: 'De um arquivo de backup', subtitle: 'O .zip exportado pelo PACE', opens: true, onTap: () => Navigator.pop(ctx, 1)),
           ],
         ),
       ),
@@ -141,24 +144,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 
   Future<void> _pickBirth() async {
     final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _birth ?? DateTime(now.year - 30),
-      firstDate: DateTime(1920),
-      lastDate: now,
-      helpText: 'Data de nascimento',
-      initialEntryMode: DatePickerEntryMode.calendarOnly,
-    );
+    final d = await pickDate(context, title: 'Data de nascimento', start: _birth ?? DateTime(now.year - 30), firstYear: 1920, last: now);
     if (d != null) setState(() => _birth = d);
   }
 
   Future<void> _typeNumber({required String title, required String unit, double? value, required double min, required double max, required ValueChanged<double> onOk}) async {
     final c = TextEditingController(text: value == null ? '' : Fmt.km(value * 1000, decimals: value % 1 == 0 ? 0 : 1));
     String? error;
-    final v = await showDialog<double>(
+    final v = await showGlass<double>(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, set) => AlertDialog(
+        builder: (ctx, set) => GlassDialog(
           title: Text(title),
           content: TextField(
             controller: c,
@@ -170,7 +166,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            FilledButton(
+            GemButton(
               onPressed: () {
                 final n = double.tryParse(c.text.trim().replaceAll(',', '.'));
                 if (n == null || n < min || n > max) {
@@ -213,62 +209,64 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: systemBars(lightStatus: true, nav: PaceColors.bgLight),
-        child: Scaffold(
-          resizeToAvoidBottomInset: false,
-          backgroundColor: PaceColors.bgLight,
-          body: LayoutBuilder(builder: (context, c) {
-            // A trilha termina onde o papel começa; se o papel cresce (ou o
-            // teclado sobe), a paisagem sobe junto.
-            final anchor = c.maxHeight - 190;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  child: CustomMultiChildLayout(
-                    delegate: SceneOverSheet(anchor),
-                    children: [
-                      LayoutId(
-                        id: 'scene',
-                        child: JourneyScene(
-                          sky: sky,
-                          stop: _page,
-                          stops: _last,
-                          pose: _pose,
-                          anchor: anchor,
-                          // O nome do app, mais o quanto a cena sobe com o papel da largada.
-                          clear: _page == 0 ? pad.top + 275 : 0,
+        child: SceneGlass(
+          sky: sky,
+          builder: (context, scene) => Scaffold(
+            resizeToAvoidBottomInset: false,
+            backgroundColor: PaceColors.bgLight,
+            body: LayoutBuilder(builder: (context, c) {
+              // A trilha termina onde o papel começa; se o papel cresce (ou o
+              // teclado sobe), a paisagem sobe junto.
+              final anchor = c.maxHeight - 190;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: CustomMultiChildLayout(
+                      delegate: SceneOverSheet(anchor),
+                      children: [
+                        LayoutId(
+                          id: 'scene',
+                          child: scene(JourneyScene(
+                            sky: sky,
+                            stop: _page,
+                            stops: _last,
+                            pose: _pose,
+                            anchor: anchor,
+                            // O nome do app, mais o quanto a cena sobe com o papel da largada.
+                            clear: _page == 0 ? pad.top + 275 : 0,
+                          )),
                         ),
-                      ),
-                      LayoutId(
-                        id: 'sheet',
-                        child: AnimatedPadding(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
-                          padding: EdgeInsets.only(bottom: keyboard),
-                          child: PaperSheet(
-                            padding: EdgeInsets.zero,
-                            child: _Resize(
-                              duration: move,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(maxHeight: (c.maxHeight - keyboard) * 0.72),
-                                child: SingleChildScrollView(
-                                  key: ValueKey(_page),
-                                  padding: EdgeInsets.fromLTRB(20, 24, 20, 16 + (keyboard > 0 ? 0 : pad.bottom)),
-                                  child: _step(),
+                        LayoutId(
+                          id: 'sheet',
+                          child: AnimatedPadding(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            padding: EdgeInsets.only(bottom: keyboard),
+                            child: GlassSheet(
+                              child: _Resize(
+                                duration: move,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxHeight: (c.maxHeight - keyboard) * 0.72),
+                                  child: SingleChildScrollView(
+                                    key: ValueKey(_page),
+                                    padding: EdgeInsets.fromLTRB(20, 24, 20, 16 + (keyboard > 0 ? 0 : pad.bottom)),
+                                    child: _step(),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                _sceneText(pad.top, roomy: c.maxHeight / (MediaQuery.textScalerOf(context).scale(10) / 10) > 690),
-                if (_busy) const Positioned.fill(child: ColoredBox(color: Color(0x5907140F), child: Center(child: CircularProgressIndicator(color: Colors.white)))),
-              ],
-            );
-          }),
+                  _sceneText(pad.top, roomy: (c.maxHeight - pad.bottom) / (MediaQuery.textScalerOf(context).scale(10) / 10) > 690),
+                  if (_busy) const Positioned.fill(child: ColoredBox(color: Color(0x5907140F), child: Center(child: CircularProgressIndicator(color: Colors.white)))),
+                ],
+              );
+            }),
+          ),
         ),
       ),
     );
@@ -336,7 +334,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         title: 'Oi! Eu sou o Guará.',
         text: 'Corro do seu lado: marco o caminho, aviso o ritmo e comemoro cada quilômetro. Vamos nos conhecer em quatro paradas?',
         actions: [
-          FilledButton(onPressed: () => _go(1), child: const Text('Vamos começar')),
+          GemButton(onPressed: () => _go(1), child: const Text('Vamos começar')),
           const SizedBox(height: 4),
           TextButton(onPressed: _busy ? null : _restoreSheet, child: const Text('Já uso o PACE: trazer meus treinos', textAlign: TextAlign.center)),
         ],
@@ -357,7 +355,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           decoration: const InputDecoration(hintText: 'Seu nome'),
         ),
       ],
-      actions: [FilledButton(onPressed: ok ? () => _go(2) : null, child: const Text('Continuar'))],
+      actions: [GemButton(onPressed: ok ? () => _go(2) : null, child: const Text('Continuar'))],
     );
   }
 
@@ -392,19 +390,18 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         const SizedBox(height: 8),
         Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 11,
           children: [
             for (final (v, l) in const [('Feminino', 'Feminino'), ('Masculino', 'Masculino'), (null, 'Prefiro não dizer')])
               PickPill(text: l, selected: _sex == v, onTap: () => setState(() => _sex = v)),
           ],
         ),
       ],
-      actions: [FilledButton(onPressed: () => _go(3), child: Text(empty ? 'Pular por enquanto' : 'Continuar'))],
+      actions: [GemButton(onPressed: () => _go(3), child: Text(empty ? 'Pular por enquanto' : 'Continuar'))],
     );
   }
 
   Widget _levelStep() {
-    final p = Pal.of(context);
     return _layout(
       title: 'Como estão suas corridas?',
       children: [
@@ -423,13 +420,13 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                       if (!_goalTouched) _goal = l.goal;
                     });
                   },
-                  trailing: _level == l.name ? Icon(Icons.check_circle_rounded, color: p.mintBar, size: 27) : const Icon(Icons.circle_outlined, color: Color(0xFFA9BDB4), size: 27),
+                  trailing: CheckGem(on: _level == l.name, size: 27),
                 ),
               ),
           ],
         ),
       ],
-      actions: [FilledButton(onPressed: () => _go(4), child: const Text('Continuar'))],
+      actions: [GemButton(onPressed: () => _go(4), child: const Text('Continuar'))],
     );
   }
 
@@ -456,7 +453,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           style: TextStyle(fontSize: 15.5, height: 1.4, color: p.muted),
         ),
       ],
-      actions: [FilledButton(onPressed: () => _go(_last), child: const Text('Concluir'))],
+      actions: [GemButton(onPressed: () => _go(_last), child: const Text('Concluir'))],
     );
   }
 
@@ -465,7 +462,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     return _layout(
       title: _first.isEmpty ? 'Tudo pronto!' : 'Tudo pronto, $_first!',
       text: 'Sua meta é de $g km por semana. Se você já corre com outro app, traga o histórico em Perfil, Importar histórico.',
-      actions: [FilledButton(style: goStyle, onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
+      actions: [GemButton(style: goStyle, onPressed: _busy ? null : _finish, child: const Text('Bora correr'))],
     );
   }
 }

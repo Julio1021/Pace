@@ -27,11 +27,14 @@ import 'package:pace/services/recorder.dart';
 import 'package:pace/state/app_state.dart';
 import 'package:pace/state/dark_controller.dart';
 import 'package:pace/app.dart';
+import 'package:pace/ui/glass/backdrop.dart';
+import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/intro_overlay.dart';
 import 'package:pace/ui/screens/activity_detail_screen.dart';
 import 'package:pace/domain/achievements.dart';
 import 'package:pace/domain/plans.dart';
 import 'package:pace/ui/widgets/achievement_widgets.dart';
+import 'package:pace/ui/widgets/activity_tile.dart';
 import 'package:pace/ui/widgets/share_card.dart';
 import 'package:pace/ui/widgets/start_countdown.dart';
 import 'package:pace/services/weather.dart';
@@ -55,6 +58,7 @@ import 'package:pace/ui/world/place_scene.dart';
 import 'package:pace/ui/world/scenery.dart';
 import 'package:pace/ui/world/trail.dart';
 import 'package:pace/ui/world/sky.dart';
+import 'package:pace/ui/world/sky_now.dart';
 import 'package:provider/provider.dart';
 
 import 'fake_track.dart';
@@ -184,6 +188,9 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 150)));
     await tester.pump(const Duration(milliseconds: 120));
   }
+  // O vidro pega a cor do que está atrás.
+  await tester.runAsync(Backdrop.refresh);
+  await tester.pump();
 }
 
 Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1, bool still = true}) => MultiProvider(
@@ -230,7 +237,10 @@ void main() {
     MapConfig.tilesEnabled = false;
     Intl.defaultLocale = 'pt_BR';
     await initializeDateFormatting('pt_BR');
-    if (_enabled) await _loadFonts();
+    if (_enabled) {
+      await _loadFonts();
+      await Glass.load();
+    }
   });
 
   testWidgets('01 boas-vindas', (tester) async {
@@ -626,6 +636,10 @@ void main() {
       ..lastCloudSize = 31000000;
     await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('on'))));
     await _shot(tester, '34-backup', height: 1300);
+    env.app.cloudBusy = true;
+    await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('envio'))));
+    await _shot(tester, '34-backup-enviando', height: 844);
+    env.app.cloudBusy = false;
   }, skip: !_enabled);
 
   testWidgets('33 tela apagada', (tester) async {
@@ -832,16 +846,17 @@ void main() {
     }
   }, skip: !_enabled);
 
-  // Celular compacto HD+ (360 x 800 pontos), com barra de status alta e os três
-  // botões do Android. As cores das barras saem no log, para conferir o contraste.
+  // Celular compacto HD (360 x 760 pontos), com barra de status alta e os três
+  // botões do Android, que ficam por cima do app. As cores das barras saem no log,
+  // para conferir o contraste.
   testWidgets('70 celular compacto', (tester) async {
     final env = await _makeEnv(tester, years: true);
     addTearDown(tester.view.reset);
     tester.view
-      ..padding = const FakeViewPadding(top: 72)
-      ..viewPadding = const FakeViewPadding(top: 72);
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
     Future<void> shot(String name) async {
-      await _shot(tester, '70-$name', width: 360, height: 752);
+      await _shot(tester, '70-$name', width: 360, height: 760);
       final s = SystemChrome.latestStyle;
       // ignore: avoid_print
       print('BARRAS 70-$name ${s?.statusBarIconBrightness?.name} ${s?.systemNavigationBarColor?.toARGB32().toRadixString(16)} ${s?.systemNavigationBarIconBrightness?.name}');
@@ -920,6 +935,191 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   }, skip: !_enabled);
 
+  // Janelas, menus e avisos do sistema, no mesmo celular compacto.
+  testWidgets('71 janelas e menus', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> shot(String name) => _shot(tester, '71-$name', width: 360, height: 760);
+    Future<void> open(String name, Widget screen) async {
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(name), child: screen)));
+      await _settle(tester);
+    }
+
+    Future<void> tap(Finder f) async {
+      await tester.ensureVisible(f.first);
+      await _settle(tester);
+      await tester.tap(f.first);
+      await _settle(tester);
+    }
+
+    tester.view.physicalSize = const Size(720, 1520);
+    tester.view.devicePixelRatio = 2;
+    await open('detalhe', ActivityDetailScreen(activityId: env.app.activities.first.id!));
+    await tap(find.byTooltip('Mais opções'));
+    await shot('a-menu');
+    await tap(find.text('Excluir corrida'));
+    await shot('b-excluir');
+    await tap(find.text('Cancelar'));
+    await tap(find.text('Tipo de treino'));
+    await shot('c-opcoes');
+    await tap(find.text('Corrida livre').last);
+    await tap(find.text('Observações'));
+    await tester.enterText(find.byType(TextField), 'Calor forte, mas o ritmo encaixou no fim.');
+    await shot('d-observacoes');
+    await tap(find.text('Salvar'));
+    await shot('e-aviso');
+    await tester.pump(const Duration(seconds: 6));
+
+    await open('perfil', const ProfileEditScreen());
+    await shot('f-editar');
+    await tap(find.text('10/05/1990'));
+    await shot('g-data');
+    await tap(find.text('Pronto'));
+
+    await tester.runAsync(() => env.app.setReminders(env.app.reminders.copyWith(reminder: true)));
+    await open('lembretes', const RemindersScreen());
+    await shot('h-lembretes');
+    await tap(find.text('Mudar'));
+    await shot('i-hora');
+    await tap(find.text('Pronto'));
+
+    await open('abas', const HomeShell());
+    await tap(find.byIcon(Icons.edit_rounded));
+    await shot('j-metas');
+    await tester.tapAt(const Offset(180, 40));
+    await _settle(tester);
+    await _tab(tester, 'Correr');
+    await tap(find.byKey(const ValueKey('run-settings')));
+    await tap(find.text('Distância'));
+    await shot('k-meta-km');
+    await tap(find.text('Toque para digitar'));
+    await shot('l-digitar');
+    await tester.enterText(find.byType(TextField), '0');
+    await tap(find.text('Definir'));
+    await shot('m-erro');
+    await tester.pumpWidget(const SizedBox());
+
+    env.app
+      ..pcloud = _FakeCloud()
+      ..pcloudEmail = 'corredor@exemplo.com'
+      ..lastCloudBackup = DateTime.now().subtract(const Duration(hours: 2))
+      ..lastCloudSize = 31000000;
+    await open('backup', const CloudBackupScreen());
+    await tap(find.byTooltip('Opções desta cópia').at(1));
+    await shot('n-copia');
+    await tester.pumpWidget(const SizedBox());
+
+    // Gravando, com o app em outra aba.
+    env.rec
+      ..state = RecState.running
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(minutes: 21))
+      ..distance = 3240
+      ..moving = 1180;
+    await open('gravando', const HomeShell());
+    await _tab(tester, 'Histórico');
+    await shot('o-gravando');
+    await _tab(tester, 'Correr');
+    await shot('p-gravando-correr');
+    env.rec.state = RecState.idle;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  // O que só aparece no meio do uso: treino pausado e travado, busca, ranking, dia
+  // escolhido no calendário, escolha do fantasma e diagnóstico.
+  testWidgets('73 estados do meio do caminho', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> shot(String name) => _shot(tester, '73-$name', width: 360, height: 760);
+    Future<void> tap(Finder f) async {
+      if (f.hitTestable().evaluate().isEmpty) await tester.ensureVisible(f.first);
+      await _settle(tester);
+      await tester.tap(f.first);
+      await _settle(tester);
+    }
+
+    env.rec
+      ..state = RecState.paused
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(minutes: 23))
+      ..distance = 4237
+      ..moving = 1306;
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen(key: ValueKey('pausa'))));
+    await shot('a-pausado');
+    env.rec.state = RecState.running;
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen(key: ValueKey('trava'))));
+    await _settle(tester);
+    await tap(find.text('Bloquear'));
+    await shot('b-travado');
+    env.rec.state = RecState.idle;
+
+    await tester.pumpWidget(_wrap(env, const HomeShell()));
+    await _tab(tester, 'Histórico');
+    await tap(find.text('Mais recentes'));
+    await shot('c-ordem');
+    await tap(find.text('Mais longas'));
+    await shot('d-ranking');
+    await tap(find.byTooltip('Buscar'));
+    await tester.enterText(find.byType(TextField), 'dez');
+    await shot('e-busca');
+    await tap(find.byTooltip('Fechar busca'));
+    await tap(find.text('Calendário'));
+    await tap(find.text('23'));
+    // O que foi feito no dia tocado sai de trás da barra.
+    expect(find.text('Dia 23 de dezembro').hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(find.byType(RunRow).last).dy, lessThan(760 - 48 - 66));
+    await shot('f-dia');
+
+    await _tab(tester, 'Correr');
+    await tap(find.byKey(const ValueKey('run-settings')));
+    await tap(find.text('Fantasma'));
+    await shot('g-fantasma');
+    await tester.pumpWidget(const SizedBox());
+
+    await tester.runAsync(() => env.app.db.setKv('rec_diag', jsonEncode((env.rec.diag..reset()).toJson())));
+    await tester.pumpWidget(_wrap(env, const HomeShell(key: ValueKey('perfil'))));
+    await _tab(tester, 'Perfil');
+    await tap(find.text('Diagnóstico da gravação'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await shot('h-diagnostico');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  // O vidro pega a cor da hora: a leitura tem de ser boa em todas.
+  testWidgets('72 vidro em cada hora', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(() => fakeSkyTime = null);
+    final day = DateTime.now(), sun = SunTimes.of(day, SkyInfo.defaultLat, SkyInfo.defaultLon);
+    final hours = {
+      'a-nascer': sun.sunrise.add(const Duration(minutes: 10)),
+      'b-por-do-sol': sun.sunset.subtract(const Duration(minutes: 12)),
+      'c-noite': DateTime(day.year, day.month, day.day, 23),
+      'd-chuva': sun.sunrise.add(const Duration(hours: 5)),
+    };
+    for (final h in hours.entries) {
+      fakeSkyTime = h.value;
+      env.app.weather = h.key == 'd-chuva' ? WeatherNow(kind: WeatherKind.rain, tempC: 21, windKmh: 12, fetchedAt: DateTime.now()) : null;
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey(h.key), child: const HomeShell())));
+      await _settle(tester);
+      for (final (t, n) in const [('Histórico', 'historico'), ('Evolução', 'evolucao'), ('Perfil', 'perfil')]) {
+        await _tab(tester, t);
+        await _shot(tester, '72-${h.key}-$n', width: 360, height: 760);
+      }
+      await tester.pumpWidget(_wrap(env, KeyedSubtree(key: ValueKey('l${h.key}'), child: const RemindersScreen())));
+      await _settle(tester);
+      await _shot(tester, '72-${h.key}-lembretes', width: 360, height: 760);
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !_enabled);
+
   testWidgets('60 quadros em movimento', (tester) async {
     final env = await _makeEnv(tester, years: true);
     tester.view.physicalSize = const Size(780, 1688);
@@ -931,6 +1131,8 @@ void main() {
         await tester.pump(const Duration(milliseconds: 20));
       }
       await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 80)));
+      await tester.pump();
+      await tester.runAsync(Backdrop.refresh);
       await tester.pump();
     }
 

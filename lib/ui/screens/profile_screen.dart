@@ -100,6 +100,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final ground = bib.bottom + 20, sheetTop = ground + 18;
         final unit = c.maxWidth / 360 * 1.15, street = ground - Trail.feet * unit;
         return SceneScroll(
+          sky: sky,
           sceneHeight: sheetTop + 46,
           sheetTop: sheetTop,
           onTapScene: (at) => _holder.currentState?.tapAt(at),
@@ -180,18 +181,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
         ],
         const SectionTitle('Treino'),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
-            SettingRow(title: 'Metas', subtitle: goals, opens: true, onTap: () => editGoals(context)),
-            SettingRow(title: 'Plano de treino', subtitle: app.plan?.plan?.name ?? 'Nenhum em andamento', opens: true, onTap: () => _open(const PlansScreen())),
-            SettingRow(title: 'Recordes', subtitle: 'Melhores tempos e marcas', opens: true, onTap: () => _open(const RecordsScreen())),
-            SettingRow(title: 'Medalhas', subtitle: '$got de ${app.badges.length}', opens: true, onTap: () => _open(const AchievementsScreen())),
-            SettingRow(title: 'Lembretes', subtitle: app.reminders.reminder ? 'Ligados' : 'Desligados', opens: true, onTap: () => _open(const RemindersScreen())),
+            SettingRow(leading: const GemIcon(Icons.flag_rounded, Bloom.guara), title: 'Metas', subtitle: goals, opens: true, onTap: () => editGoals(context)),
+            SettingRow(leading: const GemIcon(Icons.event_note_rounded, Bloom.leaf), title: 'Plano de treino', subtitle: app.plan?.plan?.name ?? 'Nenhum em andamento', opens: true, onTap: () => _open(const PlansScreen())),
+            SettingRow(leading: const GemIcon(Icons.timer_rounded, Bloom.goldIpe), title: 'Recordes', subtitle: 'Melhores tempos e marcas', opens: true, onTap: () => _open(const RecordsScreen())),
+            SettingRow(leading: const GemIcon(Icons.military_tech_rounded, Bloom.pinkIpe), title: 'Medalhas', subtitle: '$got de ${app.badges.length}', opens: true, onTap: () => _open(const AchievementsScreen())),
+            SettingRow(leading: const GemIcon(Icons.notifications_rounded, Bloom.hydrangea), title: 'Lembretes', subtitle: app.reminders.reminder ? 'Ligados' : 'Desligados', opens: true, onTap: () => _open(const RemindersScreen())),
           ],
         ),
         const SectionTitle('Durante a corrida'),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
             SettingChoice<int>(
+              leading: const GemIcon(Icons.record_voice_over_rounded, Bloom.lake),
               title: 'Avisos de voz',
               value: app.voiceEveryKm,
               options: [
@@ -200,18 +204,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               onChanged: app.setVoiceEveryKm,
             ),
             SettingChoice<CoachStyle>(
+              leading: const GemIcon(Icons.favorite_rounded, Bloom.pinkIpe),
               title: 'Frases de incentivo',
               value: app.coachStyle,
               options: [for (final st in CoachStyle.values) (value: st, label: st.label, hint: st.hint)],
               onChanged: app.setCoachStyle,
             ),
-            SettingRow(title: 'Gravação com a tela apagada', subtitle: 'Ajustes do celular e teste de 10 minutos', opens: true, onTap: () => _open(const DarkScreen())),
+            SettingRow(leading: const GemIcon(Icons.bedtime_rounded, Bloom.jacaranda), title: 'Gravação com a tela apagada', subtitle: 'Ajustes e teste de 10 minutos', opens: true, onTap: () => _open(const DarkScreen())),
           ],
         ),
         const SectionTitle('Aplicativo'),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
             SettingChoice<IntroMode>(
+              leading: const GemIcon(Icons.auto_awesome_rounded, Bloom.goldIpe),
               title: 'Animação de abertura',
               value: app.introMode,
               options: const [
@@ -221,17 +228,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ],
               onChanged: app.setIntroMode,
             ),
+            SettingSwitch(
+              leading: const GemIcon(Icons.wb_twilight_rounded, Bloom.lake),
+              title: 'Luz acompanha o celular',
+              subtitle: 'O brilho do vidro se mexe quando você inclina o aparelho',
+              value: app.movingLight,
+              onChanged: app.setMovingLight,
+            ),
           ],
         ),
         const SectionTitle('Seus dados'),
+        if (_busy) const Padding(padding: EdgeInsets.only(bottom: 14), child: LaneBusy()),
         SettingGroup(
+          indent: SettingGroup.gems,
           children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 4),
-            SettingRow(title: 'Backup no pCloud', subtitle: cloud, opens: true, onTap: () => _open(const CloudBackupScreen())),
-            SettingRow(title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip de outros apps', opens: true, onTap: () => _open(const ImportScreen())),
-            SettingRow(title: 'Exportar backup', subtitle: 'Todos os treinos e o perfil num arquivo .zip', onTap: _busy ? null : _backup),
-            SettingRow(title: 'Restaurar backup', subtitle: 'De um arquivo .zip, sem duplicar treinos', onTap: _busy ? null : _restore),
-            SettingRow(title: 'Diagnóstico da gravação', subtitle: 'O que o GPS registrou no último treino', opens: true, onTap: () => showRecDiag(context)),
+            SettingRow(leading: const GemIcon(Icons.cloud_rounded, Bloom.hydrangea), title: 'Backup no pCloud', subtitle: cloud, opens: true, onTap: () => _open(const CloudBackupScreen())),
+            SettingRow(leading: const GemIcon(Icons.file_download_rounded, Bloom.leaf), title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip', opens: true, onTap: () => _open(const ImportScreen())),
+            SettingRow(leading: const GemIcon(Icons.file_upload_rounded, Bloom.lake), title: 'Exportar backup', subtitle: 'Todos os treinos e o perfil num arquivo .zip', onTap: _busy ? null : _backup),
+            SettingRow(leading: const GemIcon(Icons.settings_backup_restore_rounded, Bloom.goldIpe), title: 'Restaurar backup', subtitle: 'De um arquivo .zip, sem duplicar treinos', onTap: _busy ? null : _restore),
+            SettingRow(leading: const GemIcon(Icons.monitor_heart_rounded, Bloom.jacaranda), title: 'Diagnóstico da gravação', subtitle: 'O que o GPS registrou no último treino', opens: true, onTap: () => showRecDiag(context)),
           ],
         ),
         const SizedBox(height: 26),

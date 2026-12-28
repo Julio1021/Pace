@@ -23,7 +23,10 @@ class RunRow extends StatelessWidget {
   final int? rank;
   final bool record;
   final VoidCallback onTap;
-  const RunRow({super.key, required this.a, required this.onTap, this.rank, this.record = false});
+
+  /// Recuo dos lados, dentro do cartão.
+  final double side;
+  const RunRow({super.key, required this.a, required this.onTap, this.rank, this.record = false, this.side = 16});
 
   @override
   Widget build(BuildContext context) {
@@ -35,69 +38,73 @@ class RunRow extends StatelessWidget {
       button: true,
       label: '${Fmt.weekdayDate(a.start)}: ${Fmt.kmUnit(a.distanceM)} em ${Fmt.duration(a.movingSec)}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}${record ? ', com recorde' : ''}',
       excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
-          child: Row(
-            children: [
-              SizedBox(
-                width: 34 * k,
-                child: rank != null
-                    ? Text('$rank', textAlign: TextAlign.center, style: numStyle(24, color: p.muted, height: 1))
-                    : Column(
+      child: Material(
+        type: MaterialType.transparency,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            // O número da esquerda já vem centrado na coluna dele, com folga.
+            padding: EdgeInsets.fromLTRB(side, 11, side + 2, 11),
+            child: Row(
+              children: [
+                SizedBox(
+                  width: 34 * k,
+                  child: rank != null
+                      ? Text('$rank', textAlign: TextAlign.center, style: numStyle(24, color: p.muted, height: 1))
+                      : Column(
                         children: [
                           Text('${l.day}', style: numStyle(24, color: p.ink, height: 1)),
                           Text(Fmt.weekdayShort(l).toLowerCase(), style: note.copyWith(fontSize: 13)),
                         ],
                       ),
-              ),
-              const SizedBox(width: 12),
-              RouteThumbnail(points: cachedPreview(a), size: 46, strokeWidth: 2.4),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(Fmt.km(a.distanceM), style: numStyle(28, color: p.ink, height: 1.05)),
-                          const SizedBox(width: 4),
-                          Text('km', style: note),
-                          if (record) ...[
-                            const SizedBox(width: 6),
-                            const Icon(Icons.emoji_events_rounded, size: 19, color: PaceColors.gold),
+                ),
+                const SizedBox(width: 12),
+                RouteThumbnail(points: cachedPreview(a), size: 46, strokeWidth: 2.4),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
+                          children: [
+                            Text(Fmt.km(a.distanceM), style: numStyle(28, color: p.ink, height: 1.05)),
+                            const SizedBox(width: 4),
+                            Text('km', style: note),
+                            if (record) ...[
+                              const SizedBox(width: 6),
+                              const Icon(Icons.emoji_events_rounded, size: 19, color: PaceColors.gold),
+                            ],
+                            if (a.isBike) ...[
+                              const SizedBox(width: 6),
+                              Icon(Icons.directions_bike_rounded, size: 18, color: p.muted),
+                            ],
                           ],
-                          if (a.isBike) ...[
-                            const SizedBox(width: 6),
-                            Icon(Icons.directions_bike_rounded, size: 18, color: p.muted),
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
-                    Text(
-                      rank != null ? Fmt.date(a.start) : a.type,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: note,
-                    ),
+                      Text(
+                        rank != null ? Fmt.date(a.start) : a.type,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: note,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    Text(Fmt.duration(a.movingSec), style: numStyle(21, color: p.ink, height: 1.2)),
+                    Text(Fmt.effort(a.paceSecPerKm, bike: a.isBike), style: note),
                   ],
                 ),
-              ),
-              const SizedBox(width: 10),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Text(Fmt.duration(a.movingSec), style: numStyle(21, color: p.ink, height: 1.2)),
-                  Text(Fmt.effort(a.paceSecPerKm, bike: a.isBike), style: note),
-                ],
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

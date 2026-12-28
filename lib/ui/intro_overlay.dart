@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import '../core/theme.dart';
 import '../domain/intro_messages.dart';
 import '../state/app_state.dart';
+import 'glass/backdrop.dart';
 import 'widgets/guara.dart';
 import 'widgets/pace_ui.dart';
 import 'widgets/scene_scroll.dart';
@@ -123,7 +124,9 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
     final pad = MediaQuery.paddingOf(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBars(lightStatus: true, nav: PaceColors.bgLight),
-      child: GestureDetector(
+      child: SceneGlass(
+        sky: _sky,
+        builder: (context, scene) => GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: _close,
         child: FadeTransition(
@@ -139,7 +142,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                     child: CustomMultiChildLayout(
                       delegate: SceneOverSheet(anchor),
                       children: [
-                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225), under)),
+                        LayoutId(id: 'scene', child: scene(_scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225), under))),
                         LayoutId(id: 'sheet', child: _sheet(pad)),
                       ],
                     ),
@@ -155,7 +158,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             }),
           ),
         ),
-      ),
+      )),
     );
   }
 
@@ -262,7 +265,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   /// Altura do papel com a dica.
   double _sheetHeight(EdgeInsets pad, double w) {
     final k = MediaQuery.textScalerOf(context);
-    return 22 + textHeight('A', wideStyle(18), w - 40, k) + 6 + textHeight(_msg.tip, _tipStyle, w - 40, k) + 18 + 7 + 12 + textHeight(_hint, _hintStyle, w - 40, k) + 16 + pad.bottom;
+    return 22 + textHeight('A', wideStyle(18), w - 40, k) + 6 + textHeight(_msg.tip, _tipStyle, w - 40, k) + 18 + 8 + 12 + textHeight(_hint, _hintStyle, w - 40, k) + 16 + pad.bottom;
   }
 
   Widget _speech() {
@@ -297,7 +300,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
 
   Widget _sheet(EdgeInsets pad) {
     final p = Pal.of(context);
-    return PaperSheet(
+    return GlassSheet(
       padding: EdgeInsets.fromLTRB(20, 22, 20, 16 + pad.bottom),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -310,7 +313,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
           // Quanto tempo falta para fechar sozinho.
           AnimatedBuilder(
             animation: _read,
-            builder: (context, _) => LaneBar(progress: 1 - _read.value, height: 7, animate: false),
+            builder: (context, _) => LaneBar(progress: 1 - _read.value, height: 8, animate: false),
           ),
           const SizedBox(height: 12),
           Text(_hint, style: _hintStyle.copyWith(color: p.muted)),

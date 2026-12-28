@@ -23,7 +23,7 @@ Future<void> showRecDiag(BuildContext context) async {
         subtitle: d?.explain(),
         footer: d == null
             ? null
-            : FilledButton(
+            : GemButton(
                 onPressed: () => SharePlus.instance.share(ShareParams(text: text, subject: 'Diagnóstico da gravação (PACE)')),
                 child: const Text('Compartilhar'),
               ),

@@ -5,8 +5,9 @@ import 'package:flutter/services.dart';
 
 import '../../core/format.dart';
 import '../../core/theme.dart';
+import 'pace_ui.dart';
 
-/// Barras de quilometragem com o valor escrito na própria barra, sem eixo.
+/// Barras de gel com a quilometragem, com o valor escrito na própria barra, sem eixo.
 /// Toque ou arraste para destacar uma delas.
 class KmBars extends StatefulWidget {
   final List<({String label, double km})> data;
@@ -66,7 +67,7 @@ class _BarsPainter extends CustomPainter {
   final int every;
   final Pal p;
   final double k;
-  _BarsPainter(this.data, this.sel, this.every, this.p, this.k);
+  _BarsPainter(this.data, this.sel, this.every, this.p, this.k) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
@@ -86,12 +87,8 @@ class _BarsPainter extends CustomPainter {
       final cx = slot * (i + 0.5);
       if (km > 0) {
         final h = math.max(w * 0.6, (base - head) * km / top);
-        final r = Radius.circular(math.min(w / 2, 9));
         final on = sel == null || sel == i;
-        g.drawRRect(
-          RRect.fromRectAndCorners(Rect.fromLTWH(cx - w / 2, base - h, w, h), topLeft: r, topRight: r, bottomLeft: Radius.circular(r.x * 0.45), bottomRight: Radius.circular(r.x * 0.45)),
-          Paint()..color = on ? PaceColors.mint : (p.dark ? const Color(0xFF1F6A50) : const Color(0xFFB4E2D0)),
-        );
+        paintGel(g, Rect.fromLTWH(cx - w / 2, base - h, w, h), on ? PaceColors.mint : (p.dark ? const Color(0xFF1F6A50) : const Color(0xFFA6DCC7)), radius: math.min(w / 2, 9), night: p.dark);
         // O valor vai na barra: em todas se couber; senão, na maior e na tocada.
         if (roomy || i == sel || (sel == null && i == maxI)) {
           final t = text(km >= 99.5 ? Fmt.integer(km) : Fmt.kmShort(km * 1000), numStyle((i == sel ? 19 : 16) * k, color: on ? p.ink : p.muted, height: 1));
@@ -100,7 +97,10 @@ class _BarsPainter extends CustomPainter {
           t.dispose();
         }
       } else {
-        g.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(cx - w / 2, base - 3, w, 3), const Radius.circular(1.5)), Paint()..color = p.dark ? const Color(0xFF29493D) : const Color(0xFFD3DFDA));
+        g.save();
+        g.translate(cx - w / 2, base - 6);
+        Glass.paint(g, Size(w, 6), GlassSpec.well(radius: 3, night: p.dark));
+        g.restore();
       }
       // Rótulos espaçados por igual, a partir do mais recente.
       final last = data.length - 1;

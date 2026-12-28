@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
@@ -7,6 +10,7 @@ import 'app.dart';
 import 'services/recorder.dart';
 import 'services/run_notification.dart';
 import 'state/app_state.dart';
+import 'ui/glass/glass.dart';
 
 /// Liga o app. Durante um treino isto também roda sem tela nenhuma, quando o
 /// gravador traz o app de volta depois de o Android encerrá-lo: o treino continua
@@ -25,16 +29,19 @@ Future<({AppState state, Recorder recorder})> boot({void Function(Recorder)? onR
     coachStyle: () => state.coachStyle,
   );
   onRecorder?.call(recorder);
-  _whenVisible(
-    binding,
-    () => runApp(MultiProvider(
+  _whenVisible(binding, () {
+    // O app vai até as bordas da tela: a barra de vidro flutua acima dos botões
+    // do Android, com a paisagem passando atrás deles.
+    unawaited(SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge));
+    unawaited(Glass.load());
+    runApp(MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: state),
         ChangeNotifierProvider.value(value: recorder),
       ],
       child: const PaceApp(),
-    )),
-  );
+    ));
+  });
   await state.init(beforeReady: recorder.wake);
   await RunNotification.ready();
   return (state: state, recorder: recorder);

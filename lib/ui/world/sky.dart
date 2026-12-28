@@ -76,6 +76,9 @@ class SkyLook {
   /// Nuvens: o lado do sol e o lado da sombra.
   final Color cloudLit, cloudShade;
 
+  /// Grossura do vidro das telas (a borda de baixo das peças) na luz desta hora.
+  final Color glass;
+
   const SkyLook({
     required this.top,
     required this.mid,
@@ -94,6 +97,7 @@ class SkyLook {
     required this.glint,
     required this.cloudLit,
     required this.cloudShade,
+    required this.glass,
   });
 
   /// Luz da hora sobre quem corre: ele acompanha a cena sem apagar.
@@ -120,6 +124,7 @@ class SkyLook {
       glint: c(a.glint, b.glint),
       cloudLit: c(a.cloudLit, b.cloudLit),
       cloudShade: c(a.cloudShade, b.cloudShade),
+      glass: c(a.glass, b.glass),
     );
   }
 
@@ -131,6 +136,7 @@ class SkyLook {
       grass: Color(0xFF164A3F),
       mist: Color(0xFF4D8089), cloud: 0.10, night: 1, light: Color(0xFF6180A8),
       water: Color(0xFF071A26), glint: Color(0x66A9CBE0), cloudLit: Color(0xFF55708A), cloudShade: Color(0xFF152736),
+      glass: Color(0xFF86B2DA),
     ),
     SkyMoment.aurora: SkyLook(
       top: Color(0xFF28406F), mid: Color(0xFFA8748F), low: Color(0xFFF7B98C),
@@ -139,6 +145,7 @@ class SkyLook {
       grass: Color(0xFF2F7463),
       mist: Color(0xFFF0B79B), cloud: 0.40, night: 0.45, light: Color(0xFFBDA8CC),
       water: Color(0xFF2B2A48), glint: Color(0x80FFC9A6), cloudLit: Color(0xFFF3B9A0), cloudShade: Color(0xFF6A5A86),
+      glass: Color(0xFFE2B0C0),
     ),
     SkyMoment.sunrise: SkyLook(
       top: Color(0xFF3F74AE), mid: Color(0xFFA4C6D4), low: Color(0xFFFBE0B4),
@@ -147,6 +154,7 @@ class SkyLook {
       grass: Color(0xFF43977A),
       mist: Color(0xFFFFF0D6), cloud: 0.44, night: 0, light: Color(0xFFFFF2DB),
       water: Color(0xFF24414E), glint: Color(0xB3FFE9BC), cloudLit: Color(0xFFFFF0D2), cloudShade: Color(0xFF9AAABC),
+      glass: Color(0xFFEFCB94),
     ),
     SkyMoment.day: SkyLook(
       top: Color(0xFF2B78B8), mid: Color(0xFF7EBCE2), low: Color(0xFFE0F0EC),
@@ -155,6 +163,7 @@ class SkyLook {
       grass: Color(0xFF3FA57F),
       mist: Color(0xFFFFFFFF), cloud: 0.55, night: 0, light: Color(0xFFFFFFFF),
       water: Color(0xFF0F4650), glint: Color(0xCCFFFFFF), cloudLit: Color(0xFFFFFFFF), cloudShade: Color(0xFFA3BCD3),
+      glass: Color(0xFF7FD1B3),
     ),
     SkyMoment.sunset: SkyLook(
       top: Color(0xFF3A4684), mid: Color(0xFFC8737C), low: Color(0xFFFFBE85),
@@ -163,6 +172,7 @@ class SkyLook {
       grass: Color(0xFF3C7A66),
       mist: Color(0xFFF7B595), cloud: 0.50, night: 0.12, light: Color(0xFFE6B8B3),
       water: Color(0xFF38273F), glint: Color(0xB3FFC48E), cloudLit: Color(0xFFFFCDA2), cloudShade: Color(0xFF93668A),
+      glass: Color(0xFFF3B285),
     ),
     SkyMoment.dusk: SkyLook(
       top: Color(0xFF1B2150), mid: Color(0xFF7C4474), low: Color(0xFFF08F6E),
@@ -171,6 +181,7 @@ class SkyLook {
       grass: Color(0xFF22564C),
       mist: Color(0xFFC97F86), cloud: 0.35, night: 0.7, light: Color(0xFF9987B3),
       water: Color(0xFF1F1833), glint: Color(0x73FF9F86), cloudLit: Color(0xFFE08D88), cloudShade: Color(0xFF4B3866),
+      glass: Color(0xFFE39DAA),
     ),
   };
 }
@@ -291,6 +302,7 @@ class SkyInfo {
       glint: l.glint.withValues(alpha: l.glint.a * (1 - 0.7 * o)),
       cloudLit: grey(l.cloudLit, o * 0.8),
       cloudShade: grey(l.cloudShade, o * 0.8),
+      glass: Color.lerp(l.glass, const Color(0xFFB4C9CC), o * 0.6)!,
     );
     return SkyInfo(now, sun, moment, nl, from, to, mix, w);
   }

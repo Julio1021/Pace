@@ -59,18 +59,20 @@ class _HomeScreenState extends State<HomeScreen> {
     final from = Periods.weekStart(now);
     final runs = Periods.between(app.activities, from, DateTime(from.year, from.month, from.day + 7)).toList()
       ..sort((a, b) => a.start.compareTo(b.start));
+    final sky = skyNow(app, now).sky;
 
     return Scaffold(
       body: LayoutBuilder(builder: (context, c) {
         final layout = WeekRoadLayout(c.maxWidth, MediaQuery.paddingOf(context).top);
         return SceneScroll(
+          sky: sky,
           sceneHeight: layout.height,
           sheetTop: layout.sheetTop,
           onRefresh: app.reload,
           onTapScene: (at) => _scene.currentState?.tapAt(at),
           scene: WeekRoad(
             key: _scene,
-            sky: skyNow(app, now).sky,
+            sky: sky,
             layout: layout,
             km: week.distanceM / 1000,
             goalKm: goal,
@@ -206,9 +208,9 @@ class _FirstRun extends StatelessWidget {
           style: TextStyle(fontSize: 16, height: 1.4, color: p.muted),
         ),
         const SizedBox(height: 22),
-        FilledButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
+        GemButton(style: goStyle, onPressed: () => HomeShell.of(context)?.go(2), child: const Text('Correr agora')),
         const SizedBox(height: 10),
-        OutlinedButton(
+        BladeButton(
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const ImportScreen())),
           child: const Text('Importar histórico'),
         ),
@@ -324,7 +326,7 @@ class _GoalSentence extends StatelessWidget {
               child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: '$lead ', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  TextSpan(text: rest),
+                  TextSpan(text: Fmt.tie(rest)),
                 ]),
                 style: TextStyle(fontSize: 18, height: 1.36, color: p.ink),
               ),
@@ -375,12 +377,10 @@ class _WeekBars extends StatelessWidget {
                       child: Text(Fmt.kmShort(km[i] * 1000), maxLines: 1, style: numStyle(19, color: today ? p.youText : p.ink, height: 1.1)),
                     ),
                   const SizedBox(height: 4),
-                  Container(
-                    height: has ? 16 + (tall - 16) * km[i] / top : 5,
-                    decoration: BoxDecoration(
-                      color: has ? (today ? PaceColors.you : PaceColors.mint) : (today ? PaceColors.you.withValues(alpha: 0.45) : const Color(0xFFD3DFDA)),
-                      borderRadius: BorderRadius.circular(has ? Radii.small : 2.5),
-                    ),
+                  SizedBox(
+                    height: has ? 16 + (tall - 16) * km[i] / top : 7,
+                    width: double.infinity,
+                    child: has ? Gel(color: today ? PaceColors.go : PaceColors.mint) : (today ? const Gel(color: PaceColors.go, radius: 4) : const Gel(color: null, radius: 4)),
                   ),
                   const SizedBox(height: 7),
                   Text(_names[i],
@@ -479,7 +479,7 @@ class LastRunCard extends StatelessWidget {
                 SizedBox(
                   width: big ? 104 : 124,
                   height: big ? 104 : 124,
-                  child: CustomPaint(painter: RoutePainter(a.previewPoints, PaceColors.mint, 4.5, pad: 10, ends: true)),
+                  child: CustomPaint(painter: RoutePainter(a.previewPoints, PaceColors.mint, 4.5, pad: 10, ends: true, lifted: true)),
                 ),
             ],
           ),

@@ -2,12 +2,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../glass/backdrop.dart';
+import '../world/sky.dart';
 import 'pace_ui.dart';
 
-/// Tela com uma cena no alto e uma folha de papel que sobe por cima dela.
-/// A cena rola mais devagar que a folha, e a barra de status troca de cor
-/// quando a folha chega ao topo.
+/// Tela com uma cena no alto e uma folha de vidro que sobe por cima dela. A cena
+/// rola mais devagar que a folha e continua, desfocada, por trás do vidro. A
+/// barra de status troca de cor quando a folha chega ao topo.
 class SceneScroll extends StatefulWidget {
+  /// Céu da cena: o vidro pega a luz dele.
+  final SkyInfo sky;
+
   /// Cena, desenhada no alto da tela.
   final Widget scene;
   final double sceneHeight;
@@ -18,7 +23,7 @@ class SceneScroll extends StatefulWidget {
   /// Texto sobre a cena (rola junto com a folha).
   final Widget header;
   final Widget sheet;
-  final EdgeInsetsGeometry sheetPadding;
+  final EdgeInsets sheetPadding;
 
   /// Toque na cena, já nas coordenadas dela.
   final void Function(Offset at)? onTapScene;
@@ -27,21 +32,18 @@ class SceneScroll extends StatefulWidget {
   /// Barra presa no alto (voltar, título); recebe se a folha já chegou nela.
   final Widget Function(BuildContext context, bool onPaper)? bar;
 
-  /// Dentro das abas o pé da tela é a barra do app; fora delas, a própria folha.
-  final bool inTabs;
-
   const SceneScroll({
     super.key,
+    required this.sky,
     required this.scene,
     required this.sceneHeight,
     required this.sheetTop,
     required this.header,
     required this.sheet,
-    this.sheetPadding = const EdgeInsets.fromLTRB(20, 24, 20, 32),
+    this.sheetPadding = const EdgeInsets.fromLTRB(20, 26, 20, 32),
     this.onTapScene,
     this.onRefresh,
     this.bar,
-    this.inTabs = true,
   });
 
   @override
@@ -52,6 +54,12 @@ class _SceneScrollState extends State<SceneScroll> {
   final _scroll = ScrollController();
   final _offset = ValueNotifier<double>(0);
   final _onPaper = ValueNotifier<bool>(false);
+
+  /// A folha já cobriu a cena toda: ela para de se mexer.
+  final _covered = ValueNotifier<bool>(false);
+
+  /// A folha já chegou ao pé da tela: ali o que rola some na névoa.
+  final _low = ValueNotifier<bool>(false);
 
   /// Quanto a cena anda em relação à folha.
   static const _drift = 0.4;
@@ -64,7 +72,15 @@ class _SceneScrollState extends State<SceneScroll> {
     _scroll.addListener(() {
       _offset.value = _scroll.offset;
       _onPaper.value = _scroll.offset > widget.sheetTop - MediaQuery.paddingOf(context).top - (widget.bar == null ? 8 : 56);
+      _covered.value = _scroll.offset > widget.sheetTop + Radii.sheet;
+      _look();
     });
+  }
+
+  void _look() {
+    if (!mounted) return;
+    final foot = MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).bottom - 8;
+    _low.value = widget.sheetTop + Radii.sheet - _offset.value < foot;
   }
 
   @override
@@ -72,13 +88,16 @@ class _SceneScrollState extends State<SceneScroll> {
     _scroll.dispose();
     _offset.dispose();
     _onPaper.dispose();
+    _covered.dispose();
+    _low.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final top = MediaQuery.paddingOf(context).top;
+    final pad = MediaQuery.paddingOf(context), top = pad.top;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
     Widget list = ListView(
       controller: _scroll,
       padding: EdgeInsets.zero,
@@ -88,53 +107,55 @@ class _SceneScrollState extends State<SceneScroll> {
           onTapUp: widget.onTapScene == null ? null : (d) => widget.onTapScene!(d.localPosition - Offset(0, _offset.value - _shift)),
           child: SizedBox(height: widget.sheetTop, child: Align(alignment: Alignment.topCenter, child: widget.header)),
         ),
-        PaperSheet(padding: widget.sheetPadding, child: widget.sheet),
+        GlassSheet(padding: widget.sheetPadding + EdgeInsets.only(bottom: pad.bottom), child: widget.sheet),
       ],
     );
     if (widget.onRefresh != null) {
       list = RefreshIndicator(color: p.mintText, backgroundColor: p.card, edgeOffset: top, onRefresh: widget.onRefresh!, child: list);
     }
-    return ValueListenableBuilder<bool>(
-      valueListenable: _onPaper,
-      builder: (context, paper, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-        value: systemBars(lightStatus: !paper, nav: widget.inTabs ? p.card : p.bg),
+    return SceneGlass(
+      sky: widget.sky,
+      builder: (context, scene) => ValueListenableBuilder<bool>(
+        valueListenable: _onPaper,
+        builder: (context, paper, child) => AnnotatedRegion<SystemUiOverlayStyle>(
+          value: systemBars(lightStatus: !paper, nav: p.bg),
+          child: Stack(
+            children: [
+              child!,
+              // Com a folha no topo, o que rola some na névoa antes da barra.
+              Positioned(top: 0, left: 0, right: 0, child: GlassMist(solid: widget.bar == null ? top : top + 48, on: paper)),
+              if (widget.bar != null)
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: Padding(padding: EdgeInsets.fromLTRB(6, top + 4, 12, 4), child: widget.bar!(context, paper)),
+                ),
+            ],
+          ),
+        ),
         child: Stack(
           children: [
-            child!,
-            // Com a folha no topo, a barra de status ganha fundo de papel.
-            if (widget.bar == null)
-              Positioned(top: 0, left: 0, right: 0, height: top, child: ColoredBox(color: paper ? p.bg : p.bg.withValues(alpha: 0)))
-            else
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  color: paper ? p.bg : p.bg.withValues(alpha: 0),
-                  padding: EdgeInsets.fromLTRB(6, top + 4, 12, 4),
-                  child: widget.bar!(context, paper),
-                ),
+            ValueListenableBuilder<double>(
+              valueListenable: _offset,
+              builder: (context, _, child) => Positioned(top: -_shift, left: 0, right: 0, child: child!),
+              child: ValueListenableBuilder<bool>(
+                valueListenable: _covered,
+                builder: (context, covered, child) => TickerMode(enabled: !covered, child: child!),
+                child: scene(widget.scene),
               ),
+            ),
+            list,
+            ValueListenableBuilder<bool>(valueListenable: _low, builder: (context, on, _) => FootMist(on: on)),
           ],
         ),
-      ),
-      child: Stack(
-        children: [
-          ValueListenableBuilder<double>(
-            valueListenable: _offset,
-            builder: (context, _, child) => Positioned(top: -_shift, left: 0, right: 0, child: child!),
-            child: widget.scene,
-          ),
-          list,
-        ],
       ),
     );
   }
 }
 
 /// Põe a folha no pé da tela e sobe a cena o quanto ela ocupar: na cena, o
-/// papel sempre começa na altura [anchor]. Filhos: 'scene' e 'sheet'.
+/// vidro sempre começa na altura [anchor]. Filhos: 'scene' e 'sheet'.
 class SceneOverSheet extends MultiChildLayoutDelegate {
   final double anchor;
   SceneOverSheet(this.anchor);

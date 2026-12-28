@@ -60,7 +60,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
         final ground = boardTop + boardH + 66;
         final sheetTop = ground + Trail.walk * unit + 14;
         return SceneScroll(
-          inTabs: false,
+          sky: sky,
           sceneHeight: sheetTop + 46,
           sheetTop: sheetTop,
           bar: (context, paper) => Row(
@@ -119,8 +119,8 @@ class _RecordsScreenState extends State<RecordsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (app.effortsBusy) ...[
-          const LinearProgressIndicator(minHeight: 4),
-          const SizedBox(height: 8),
+          const LaneBusy(),
+          const SizedBox(height: 10),
           Text('Procurando seus melhores trechos no histórico…', style: TextStyle(fontSize: 14.5, color: p.muted)),
           const SizedBox(height: 18),
         ],
@@ -168,7 +168,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             children: [
               for (final r in others)
                 SettingRow(
-                  title: r.label,
+                  title: Fmt.tie(r.label),
                   subtitle: recordWhen(r),
                   trailing: Text.rich(numSpan(recordValue(r), 25, color: p.ink, unit: 0.54)),
                   opens: r.activityId != null,
@@ -182,7 +182,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             children: [
               for (final r in BikeRecords.compute(app.rides))
                 SettingRow(
-                  title: r.label,
+                  title: Fmt.tie(r.label),
                   subtitle: r.activity == null ? 'Ainda sem um pedal que conte' : '${Fmt.date(r.activity!.start)}, ${Fmt.kmUnit(r.activity!.distanceM, decimals: 1)}',
                   trailing: Text.rich(
                     numSpan(

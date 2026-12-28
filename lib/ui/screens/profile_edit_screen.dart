@@ -6,6 +6,7 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../domain/models.dart';
 import '../../state/app_state.dart';
+import '../widgets/pickers.dart';
 import '../widgets/settings.dart';
 import '../widgets/sub_page.dart';
 
@@ -58,13 +59,7 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
 
   Future<void> _pickBirth() async {
     final now = DateTime.now();
-    final d = await showDatePicker(
-      context: context,
-      initialDate: _birth ?? DateTime(now.year - 30),
-      firstDate: DateTime(1920),
-      lastDate: now,
-      helpText: 'Data de nascimento',
-    );
+    final d = await pickDate(context, title: 'Data de nascimento', start: _birth ?? DateTime(now.year - 30), firstYear: 1920, last: now);
     if (d != null) setState(() => _birth = d);
   }
 
@@ -110,14 +105,14 @@ class _ProfileEditScreenState extends State<ProfileEditScreen> {
         );
     Widget pills<T>(List<(T, String)> all, T value, ValueChanged<T> set) => Wrap(
           spacing: 8,
-          runSpacing: 8,
+          runSpacing: 11,
           children: [for (final (v, l) in all) PickPill(text: l, selected: v == value, onTap: () => setState(() => set(v)))],
         );
     return Form(
       key: _form,
       child: SubPage(
         title: 'Meu perfil',
-        footer: FilledButton(onPressed: _saving ? null : _save, child: const Text('Salvar')),
+        footer: GemButton(onPressed: _saving ? null : _save, child: const Text('Salvar')),
         children: [
           const SizedBox(height: 22),
           field(

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme.dart';
+import '../../core/format.dart';
 import '../../services/phone.dart';
 import 'settings.dart';
 
@@ -17,18 +17,21 @@ class PhoneCheckList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = Pal.of(context);
     return SettingGroup(
+      indent: 60,
       children: [
         for (final c in checks)
           SettingRow(
-            leading: Icon(
-              c.ok ? Icons.check_circle_rounded : (c.critical ? Icons.error_rounded : Icons.info_rounded),
-              size: 28,
-              color: c.ok ? p.mintBar : (c.critical ? p.you : p.muted),
-              semanticLabel: c.ok ? 'Certo' : (c.critical ? 'Precisa de ajuste' : 'Recomendado'),
+            leading: Semantics(
+              label: c.ok ? 'Certo' : (c.critical ? 'Precisa de ajuste' : 'Recomendado'),
+              child: GemIcon(
+                c.ok ? Icons.check_rounded : (c.critical ? Icons.priority_high_rounded : Icons.info_outline_rounded),
+                c.ok ? Bloom.leaf : (c.critical ? Bloom.guara : Bloom.lake),
+                size: 28,
+                round: true,
+              ),
             ),
-            title: c.title,
+            title: Fmt.tie(c.title),
             subtitle: c.detail,
             trailing: c.ok
                 ? null

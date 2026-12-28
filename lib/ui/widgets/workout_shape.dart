@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
 import '../../domain/plans.dart';
+import 'pace_ui.dart';
 
 /// O treino desenhado: cada bloco tem a largura do tempo e a altura da
 /// intensidade. Dá para reconhecer um intervalado de longe.
@@ -22,22 +23,24 @@ class _ShapePainter extends CustomPainter {
   final List<WorkoutBlock> blocks;
   final Pal p;
   final bool dim;
-  _ShapePainter(this.blocks, this.p, this.dim);
+  _ShapePainter(this.blocks, this.p, this.dim) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
     final total = blocks.fold(0.0, (a, b) => a + b.min);
     if (total <= 0) return;
-    final gap = s.width > 150 ? 3.0 : 1.6;
+    final big = s.width > 150, gap = big ? 3.0 : 1.6;
     final room = s.width - gap * (blocks.length - 1);
     var x = 0.0;
     for (final b in blocks) {
       final w = room * b.min / total, h = s.height * (0.14 + 0.86 * b.level);
       final col = b.level >= 0.8 ? p.mint : (b.level >= 0.45 ? const Color(0xFF86DBBE) : p.mintMid);
-      g.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(x, s.height - h, w, h), Radius.circular((w / 2).clamp(0.0, s.width > 150 ? 5.0 : 2.6))),
-        Paint()..color = dim ? Color.lerp(col, p.bg, 0.5)! : col,
-      );
+      final r = Rect.fromLTWH(x, s.height - h, w, h), round = (w / 2).clamp(0.0, big ? 5.0 : 2.6);
+      if (big && w > 6 && !dim) {
+        paintGel(g, r, col, radius: round, night: p.dark);
+      } else {
+        g.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(round)), Paint()..color = dim ? col.withValues(alpha: 0.5) : col);
+      }
       x += w + gap;
     }
   }
@@ -65,7 +68,7 @@ class _LoadPainter extends CustomPainter {
   final TrainingPlan plan;
   final int? now;
   final Pal p;
-  _LoadPainter(this.plan, this.now, this.p);
+  _LoadPainter(this.plan, this.now, this.p) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
@@ -78,11 +81,8 @@ class _LoadPainter extends CustomPainter {
     final w = (s.width - gap * (week.length - 1)) / week.length;
     for (final (i, v) in week.indexed) {
       final h = s.height * (v / top).clamp(0.12, 1.0);
-      final on = now == i + 1;
-      g.drawRRect(
-        RRect.fromRectAndRadius(Rect.fromLTWH(i * (w + gap), s.height - h, w, h), const Radius.circular(5)),
-        Paint()..color = on ? p.you : (now != null && i + 1 < now! ? p.mint : p.mintMid),
-      );
+      final color = now == i + 1 ? PaceColors.go : (now != null && i + 1 < now! ? p.mint : p.mintMid);
+      paintGel(g, Rect.fromLTWH(i * (w + gap), s.height - h, w, h), color, radius: 5, night: p.dark);
     }
   }
 

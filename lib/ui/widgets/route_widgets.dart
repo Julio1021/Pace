@@ -68,12 +68,27 @@ class RoutePainter extends CustomPainter {
   final Color endColor;
   final Color startFill;
 
-  RoutePainter(this.pts, this.color, this.strokeWidth, {this.pad, this.ends = false, this.endColor = PaceColors.you, this.startFill = Colors.white});
+  /// Sombra embaixo do traço, para ele flutuar sobre o vidro.
+  final bool lifted;
+
+  RoutePainter(this.pts, this.color, this.strokeWidth, {this.pad, this.ends = false, this.endColor = PaceColors.you, this.startFill = Colors.white, this.lifted = false});
 
   @override
   void paint(Canvas canvas, Size size) {
     final path = fitRoutePath(pts, size, pad: pad ?? size.shortestSide * 0.12);
     if (path == null) return;
+    if (lifted) {
+      canvas.drawPath(
+        path.shift(Offset(0, strokeWidth * 1.1)),
+        Paint()
+          ..color = Color.lerp(color, Colors.black, 0.35)!.withValues(alpha: 0.30)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = strokeWidth
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, strokeWidth * 0.6),
+      );
+    }
     canvas.drawPath(
       path,
       Paint()
@@ -96,7 +111,7 @@ class RoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(RoutePainter old) => old.pts != pts || old.color != color || old.strokeWidth != strokeWidth || old.ends != ends;
+  bool shouldRepaint(RoutePainter old) => old.pts != pts || old.color != color || old.strokeWidth != strokeWidth || old.ends != ends || old.lifted != lifted;
 }
 
 /// Mapa interativo (OpenStreetMap) com o percurso, início e fim.

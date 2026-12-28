@@ -28,6 +28,8 @@ dependencies:
   archive: ^4.0.7
   just_audio: ^0.10.4
   audio_session: ^0.2.2
+  # A luz do vidro acompanha a inclinação do celular.
+  sensors_plus: ">=6.1.0 <9.0.0"
 
 dev_dependencies:
   flutter_test:
@@ -42,6 +44,7 @@ flutter:
     - assets/cenas/
   shaders:
     - shaders/agua.frag
+    - shaders/vidro.frag
   fonts:
     # Archivo (SIL Open Font License), a mesma letra em três larguras.
     - family: Archivo

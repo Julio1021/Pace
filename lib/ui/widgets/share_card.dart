@@ -527,71 +527,76 @@ class _ShareRunScreenState extends State<ShareRunScreen> {
     );
     final spin = _style == ShareStyle.night && _profile != null;
     return Scaffold(
-      appBar: AppBar(title: const Text('Compartilhar')),
-      body: Column(
-        children: [
-          Expanded(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
-              child: Center(
-                child: FittedBox(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(Radii.panel),
-                    child: CustomPaint(
-                      painter: _style.transparent ? const _CheckerPainter() : null,
-                      child: RepaintBoundary(key: _key, child: card),
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(title: const Text('Compartilhar'), backgroundColor: Colors.transparent),
+      body: GlassPage(
+        child: Column(
+          children: [
+            // A barra do alto fica por cima da página.
+            SizedBox(height: MediaQuery.paddingOf(context).top + kToolbarHeight),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 4, 20, 10),
+                child: Center(
+                  child: FittedBox(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(Radii.panel),
+                      child: CustomPaint(
+                        painter: _style.transparent ? const _CheckerPainter() : null,
+                        child: RepaintBoundary(key: _key, child: card),
+                      ),
                     ),
                   ),
                 ),
               ),
             ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    spin ? 'Gire a maquete com o dedo para escolher o ângulo' : (_style.transparent ? 'Sem fundo, para colar por cima de uma foto' : ''),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 14, height: 1.3, color: p.muted),
-                  ),
-                  const SizedBox(height: 12),
-                  PillRow(items: [for (final s in ShareStyle.values) (text: s.label, selected: _style == s, onTap: () => setState(() => _style = s))]),
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: LaneSwitch<ShareFormat>(
-                          options: const [(value: ShareFormat.post, label: 'Post', icon: null), (value: ShareFormat.story, label: 'Stories', icon: null)],
-                          value: _format,
-                          onChanged: (v) => setState(() => _format = v),
-                        ),
-                      ),
-                      const SizedBox(width: 16),
-                      MergeSemantics(
-                        child: GestureDetector(
-                          onTap: () => setState(() => _guara = !_guara),
-                          child: Row(
-                            children: [
-                              Text('Guará', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
-                              const SizedBox(width: 6),
-                              Switch(value: _guara, onChanged: (v) => setState(() => _guara = v)),
-                            ],
+            SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(20, 0, 20, 14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Text(
+                      spin ? 'Gire a maquete com o dedo para escolher o ângulo' : (_style.transparent ? 'Sem fundo, para colar por cima de uma foto' : ''),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(fontSize: 14, height: 1.3, color: p.muted),
+                    ),
+                    const SizedBox(height: 12),
+                    PillRow(items: [for (final s in ShareStyle.values) (text: s.label, selected: _style == s, onTap: () => setState(() => _style = s))]),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: LaneSwitch<ShareFormat>(
+                            options: const [(value: ShareFormat.post, label: 'Post', icon: null), (value: ShareFormat.story, label: 'Stories', icon: null)],
+                            value: _format,
+                            onChanged: (v) => setState(() => _format = v),
                           ),
                         ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 14),
-                  FilledButton(onPressed: _busy ? null : _share, child: Text(_busy ? 'Preparando a imagem' : 'Compartilhar imagem')),
-                ],
+                        const SizedBox(width: 16),
+                        MergeSemantics(
+                          child: GestureDetector(
+                            onTap: () => setState(() => _guara = !_guara),
+                            child: Row(
+                              children: [
+                                Text('Guará', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.ink)),
+                                const SizedBox(width: 6),
+                                GlassSwitch(value: _guara, onChanged: (v) => setState(() => _guara = v)),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    GemButton(onPressed: _busy ? null : _share, child: Text(_busy ? 'Preparando a imagem' : 'Compartilhar imagem')),
+                  ],
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
