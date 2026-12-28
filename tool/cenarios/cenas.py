@@ -764,8 +764,12 @@ def _placa(m, pos, linhas, larg=1.12):
         E.objeto(f"letreiro{i}", c, (x, y - 0.082, h - 0.004), (math.pi / 2, giro, 0))
 
 
-def trilha(det=1.0, parte=0):
-    """A trilha à beira d'água, em pedaços de 500 unidades."""
+NA_FRENTE = ("beira", "pende", "taboa", "regia", "pedrab")
+
+
+def trilha(det=1.0, parte=0, frente=False):
+    """A trilha à beira d'água, em pedaços de 500 unidades. [frente]: só as
+    plantas da margem, que passam na frente de quem corre."""
     g = np.random.default_rng(51)
     u = 1 / TRILHA_U
     x0, x1 = (parte * PEDACO - 60) * u - 2.2, ((parte + 1) * PEDACO + 60) * u + 2.2
@@ -793,7 +797,8 @@ def trilha(det=1.0, parte=0):
     molhado = np.maximum(np.exp(-np.maximum(m, 0) / 0.07), leito[..., 0] * 0.8)
     H = H - 0.030 * (1 - R.suave(0.75, 1.05, d / meia)) * (rio > 1.6)
     # Só até onde o gramado esconde a emenda com o campo.
-    E.objeto("chao", E.malha("chao", E.grade(x, y, H, cor), ["chao"], suave=True, extra=dict(molhado=("FLOAT", molhado))))
+    if not frente:
+        E.objeto("chao", E.malha("chao", E.grade(x, y, H, cor), ["chao"], suave=True, extra=dict(molhado=("FLOAT", molhado))))
     alt, dtr, mar, crr = R.Campo(x, y, H), R.Campo(x, y, d / meia), R.Campo(x, y, m), R.Campo(x, y, rio)
     no = lambda a, b, dz=0.0: np.stack([a, b, alt(a, b) + dz], 1)
     f = _flora(det)
@@ -816,6 +821,8 @@ def trilha(det=1.0, parte=0):
 
     def poe(nome, plantas, a, b, tam, sd, dz=0.0, tomba=0.1, z=None, verga=0.0, longe=0.0):
         """Giro e tamanho saem da posição, para os pedaços emendarem."""
+        if frente and nome not in NA_FRENTE:
+            return
         k = vis(a, longe)
         a, b = a[k], b[k]
         if len(a) == 0:
@@ -891,7 +898,7 @@ def trilha(det=1.0, parte=0):
     poe("samambaia", sa, p[:, 0], p[:, 1], p[:, 2], 23, -0.02, longe=LONGE)
 
     def um(nome, faz, px, py, esc=1.0, giro=0.0, raio=LONGE):
-        if x0 - raio < px < x1 + raio:
+        if x0 - raio < px < x1 + raio and not frente:
             E.objeto(nome, E.malha(nome, faz()), (px, py, alt(px, py) - 0.05), (0, 0, giro), esc)
 
     # Arvoretas de copa solta, com os galhos saindo de baixo.
@@ -922,7 +929,7 @@ def trilha(det=1.0, parte=0):
         poe("chaope" + cor, [E.malha(f"chaope {cor}{i}", P.caida(35 + i, fl, 7)) for i in range(2)], a[k], b[k], 0.62, 26, 0.012, 0.3)
 
     mm = P.Malha()
-    if vis(2.35, LONGE):
+    if vis(2.35, LONGE) and not frente:
         _placa(mm, (2.35, 0.62, alt(2.35, 0.62)), ("Trilha", "do Guará"))
     for px, gi in ((12.75, 0.02), (35.4, -0.03)):
         if vis(px, LONGE):
@@ -950,7 +957,7 @@ def trilha(det=1.0, parte=0):
     for px, py, gi, t, ps in ((15.55, 0.72, 0.10, 0.92, True), (17.55, 0.95, 3.02, 0.90, False), (16.62, 0.28, 0.05, 0.46, True), (18.30, 0.35, 2.9, 0.44, True)):
         if vis(px, LONGE):
             capivara(mm, (px, py, alt(px, py)), gi, t, ps)
-    if mm.n:
+    if mm.n and not frente:
         E.objeto("feitos", E.malha("feitos", mm.pronta(), suave=False))
     gg = P.Malha()
     for px, py, gi, ps in ((18.55, -3.62, 2.9, True), (9.0, -3.60, 0.2, False), (31.2, -3.62, 0.3, True)):
@@ -964,7 +971,7 @@ def trilha(det=1.0, parte=0):
     k = (R.fbm(a / 1.7, a * 0 + 8.8, 71, 3) > 0.05) & (np.abs(a - 21) > 0.9)
     poe("regia", vr, a[k], b[k], 0.72, 31, tomba=0.0, z=-0.13)
     # Água do riacho.
-    if x0 - 2 < 21 < x1 + 2:
+    if x0 - 2 < 21 < x1 + 2 and not frente:
         gx, gy = np.linspace(20.1, 21.9, 12), np.linspace(-3.42, 3.3, 30)
         me = E.malha("riacho", E.grade(gx, gy, np.full((30, 12), -0.115), (0, 0, 0)), ["agua"], extra=dict(fundo=("FLOAT_COLOR", np.full((360, 3), [0.030, 0.040, 0.030]))))
         E.objeto("agua riacho", me)
@@ -975,7 +982,7 @@ def trilha(det=1.0, parte=0):
     E.objeto("corte", me)
     E.nevoa((0, -60, 0), 1e6, 9000)
     lar = PEDACO * TRILHA_PX + 2 * FOLGA
-    _plano(((parte + 0.5) * PEDACO * u, 0.0, 0.0), lar / TRILHA_PX * u, int(lar), int(200 * TRILHA_PX), int(76 * TRILHA_PX), 11.0)
+    _plano(((parte + 0.5) * PEDACO * u, 0.0, 0.0), lar / TRILHA_PX * u, int(lar), int((20 if frente else 200) * TRILHA_PX), int(76 * TRILHA_PX), 11.0)
     return E.luzes(**LADO)
 
 
@@ -1103,3 +1110,4 @@ def so_serra(det=1.0):
 CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, campo=campo, fundo=fundo, so_serra=so_serra)
 for _i in range(5):
     CENAS[f"trilha{_i}"] = lambda det=1.0, i=_i: trilha(det, i)
+    CENAS[f"frente{_i}"] = lambda det=1.0, i=_i: trilha(det, i, True)

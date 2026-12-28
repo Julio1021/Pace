@@ -69,6 +69,18 @@ def le(pasta):
     return d
 
 
+# De lado, o sol raso deixa a frente das plantas na sombra: mais luz do céu.
+LADO = dict(
+    aurora=dict(exp=2.25), nascer=dict(exp=1.42, domo=(0.40, 0.52, 0.72), solD=(2.0, 1.26, 0.62)), dia=dict(exp=1.20),
+    por=dict(exp=1.52, domo=(0.38, 0.36, 0.56), solE=(1.9, 0.92, 0.36)), anoitecer=dict(exp=2.1), noite=dict(exp=3.1), nublado=dict(exp=1.65),
+)
+FRENTE = dict(aurora=dict(exp=1.85), nascer=dict(exp=1.25), anoitecer=dict(exp=1.65), noite=dict(exp=2.35))
+
+
+def ajuste(cena, hora):
+    return (LADO if cena.startswith(("trilha", "frente", "campo")) else FRENTE).get(hora)
+
+
 # Cor do mar de nuvens no vale.
 NUVEM = dict(
     aurora=(0.62, 0.44, 0.50), nascer=(0.98, 0.86, 0.72), dia=(0.86, 0.95, 1.04), por=(0.96, 0.62, 0.52),
@@ -102,7 +114,7 @@ def monta(d, hora, ajuste=None):
                 x = x * (1 - k) + d[n] * np.array(NUVEM[hora], np.float32) * k
             tot = x if tot is None else tot + x
     a = d["alfa"]
-    cor = tot / np.maximum(a, 1e-3)[..., None] * h["exp"]
+    cor = tot / np.maximum(a, 0.10)[..., None] * h["exp"]
     cor = np.maximum(cor, 0)
     # Um pouco do brilho passa para os vizinhos dos canais: evita cor chapada.
     y = curva_filme(cor * 0.72)
@@ -153,27 +165,75 @@ def sobre(fundo, img, a):
     return fundo * (1 - a[..., None]) + img * a[..., None]
 
 
+def enche(img, a):
+    """Leva a cor da borda para dentro do transparente: comprime melhor e não deixa halo."""
+    m = (a > 0.35).astype(np.float32)
+    if m.min() > 0:
+        return img
+    out, peso = img * m[..., None], m
+    acc, tot = out.copy(), peso.copy()
+    for s in (2, 6, 18, 60):
+        b = cv2.GaussianBlur(out, (0, 0), s)
+        p = cv2.GaussianBlur(peso, (0, 0), s)
+        k = (tot < 0.5) & (p > 1e-3)
+        acc[k] = (b[k] / p[k][:, None])
+        tot[k] = 1
+    return np.where(m[..., None] > 0, img, acc)
+
+
+def foco(img, y0):
+    """O chão bem perto da câmera sai de foco aos poucos (fica embaixo dos botões)."""
+    H = img.shape[0]
+    pb = np.stack([img] + [cv2.GaussianBlur(img, (0, 0), s) for s in (0.9, 1.8, 3.0)])
+    t = np.clip((np.arange(H) - y0) / (H - y0), 0, 1) * 3
+    i = np.minimum(t.astype(int), 2)
+    f = (t - i)[:, None, None].astype(np.float32)
+    y = np.arange(H)
+    return pb[i, y] * (1 - f) + pb[i + 1, y] * f
+
+
+HORAS = ("aurora", "nascer", "dia", "por", "anoitecer", "noite", "nublado")
+QUALIDADE = dict(fundo=78, campo=70)
+
+
+def exporta(origem, cena, saida, horas=HORAS):
+    from PIL import Image
+
+    d = le(f"{origem}/{cena}")
+    tot = 0
+    for h in horas:
+        img, a = monta(d, h, ajuste(cena, h))
+        a = np.clip((a - 0.02) / 0.96, 0, 1)
+        if cena.startswith(("trilha", "frente")):
+            if "agua" in d and d["agua"].max() > 0:
+                # A boca do riacho se dissolve no lago pintado pelo app.
+                ult = np.where((d["agua"] > 0.5).any(1))[0].max()
+                k = np.clip((ult - np.arange(len(a))) / 26, 0, 1)[:, None]
+                a = np.where(d["agua"] > 0.5, a * k, a)
+            img, a = img[:, 22:-22], a[:, 22:-22]
+        elif cena not in ("campo", "fundo"):
+            img = foco(img, 1240)
+        img = enche(img, a)
+        x = (np.dstack([img, a[..., None]]) * 255 + 0.5).clip(0, 255).astype(np.uint8)
+        p = f"{saida}/{cena}_{h}.webp"
+        Image.fromarray(x, "RGBA").save(p, "WEBP", quality=QUALIDADE.get(cena, 72), method=6, alpha_quality=84, exact=True)
+        tot += os.path.getsize(p)
+    # Onde a imagem ondula: água, ou o mar de nuvens no vale.
+    if cena in ("lago", "parque", "estrada", "serra"):
+        m = d["agua"] if cena != "serra" else np.clip((-70 - d["z"]) / 60, 0, 1) * np.clip((-d["z"] < 900), 0, 1) * (d["d"] < 5200)
+        m = cv2.resize(cv2.GaussianBlur((m * d["alfa"]).astype(np.float32), (0, 0), 2.0), (270, int(m.shape[0] / 4)), interpolation=cv2.INTER_AREA)
+        x = np.zeros((*m.shape, 4), np.uint8)
+        x[..., 3] = (m * 255).clip(0, 255)
+        Image.fromarray(x, "RGBA").save(f"{saida}/{cena}_mapa.webp", "WEBP", lossless=True, method=6, exact=True)
+    print(f"{cena}: {tot / 1024:.0f} KB")
+
+
 if __name__ == "__main__":
-    p = argparse.ArgumentParser()
-    p.add_argument("pasta")
+    p = argparse.ArgumentParser(description="Exporta as imagens do app: python acabamento.py <pasta dos EXR> <assets/cenas> [cena ...]")
+    p.add_argument("origem")
     p.add_argument("saida")
-    p.add_argument("--horas", default="aurora,nascer,dia,por,anoitecer,noite,nublado")
-    p.add_argument("--horizonte", type=float, default=760 / 2100)
-    p.add_argument("--extra", type=float, default=0.42, help="céu acima da imagem, em alturas de horizonte")
-    p.add_argument("--raio", type=int, default=0)
+    p.add_argument("cenas", nargs="*")
     o = p.parse_args(sys.argv[1:])
-    d = le(o.pasta)
-    cols = []
-    for h in o.horas.split(","):
-        img, a = monta(d, h)
-        if o.raio:
-            img = pinta(img, o.raio)
-        H, W = a.shape
-        hz = int(H * o.horizonte)
-        ex = int(hz * o.extra)
-        c = ceu(h, W, H + ex, hz + ex)
-        c[ex:] = sobre(c[ex:], img, a)
-        cols.append(c[: int(hz + ex + W * 1.25)])
-        cols.append(np.full((cols[-1].shape[0], 8, 3), 0.5, np.float32))
-    s = np.concatenate(cols[:-1], 1)
-    cv2.imwrite(o.saida, (s[..., ::-1] * 255 + 0.5).astype(np.uint8))
+    os.makedirs(o.saida, exist_ok=True)
+    for c in o.cenas or sorted(x for x in os.listdir(o.origem) if os.path.isdir(f"{o.origem}/{x}") and not x.startswith(".")):
+        exporta(o.origem, c, o.saida)
