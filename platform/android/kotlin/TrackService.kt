@@ -1,5 +1,6 @@
 package br.com.julio.pace
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.app.ActivityManager
 import android.app.AlarmManager
@@ -11,6 +12,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
 import android.location.GnssStatus
 import android.location.Location
@@ -65,6 +67,11 @@ class TrackService : Service() {
 
         private const val TICK = 5_000L
 
+        /** Situação do serviço: fora do primeiro plano, nele mas sem direito ao GPS, completo. */
+        private const val NONE = 0
+        private const val BLIND = 1
+        private const val FULL = 2
+
         /** Parado por mais tempo que isto, o treino não continua sozinho: o app pergunta. */
         const val STALE_MS = 10 * 60_000L
 
@@ -90,6 +97,7 @@ class TrackService : Service() {
                         .put("until", if (minutes > 0) now + minutes * 60_000L else 0L)
                 )
             }
+            Reminders.hide(ctx, STOPPED_NOTE)
             ReviveAlarm.arm(ctx)
             if (!send(ctx, ACTION_START, "")) {
                 off(ctx)
@@ -106,6 +114,7 @@ class TrackService : Service() {
         }
 
         fun stop(ctx: Context) {
+            Reminders.hide(ctx, STOPPED_NOTE)
             off(ctx)
             ReviveAlarm.cancel(ctx)
             if (!running(ctx)) return
@@ -213,6 +222,8 @@ class TrackService : Service() {
     private var kicks = 0
     private var lost = false
     private var buzzed = false
+    private var revived = false
+    private var asked = false
     private var fusedOn = false
     private var fusedAt = 0L
     private var lastSat = 0L
@@ -241,7 +252,7 @@ class TrackService : Service() {
 
     // Só mexidos na thread principal.
     private val main = Handler(Looper.getMainLooper())
-    private var front = false
+    private var front = NONE
     private var lastId = 0
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -250,30 +261,41 @@ class TrackService : Service() {
         val action = intent?.action ?: ACTION_REVIVE
         val why = if (intent == null) "o Android religou" else intent.getStringExtra(EXTRA_WHY) ?: ""
         val s = Box.state(this)
-        if (action != ACTION_STOP && !front) front = goForeground(s, intent?.getBundleExtra(EXTRA_NOTE))
+        if (action != ACTION_STOP && front != FULL) front = goForeground(s, intent?.getBundleExtra(EXTRA_NOTE))
         if (action == ACTION_STOP || s == null || !s.optBoolean("on") || (action == ACTION_REVIVE && expired(this, s))) {
             h.post { quit() }
             return START_NOT_STICKY
         }
-        val ok = front
+        val ok = front != NONE
         h.post { open(s, action, why, ok) }
         return START_STICKY
     }
 
-    private fun goForeground(s: JSONObject?, note: Bundle?): Boolean = try {
+    private fun goForeground(s: JSONObject?, note: Bundle?): Int {
         val n = if (note != null) {
             RunNotification.build(applicationContext, RunNotification.args(note))
         } else {
             RunNotification.recorder(applicationContext, s?.optString("title") ?: "", s?.optLong("until") ?: 0L, null)
         }
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(RunNotification.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
-        } else {
-            startForeground(RunNotification.ID, n)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(RunNotification.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION)
+            } else {
+                startForeground(RunNotification.ID, n)
+            }
+            return FULL
+        } catch (_: Throwable) {
         }
-        true
-    } catch (_: Throwable) {
-        false
+        // Android 14+, religado sem a permissão "o tempo todo": entra sem o GPS (senão o
+        // sistema derruba o gravador) e pede um toque para tê-lo de volta.
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                startForeground(RunNotification.ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+                return BLIND
+            } catch (_: Throwable) {
+            }
+        }
+        return NONE
     }
 
     // -----------------------------------------------------------------------
@@ -297,9 +319,11 @@ class TrackService : Service() {
         ticks = 0
         fixes = 0
         lastFix = now
-        lastGps = 0
+        lastGps = now
         kicks = 0
         lost = false
+        revived = action != ACTION_START
+        asked = false
         meters = 0.0
         good = null
         when (action) {
@@ -319,6 +343,9 @@ class TrackService : Service() {
         // Sem primeiro plano o Android pode calar o GPS: tenta de novo já.
         ReviveAlarm.arm(this, if (front) ReviveAlarm.WAIT else 5_000L)
     }
+
+    private fun always() = Build.VERSION.SDK_INT < 29 ||
+        checkSelfPermission(Manifest.permission.ACCESS_BACKGROUND_LOCATION) == PackageManager.PERMISSION_GRANTED
 
     /** O GPS está ligado e procurando (mesmo que ainda sem posição). */
     private fun searching(now: Long) = now - lastSat < 4_000
@@ -407,6 +434,10 @@ class TrackService : Service() {
         if (lost) {
             lost = false
             event("gps_volta", "GPS de volta depois de ${silent / 1000} s")
+        }
+        if (asked) {
+            asked = false
+            Reminders.hide(this, STOPPED_NOTE)
         }
         val b = StringBuilder(150)
         b.append("F,").append(System.currentTimeMillis()).append(',').append(l.time)
@@ -514,14 +545,20 @@ class TrackService : Service() {
         }
         // Procurando, o GPS está trabalhando (é só sinal fraco): insiste pouco.
         // Desligado, foi cortado: insiste mais.
+        val mute = now - lastGps
         val wait = if (searching(now)) 120_000L else min(12_000L * (1 + kicks), 60_000L)
-        if (silent >= 12_000 && now - lastKick >= wait) {
+        if (mute >= 12_000 && now - lastKick >= wait) {
             kicks++
-            request("${silent / 1000} s sem posição")
+            request("${mute / 1000} s sem posição")
         }
-        if (silent < 5_000) {
-            kicks = 0
-            buzzed = false
+        if (mute < 5_000) kicks = 0
+        if (silent < 5_000) buzzed = false
+        // Religado sem a permissão "o tempo todo", o Android liga o gravador mas não
+        // devolve o GPS: só abrir o app resolve.
+        if (revived && !asked && silent >= 15_000 && !searching(now) && !always()) {
+            asked = true
+            event("toque", "Sem a permissão \"o tempo todo\", o GPS só volta ao abrir o app")
+            Reminders.show(this, STOPPED_NOTE, "O GPS do treino parou", "Toque para ele voltar. O tempo continua contando.", urgent = true)
         }
         if (ticks % 2 == 0) beat(silent)
         if (ticks % 6 == 0) {
@@ -682,8 +719,8 @@ class TrackService : Service() {
         super.onTaskRemoved(rootIntent)
     }
 
-    /** Fim da gravação. */
-    private fun quit() {
+    /** Desliga o GPS e solta tudo; [code] e [text] vão para o arquivo como último registro. */
+    private fun letGo(code: String, text: String) {
         h.removeCallbacks(tick)
         for (l in listOf(gps, second)) {
             try {
@@ -706,11 +743,20 @@ class TrackService : Service() {
             } catch (_: Throwable) {
             }
         }
-        if (session.isNotEmpty()) event("fim", "Gravador desligado")
+        if (session.isNotEmpty()) event(code, text)
         closeFile()
         session = ""
         unbindApp()
-        letSleep()
+        try {
+            wake?.let { if (it.isHeld) it.release() }
+        } catch (_: Throwable) {
+        }
+        wake = null
+    }
+
+    /** Fim da gravação. */
+    private fun quit() {
+        letGo("fim", "Gravador desligado")
         main.post {
             // Outro treino pode ter começado enquanto este terminava: aí o serviço fica.
             if (Box.state(this)?.optBoolean("on") == true) return@post
@@ -719,29 +765,14 @@ class TrackService : Service() {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } catch (_: Throwable) {
             }
-            front = false
+            front = NONE
             stopSelf(lastId)
         }
     }
 
-    private fun letSleep() {
-        try {
-            wake?.let { if (it.isHeld) it.release() }
-        } catch (_: Throwable) {
-        }
-        wake = null
-    }
-
     override fun onDestroy() {
         // Com um treino valendo, o alarme de segurança continua armado e religa o gravador.
-        h.post {
-            if (session.isNotEmpty()) {
-                event("derrubado", "O Android desligou o gravador")
-                closeFile()
-                session = ""
-            }
-            letSleep()
-        }
+        h.post { letGo("derrubado", "O Android desligou o gravador") }
         thread.quitSafely()
         super.onDestroy()
     }

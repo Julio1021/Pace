@@ -6,6 +6,7 @@
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
@@ -52,7 +53,11 @@
         </activity>
         <receiver android:name=".RunActionReceiver" android:exported="false" />
         <!-- Gravador do treino, num processo só dele: segue gravando mesmo se o app fechar ou travar. -->
-        <service android:name=".TrackService" android:exported="false" android:process=":gps" android:foregroundServiceType="location" />
+        <service android:name=".TrackService" android:exported="false" android:process=":gps" android:foregroundServiceType="location|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Mantém o registro do treino enquanto o Android não devolve a localização" />
+        </service>
         <receiver android:name=".ReviveReceiver" android:exported="false" android:process=":gps" />
         <!-- Mantém o app (voz e contas) vivo enquanto o gravador trabalha. -->
         <service android:name=".EngineService" android:exported="false" />
