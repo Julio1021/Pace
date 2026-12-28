@@ -26,6 +26,9 @@ class PhoneStatus {
   /// Tem o DuraSpeed, da MediaTek, que encerra apps em segundo plano.
   final bool duraSpeed;
 
+  /// "Duoqin Qin 3 Ultra, Android 12" (vazio fora do Android).
+  final String name;
+
   const PhoneStatus({
     this.precise = true,
     this.always = true,
@@ -35,6 +38,7 @@ class PhoneStatus {
     this.saver = false,
     this.saverCuts = false,
     this.duraSpeed = false,
+    this.name = '',
   });
 
   static const _ch = MethodChannel('pace/run_notification');
@@ -58,8 +62,19 @@ class PhoneStatus {
       saver: m['saver'] == true,
       saverCuts: m['saver'] == true && saverCutsGps((m['saverMode'] as num?)?.toInt() ?? 0),
       duraSpeed: m['duraspeed'] == true,
+      name: m['model'] == null ? '' : '${m['maker']} ${m['model']}, Android ${m['android']}',
     );
   }
+
+  /// Uma linha para o diagnóstico da gravação.
+  String get summary => [
+        if (name.isNotEmpty) name,
+        'localização ${precise ? 'precisa' : 'aproximada'}${always ? ', o tempo todo' : ', só com o app em uso'}',
+        blocked ? 'segundo plano proibido' : 'bateria ${unrestricted ? 'sem restrição' : 'otimizada'}',
+        if (saver) 'economia de bateria ligada${saverCuts ? ', cortando o GPS' : ''}',
+        if (!notification) 'sem notificação',
+        if (duraSpeed) 'tem DuraSpeed',
+      ].join(' · ');
 
   /// Abre uma tela de ajustes do celular: "app", "saver", "location" ou "duraspeed".
   static Future<void> open(String what) async {

@@ -9,7 +9,7 @@ class RecDiag {
   DateTime? startedAt;
   String sport = '';
   String precise = '?'; // localização precisa / aproximada
-  String battery = '?'; // otimização de bateria
+  String phone = ''; // aparelho e permissões, no início do treino
   int raw = 0;
   int accepted = 0;
   int badAccuracy = 0;
@@ -50,7 +50,7 @@ class RecDiag {
     startedAt = DateTime.now();
     sport = '';
     precise = '?';
-    battery = '?';
+    phone = '';
     raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = 0;
     covered = recoveries = revived = 0;
     runSec = longestGap = 0;
@@ -149,7 +149,7 @@ class RecDiag {
     return [
       'Diagnóstico da gravação (PACE)',
       'Início: ${startedAt?.toString().substring(0, 19) ?? '—'} · $sport',
-      'Localização: $precise · Bateria: $battery',
+      phone.isEmpty ? 'Localização: $precise' : phone,
       'Distância: ${(distanceM / 1000).toStringAsFixed(2)} km · Tempo: ${(movingSec / 60).toStringAsFixed(1)} min',
       'Posições recebidas: $raw · aproveitadas: $accepted',
       'Descartadas: imprecisas $badAccuracy · saltos $jumps · paradas $tooClose · antigas $old · simuladas $mocked',
@@ -206,7 +206,7 @@ class RecDiag {
     startedAt = o.startedAt;
     sport = o.sport;
     precise = o.precise;
-    battery = o.battery;
+    phone = o.phone;
     raw = o.raw;
     accepted = o.accepted;
     badAccuracy = o.badAccuracy;
@@ -235,7 +235,7 @@ class RecDiag {
         'startedAt': startedAt?.toIso8601String(),
         'sport': sport,
         'precise': precise,
-        'battery': battery,
+        'phone': phone,
         'raw': raw,
         'accepted': accepted,
         'badAccuracy': badAccuracy,
@@ -269,7 +269,7 @@ class RecDiag {
         ..startedAt = d(j['startedAt'])
         ..sport = '${j['sport'] ?? ''}'
         ..precise = '${j['precise'] ?? '?'}'
-        ..battery = '${j['battery'] ?? '?'}'
+        ..phone = '${j['phone'] ?? ''}'
         ..raw = (j['raw'] as num?)?.toInt() ?? 0
         ..accepted = (j['accepted'] as num?)?.toInt() ?? 0
         ..badAccuracy = (j['badAccuracy'] as num?)?.toInt() ?? 0

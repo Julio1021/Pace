@@ -1130,7 +1130,6 @@ class _PaceStep extends StatelessWidget {
   }
 }
 
-/// Um item da conferência do modo prioridade.
 /// Treino na lista de escolha do fantasma.
 class _GhostRunTile extends StatelessWidget {
   final Activity a;

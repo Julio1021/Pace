@@ -15,6 +15,7 @@ import '../domain/home_widget_data.dart';
 import '../domain/models.dart';
 import 'home_widget.dart';
 import 'native_track.dart';
+import 'phone.dart';
 import 'rec_diag.dart';
 import 'run_notification.dart';
 import 'speech.dart';
@@ -390,6 +391,7 @@ class Recorder extends ChangeNotifier {
     // O GPS primeiro; a voz se prepara enquanto isso e fala assim que puder.
     await _listen();
     unawaited(_initTts());
+    unawaited(PhoneStatus.read().then((p) => diag.phone = p.summary));
     await _flush(force: true);
     final hi = _coach.onStart();
     _say([isBike ? 'Pedal iniciado.' : 'Corrida iniciada.', hi]);
