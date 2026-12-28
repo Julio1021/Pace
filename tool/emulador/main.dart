@@ -79,6 +79,7 @@ Future<void> main() async {
           'aviso': rec.gpsWarning,
           'mudo': rec.gpsSilentSec,
           'localizada': !rec.locationOff,
+          'bolso': rec.litForGps,
           'tela': !(view?.physicalSize.isEmpty ?? true),
           'vida': WidgetsBinding.instance.lifecycleState?.name,
           'mostraTreino': _shows<LiveRunScreen>(),

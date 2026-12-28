@@ -35,6 +35,18 @@ class RecDiag {
   int covered = 0;
   FixCount _count = FixCount();
 
+  /// Dessas, as que vieram do satélite; e os intervalos entre elas (sem contar os
+  /// sumiços), que dão o ritmo do GPS.
+  int sat = 0;
+  FixCount _satCount = FixCount();
+  DateTime? _satTime;
+  double gapSec = 0;
+  int gaps = 0;
+
+  /// Batidas do gravador, em quantas o chip estava em força total e o degrau mais
+  /// alto a que a insistência com um GPS lento chegou.
+  int beats = 0, fullBeats = 0, force = 0;
+
   /// Maior tempo sem nenhuma posição (s).
   double longestGap = 0;
 
@@ -46,15 +58,20 @@ class RecDiag {
   /// Parte do tempo em que o GPS estava mandando posições (0 a 1).
   double? get coverage => runSec < 30 ? null : (covered / runSec).clamp(0.0, 1.0);
 
+  /// Segundos entre uma posição do satélite e a seguinte, em média (nulo com poucas).
+  double? get every => gaps < 20 ? null : gapSec / gaps;
+
   void reset() {
     startedAt = DateTime.now();
     sport = '';
     precise = '?';
     phone = '';
     raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = 0;
-    covered = recoveries = revived = 0;
-    runSec = longestGap = 0;
+    covered = sat = gaps = beats = fullBeats = force = recoveries = revived = 0;
+    runSec = longestGap = gapSec = 0;
     _count = FixCount();
+    _satCount = FixCount();
+    _satTime = null;
     bestAccuracy = null;
     firstRaw = firstFix = lastRaw = lastAccepted = null;
     rescue = false;
@@ -77,12 +94,22 @@ class RecDiag {
     }
   }
 
-  void onRaw(double accuracy, [DateTime? at]) {
-    final now = at ?? DateTime.now();
+  void onRaw(BoxFix p, DateTime now) {
+    final accuracy = p.accuracy;
     raw++;
     firstRaw ??= now;
     final last = lastRaw;
-    if (_count.add(now)) covered++;
+    if (_count.add(p)) covered++;
+    if (!p.backup && _satCount.add(p)) {
+      sat++;
+      final t = _satTime;
+      final gap = t == null ? null : p.time.difference(t).inMilliseconds / 1000;
+      if (gap != null && gap > 0 && gap <= 12) {
+        gapSec += gap;
+        gaps++;
+      }
+      _satTime = p.time;
+    }
     if (last != null) {
       final gap = now.difference(last).inMilliseconds / 1000;
       if (gap > longestGap) longestGap = gap;
@@ -90,6 +117,12 @@ class RecDiag {
     lastRaw = now;
     final b = bestAccuracy;
     if (b == null || accuracy < b) bestAccuracy = accuracy;
+  }
+
+  void onBeat(BoxBeat b) {
+    beats++;
+    if ((b.raws ?? 0) >= 5) fullBeats++;
+    if (b.force > force) force = b.force;
   }
 
   void onAccepted([DateTime? at]) {
@@ -121,7 +154,11 @@ class RecDiag {
           'O GPS ficou sem sinal bom durante quase todo o treino.';
     }
     // O GPS manda ~1 posição por segundo; bem menos que isso = ficou mudo boa parte do tempo.
-    final c = coverage;
+    final c = coverage, e = every;
+    if (c != null && runSec > 120 && c < 0.85 && e != null && e >= 1.8 && longestGap < 15) {
+      return 'O celular mandou o GPS devagar: em média uma posição a cada ${e.toStringAsFixed(1).replaceAll('.', ',')} s, '
+          'em vez de uma por segundo. A distância pode sair um pouco menor nas curvas.';
+    }
     if (c != null && runSec > 120 && c < 0.85) {
       return 'O GPS ficou mudo em parte do treino: chegou posição em ${(c * 100).round()}% do tempo '
           'e a maior falha durou ${_span(longestGap)}. Os avisos abaixo mostram o motivo.';
@@ -155,6 +192,9 @@ class RecDiag {
       'Descartadas: imprecisas $badAccuracy · saltos $jumps · paradas $tooClose · antigas $old · simuladas $mocked',
       'Melhor precisão: ${bestAccuracy?.round() ?? '—'} m · 1ª posição ${t(firstRaw)} · 1º ponto válido ${t(firstFix)}',
       if (coverage case final c?) 'Posição em ${(c * 100).round()}% do tempo · maior falha: ${_span(longestGap)}',
+      'Do satélite: $sat · Wi-Fi e torres: ${covered > sat ? covered - sat : 0}'
+          '${every == null ? '' : ' · uma a cada ${every!.toStringAsFixed(1).replaceAll('.', ',')} s'}',
+      if (beats > 0) 'Força total do GPS: ${fullBeats * 2 >= beats ? 'sim' : 'não'} · insistência: $force',
       'App reaberto no meio: $recoveries× · gravador religado: $revived×',
       'Erros do GPS: $errors · reconexões: $restarts · modo resgate: ${rescue ? 'sim' : 'não'} · app em 2º plano: $backgrounds×',
       '',
@@ -175,6 +215,12 @@ class RecDiag {
         'tooClose': tooClose,
         'old': old,
         'covered': covered,
+        'sat': sat,
+        'gapSec': gapSec,
+        'gaps': gaps,
+        'beats': beats,
+        'fullBeats': fullBeats,
+        'force': force,
         'runSec': runSec,
         'longestGap': longestGap,
         'revived': revived,
@@ -191,6 +237,12 @@ class RecDiag {
     tooClose = n('tooClose', tooClose);
     old = n('old', old);
     covered = n('covered', covered);
+    sat = n('sat', sat);
+    gapSec = c['gapSec']?.toDouble() ?? gapSec;
+    gaps = n('gaps', gaps);
+    beats = n('beats', beats);
+    fullBeats = n('fullBeats', fullBeats);
+    force = n('force', force);
     runSec = c['runSec']?.toDouble() ?? runSec;
     longestGap = c['longestGap']?.toDouble() ?? longestGap;
     revived = n('revived', revived);
@@ -225,6 +277,12 @@ class RecDiag {
     movingSec = o.movingSec;
     runSec = o.runSec;
     covered = o.covered;
+    sat = o.sat;
+    gapSec = o.gapSec;
+    gaps = o.gaps;
+    beats = o.beats;
+    fullBeats = o.fullBeats;
+    force = o.force;
     longestGap = o.longestGap;
     recoveries = o.recoveries;
     revived = o.revived;
@@ -254,6 +312,12 @@ class RecDiag {
         'movingSec': movingSec,
         'runSec': runSec,
         'covered': covered,
+        'sat': sat,
+        'gapSec': gapSec,
+        'gaps': gaps,
+        'beats': beats,
+        'fullBeats': fullBeats,
+        'force': force,
         'longestGap': longestGap,
         'recoveries': recoveries,
         'revived': revived,
@@ -288,6 +352,12 @@ class RecDiag {
         ..movingSec = (j['movingSec'] as num?)?.toDouble() ?? 0
         ..runSec = (j['runSec'] as num?)?.toDouble() ?? 0
         ..covered = (j['covered'] as num?)?.toInt() ?? 0
+        ..sat = (j['sat'] as num?)?.toInt() ?? 0
+        ..gapSec = (j['gapSec'] as num?)?.toDouble() ?? 0
+        ..gaps = (j['gaps'] as num?)?.toInt() ?? 0
+        ..beats = (j['beats'] as num?)?.toInt() ?? 0
+        ..fullBeats = (j['fullBeats'] as num?)?.toInt() ?? 0
+        ..force = (j['force'] as num?)?.toInt() ?? 0
         ..longestGap = (j['longestGap'] as num?)?.toDouble() ?? 0
         ..recoveries = (j['recoveries'] as num?)?.toInt() ?? 0
         ..revived = (j['revived'] as num?)?.toInt() ?? 0;

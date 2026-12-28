@@ -1,7 +1,18 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pace/domain/black_box.dart';
 import 'package:pace/domain/calc.dart';
 import 'package:pace/domain/models.dart';
 import 'package:pace/services/rec_diag.dart';
+
+/// Uma posição no segundo [sec], com [acc] m de precisão.
+BoxFix _fix(double acc, [int sec = 0]) {
+  final t = DateTime(2026, 12, 28, 6).add(Duration(seconds: sec));
+  return BoxFix(t, time: t.toUtc(), lat: -22.8, lon: -45.2, accuracy: acc);
+}
+
+extension on RecDiag {
+  void raws(double acc, [int sec = 0]) => onRaw(_fix(acc, sec), _fix(acc, sec).at);
+}
 
 void main() {
   test('explica corrida sem nenhuma posição do GPS', () {
@@ -14,7 +25,7 @@ void main() {
       ..reset()
       ..precise = 'aproximada';
     for (var i = 0; i < 40; i++) {
-      d.onRaw(120);
+      d.raws(120, i);
       d.badAccuracy++;
     }
     expect(d.explain(), contains('todas imprecisas'));
@@ -23,7 +34,7 @@ void main() {
 
   test('salva e lê de volta', () {
     final d = RecDiag()..reset();
-    d.onRaw(8);
+    d.raws(8);
     d.onAccepted();
     d.log('teste');
     final back = RecDiag.fromJsonString('{"raw":1,"accepted":1,"events":["x"]}')!;
@@ -46,7 +57,7 @@ void main() {
   test('GPS mudo com a tela apagada é apontado, e o começo do registro é mantido', () {
     final d = RecDiag();
     for (var i = 0; i < 33; i++) {
-      d.onRaw(5);
+      d.raws(5, i);
       d.onAccepted();
     }
     d.movingSec = 38.5 * 60;
@@ -59,5 +70,19 @@ void main() {
     expect(d.events[1], endsWith('evento 0'));
     expect(d.events.last, endsWith('evento 299'));
     expect(d.events.where((e) => e.startsWith('…')).length, 1);
+  });
+
+  test('GPS lento é dito como tal, e não como mudo', () {
+    final d = RecDiag();
+    for (var i = 0; i < 120; i++) {
+      d.raws(5, i * 5);
+      d.onAccepted();
+    }
+    d.runSec = d.movingSec = 600;
+    expect(d.every, 5);
+    expect(d.explain(), contains('devagar'));
+    expect(d.report(), contains('Do satélite: 120 · Wi-Fi e torres: 0 · uma a cada 5,0 s'));
+    final back = RecDiag()..counters = d.counters;
+    expect(back.every, 5);
   });
 }

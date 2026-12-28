@@ -350,6 +350,7 @@ class Cena:
         self.ok("o app não foi encerrado", s and str(s["pid"]) == self.p0, s and s["pid"])
         self.ok("GPS quase o tempo todo", s and s["diag"]["covered"] / s["diag"]["runSec"] > self.gps_minimo(), s and (s["diag"]["covered"], s["diag"]["runSec"]))
         self.voz("1 quilômetro.")
+        self.mede("batida", self.batida())
         self.acende()
         self.foto("tela-acesa")
         self.termina()
@@ -556,29 +557,96 @@ class Cena:
         ritmo = f["movimento"] / max(1, f["distancia"]) * 1000
         self.ok("ritmo certo, sem o trecho fora do ar", abs(ritmo - 333) < 20, f"{ritmo:.0f} s/km")
 
+    def acordado(self):
+        return "Awake" in sh("dumpsys power | grep mWakefulness=")
+
+    def ritmo(self, seg):
+        """Posições que serviram, por segundo, nos próximos [seg] segundos."""
+        a = [l for l in self.caixa() if l.startswith("F,") and ",reserva," not in l]
+        self.situ()
+        time.sleep(seg)
+        b = [l for l in self.caixa() if l.startswith("F,") and ",reserva," not in l]
+        return round((len(b) - len(a)) / seg, 2)
+
+    def batida(self):
+        """A última batida: sinal, medidas brutas, cochilos, degrau, sono e modo bolso."""
+        b = [l.split(",") for l in self.caixa() if l.startswith("B,")]
+        return dict(zip(("sinal", "medidas", "cochilos", "degrau", "sono_ms", "bolso"), map(int, b[-1][12:18]))) if b else {}
+
     def economia(self):
-        """Economia de bateria num modo que desliga o GPS com a tela apagada."""
+        """Economia de bateria num modo que desliga o GPS com a tela apagada: entra o modo bolso."""
         self.prepara()
         sh("settings put global battery_saver_constants location_mode=1,gps_mode=1")
         self.comeca(30)
+        self.mede("sensor_de_proximidade", sh("dumpsys sensorservice | grep -i -m1 proximity"))
         sh("settings put global low_power 1")
         time.sleep(3)
         c = api("/celular")
         log("celular com economia:", c, sh("dumpsys power | grep -i -E 'mIsPowerSaveMode|location_mode|LocationPowerSaveMode' | head -5"))
         self.ok("a conferência antes da largada acusa", c and c["Economia de bateria"] is False, c)
         self.apaga()
-        self.espera(75)
-        self.foto("economia")
+        self.escuro = False  # a tela vai acender de propósito
+        time.sleep(4)
+        self.ok("a economia cortou o GPS", self.ritmo(4) == 0)
+        n = self.ate(self.acordado, 40)
+        self.ok("o gravador acendeu a tela", n is not None, f"em {n} s")
+        m = self.ate(lambda: self.ritmo(3) >= 0.6, 40)
+        self.ok("o GPS voltou, com a economia ainda ligada", m is not None, f"em {m} s")
+        self.espera(12)
+        self.voz("O celular desligou o GPS com a tela apagada.")
         s = self.situ(tries=3)
-        self.ok("mostra a causa na tela", s and "economia" in (s["aviso"] or ""), s and s["aviso"])
+        self.ok("o app sabe por que a tela está acesa", s and s["bolso"], s and s["aviso"])
+        self.foto("bolso")
+        # Aperta o botão de novo: ela volta logo, porque agora já se sabe.
+        self.apaga()
+        self.escuro = False
+        n = self.ate(self.acordado, 15)
+        self.ok("apagada pelo botão, a tela volta logo", n is not None, f"em {n} s")
+        self.espera(20)
+        self.mede("ritmo_no_modo_bolso", self.ritmo(10))
+        # Sem a economia, a tela pode apagar e o GPS fica.
         sh("settings put global low_power 0")
+        time.sleep(4)
+        self.apaga()
+        self.escuro = False
+        time.sleep(12)
+        self.ok("economia desligada: a tela fica apagada", not self.acordado())
+        r = self.ritmo(10)
+        self.ok("e o GPS continua", r >= 0.6, r)
         self.acende()
-        p = (self.situ() or {}).get("pontos", 0)
-        m = self.ate(lambda: (self.situ() or {}).get("pontos", 0) > p + 3, 60)
-        self.ok("o GPS voltou ao desligar a economia", m is not None, f"em {m} s")
-        self.voz("A economia de bateria está desligando o GPS.", tocou=False)
-        self.voz("GPS de volta.", tocou=False)
-        self.termina(folga=25)
+        self.termina(folga=40)
+
+    def lento(self):
+        """O Android segura quatro de cada cinco posições: o gravador lê direto do chip."""
+        self.prepara()
+        self.comeca(30)
+        self.apaga()
+        self.espera(10)
+        self.mede("batida_normal", self.batida())
+        self.mede("ritmo_normal", self.ritmo(10))
+        e = self.caixa() and self.arq.rsplit("/", 1)[0] + "/estado.json"
+        antes = sh(f"cat {e}")
+        ensaio = json.dumps({**json.loads(antes), "ensaio": 5}, ensure_ascii=False)
+        sh(f"echo '{ensaio}' > {e}")
+        time.sleep(18)
+        self.mede("ritmo_segurado", self.ritmo(10))
+        m = self.ate(lambda: any(x[2] == "lento" for x in self.eventos()), 40, 2)
+        self.ok("percebeu o GPS lento", m is not None, f"em {m} s")
+        m = self.ate(lambda: any(x[2] == "chip" for x in self.eventos()), 60, 2)
+        self.ok("passou a ler o chip", m is not None, f"em {m} s")
+        time.sleep(5)
+        r = self.ritmo(20)
+        self.mede("ritmo_lendo_o_chip", r)
+        self.ok("de volta a uma posição por segundo", r >= 0.8, r)
+        chip = [l for l in self.caixa() if ",chip," in l]
+        self.ok("posições vindas do chip", len(chip) > 10, chip[-1:])
+        sh(f"echo '{antes}' > {e}")
+        self.espera(100)
+        ev = [x[2:] for x in self.eventos()]
+        self.ok("voltou ao normal e largou o chip", any(x[0] == "ritmo" for x in ev) and any("desligada" in x[1] for x in ev), ev[-4:])
+        self.ok("sem nenhuma queda", self.pid(":gps") == self.g0, self.pid(":gps"))
+        self.acende()
+        self.termina()
 
     def localizacao(self):
         """A localização do celular é desligada e ligada de novo."""
@@ -656,7 +724,7 @@ class Cena:
         self.ok("desligou sozinho na hora marcada", m is not None and 105 < m < 140, f"{m} s")
         v = api("/veredito", tries=3)
         self.mede("veredito", v)
-        self.ok("passou, com as posições contadas", v and v["v"] == "perfect" and v["covered"] >= 112, v)
+        self.ok("passou, com as posições do satélite contadas", v and v["v"] == "perfect" and v["sat"] >= 112 and v["other"] == 0, v)
         n = sh("dumpsys notification --noredact")
         self.ok("avisou que terminou", "Teste concluído" in n)
         self.acende()
@@ -891,7 +959,7 @@ class Cena:
         return False
 
 
-CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
+CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "lento", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
 
 
 def main():

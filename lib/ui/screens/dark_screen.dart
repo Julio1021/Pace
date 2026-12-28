@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart';
 
 import '../../core/theme.dart';
 import '../../domain/dark_test.dart';
@@ -80,6 +81,11 @@ class _DarkScreenState extends State<DarkScreen> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _share() async {
+    final text = await _test.report(_phone?.summary ?? '');
+    await SharePlus.instance.share(ShareParams(text: text, subject: 'Teste da tela apagada (PACE)'));
+  }
+
   @override
   Widget build(BuildContext context) {
     final phone = _phone;
@@ -92,7 +98,7 @@ class _DarkScreenState extends State<DarkScreen> with WidgetsBindingObserver {
         const SectionTitle('Teste de 10 minutos', top: 24),
         ListenableBuilder(
           listenable: _test,
-          builder: (context, _) => _TestCard(test: _test, busy: busy, starting: _starting, onStart: _start),
+          builder: (context, _) => _TestCard(test: _test, busy: busy, starting: _starting, onStart: _start, onShare: _share),
         ),
         const SectionTitle('O que o celular precisa liberar'),
         if (phone != null)
@@ -133,8 +139,8 @@ String _span(int sec) => sec < 90 ? '$sec segundos' : '${(sec / 60).round()} min
 class _TestCard extends StatelessWidget {
   final DarkController test;
   final bool busy, starting;
-  final VoidCallback onStart;
-  const _TestCard({required this.test, required this.busy, required this.starting, required this.onStart});
+  final VoidCallback onStart, onShare;
+  const _TestCard({required this.test, required this.busy, required this.starting, required this.onStart, required this.onShare});
 
   static const _soft = TextStyle(fontSize: 15, height: 1.42, color: Color(0xFFCFE3DA));
 
@@ -148,8 +154,8 @@ class _TestCard extends StatelessWidget {
         children: [
           if (t == null) ...[
             const Text(
-              'Comece o teste, apague a tela e guarde o celular no bolso, de preferência ao ar livre. '
-              'Em 10 minutos ele vibra e mostra quantas posições do GPS chegaram.',
+              'Faça ao ar livre: dentro de casa o GPS não vê os satélites. Comece o teste, apague a tela e guarde o celular no bolso. '
+              'Em 10 minutos ele vibra e mostra quantas posições chegaram.',
               style: _soft,
             ),
             const SizedBox(height: 18),
@@ -173,12 +179,21 @@ class _TestCard extends StatelessWidget {
     final now = DateTime.now();
     final end = now.isAfter(t.to) ? t.to : now;
     final sec = end.difference(t.from).inSeconds.clamp(1, DarkTest.length.inSeconds);
+    final blind = sec >= 40 && (test.usedNow ?? 4) < 4 && test.satNow < sec * 0.5;
     return [
-      _score(test.coveredNow.clamp(0, sec), sec, 'posições até agora'),
+      _score(test.satNow.clamp(0, sec), sec, 'posições do\nsatélite até agora'),
       const SizedBox(height: 16),
-      _Strip(slices: DarkResult.slicesOf(test.lines, from: t.from, until: end), from: t.from, to: t.to),
+      _Strip(
+        sat: DarkResult.slicesOf(test.lines, from: t.from, until: end, satOnly: true),
+        all: DarkResult.slicesOf(test.lines, from: t.from, until: end),
+        from: t.from,
+        to: t.to,
+      ),
       const SizedBox(height: 14),
-      Text('Pode apagar a tela e guardar o celular. O teste termina às ${_hm(t.to)}.', style: _soft),
+      if (blind)
+        Text('O GPS quase não vê satélites daqui. Vá para um lugar aberto, senão o teste não vale.', style: _soft.copyWith(color: PaceColors.youBright))
+      else
+        Text('Pode apagar a tela e guardar o celular. O teste termina às ${_hm(t.to)}.', style: _soft),
       const SizedBox(height: 6),
       Align(
         alignment: Alignment.centerLeft,
@@ -198,11 +213,19 @@ class _TestCard extends StatelessWidget {
       const SizedBox(height: 8),
       Text(body, style: _soft),
       const SizedBox(height: 16),
-      _score(r.covered, r.expected, 'posições do GPS'),
+      _score(r.sat, r.expected, 'posições\ndo satélite'),
       const SizedBox(height: 14),
-      _Strip(slices: r.slices, from: t.from, to: t.to),
+      _Strip(sat: r.satSlices, all: r.slices, from: t.from, to: t.to),
+      if (r.other > 0) ...[const SizedBox(height: 12), _Legend(r)],
+      if (r.facts.isNotEmpty) ...[const SizedBox(height: 12), _Facts(r.facts)],
       const SizedBox(height: 18),
       _button('Fazer de novo'),
+      const SizedBox(height: 4),
+      TextButton(
+        style: TextButton.styleFrom(foregroundColor: PaceColors.mintBright),
+        onPressed: onShare,
+        child: const Text('Enviar os detalhes'),
+      ),
     ];
   }
 
@@ -217,7 +240,7 @@ class _TestCard extends StatelessWidget {
                 TextSpan(
                   text: '$got',
                   style: numStyle(58, color: Colors.white, height: 1),
-                  children: [TextSpan(text: ' de $of', style: numStyle(30, color: const Color(0xFFA9C0B7), height: 1))],
+                  children: [TextSpan(text: ' de $of', style: numStyle(30, color: _dim, height: 1))],
                 ),
               ),
             ),
@@ -225,7 +248,7 @@ class _TestCard extends StatelessWidget {
           const SizedBox(width: 10),
           Padding(
             padding: const EdgeInsets.only(bottom: 7),
-            child: Text(what, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: Color(0xFFA9C0B7))),
+            child: Text(what, style: const TextStyle(fontSize: 14, height: 1.2, fontWeight: FontWeight.w600, color: _dim)),
           ),
         ],
       );
@@ -234,16 +257,41 @@ class _TestCard extends StatelessWidget {
 /// O resultado em palavras: o que aconteceu e o que fazer.
 (String, String) darkText(DarkResult r) {
   const redo = 'Veja os ajustes abaixo e refaça o teste.';
+  // Feito antes de o gravador pedir força total ao GPS.
+  final before = r.full == null;
   return switch (r.verdict) {
-    DarkVerdict.perfect => ('Passou no teste', 'O GPS ficou ligado o tempo todo com a tela apagada. Pode guardar o celular no bolso e correr.'),
+    DarkVerdict.perfect when r.pocket => (
+        'Passou, com a tela acesa bem fraca',
+        'Este celular desliga o GPS quando a tela apaga, e o PACE contornou: ela fica acesa no mínimo e, no bolso, o sensor de proximidade a apaga.'
+            '${r.saver ? ' Com a economia de bateria desligada isso não é preciso.' : ''}',
+      ),
+    DarkVerdict.perfect when r.force > 0 => (
+        'Passou no teste',
+        'O celular tentou deixar o GPS mais lento e o PACE trouxe ele de volta. Pode guardar o celular no bolso e correr.',
+      ),
+    DarkVerdict.perfect => ('Passou no teste', 'Com a tela apagada o GPS mandou uma posição por segundo. Pode guardar o celular no bolso e correr.'),
+    DarkVerdict.weak when r.version < DarkResult.current => (
+        'A gravação não parou, mas faltou sinal',
+        'O GPS não mandou todas as posições. Refaça ao ar livre: agora o teste mostra o motivo.',
+      ),
+    DarkVerdict.weak when r.sat < 60 => (
+        'A gravação não parou, mas faltou satélite',
+        'O GPS ficou ligado, procurando, e quase não achou satélites, como acontece em lugar fechado. '
+            '${r.other > 0 ? 'As outras posições vieram do Wi-Fi. ' : ''}Refaça ao ar livre.',
+      ),
     DarkVerdict.weak => (
         'A gravação não parou, mas faltou sinal',
-        'O PACE ficou ligado o tempo todo. O GPS é que não achou satélites suficientes: refaça ao ar livre.',
+        'O GPS ficou ligado o tempo todo e perdeu os satélites em parte do teste: a maior falha durou ${_span(r.longestSec)}. Refaça em um lugar aberto.',
+      ),
+    DarkVerdict.slow => (
+        'O celular deixou o GPS lento',
+        'Havia sinal bom e mesmo assim chegou uma posição a cada ${r.everySec} segundos. '
+            '${before ? 'Este teste é de antes da força total do GPS: refaça ao ar livre para ver a diferença.' : 'O PACE insistiu e não adiantou. Seus treinos são gravados, com a distância um pouco menor nas curvas.'}',
       ),
     DarkVerdict.gpsCut => (
         'O celular desligou o GPS',
-        'Com a tela apagada ele ficou ${_span(r.offSec)} desligado. '
-            '${r.saver ? 'É a economia de bateria que faz isso: deixe ela desligada nos treinos.' : redo}',
+        'Com a tela apagada ele ficou ${_span(r.offSec)} desligado${r.other > 0 ? ', e só o Wi-Fi mandou posições' : ''}. '
+            '${r.saver ? 'É a economia de bateria que faz isso: deixe ela desligada nos treinos.' : before ? 'O PACE agora reage a isso: refaça o teste.' : redo}',
       ),
     DarkVerdict.revived => (
         'O celular encerrou a gravação, e ela voltou',
@@ -261,25 +309,30 @@ class _TestCard extends StatelessWidget {
   };
 }
 
+/// Cinza-esverdeado dos rótulos no cartão escuro, e a cor do que veio do Wi-Fi.
+const _dim = Color(0xFFA9C0B7);
+const _wifi = Color(0xFF8DB4FF);
+
 /// Os 10 minutos em barras de 10 s: cheia = chegou posição em todos os segundos.
+/// Embaixo o que veio do satélite; em cima, em azul, o que só o Wi-Fi e as torres deram.
 class _Strip extends StatelessWidget {
-  final List<double> slices;
+  final List<double> sat, all;
   final DateTime from, to;
-  const _Strip({required this.slices, required this.from, required this.to});
+  const _Strip({required this.sat, required this.all, required this.from, required this.to});
 
   @override
   Widget build(BuildContext context) {
-    const label = TextStyle(fontSize: 13, color: Color(0xFFA9C0B7));
-    final full = slices.where((s) => s >= 0.8).length;
+    const label = TextStyle(fontSize: 13, color: _dim);
+    final full = sat.where((s) => s >= 0.8).length;
     return Semantics(
-      label: 'GPS completo em $full de ${slices.length} trechos de 10 segundos',
+      label: 'Satélite completo em $full de ${sat.length} trechos de 10 segundos',
       excludeSemantics: true,
       child: Column(
         children: [
           SizedBox(
             height: 34,
             width: double.infinity,
-            child: CustomPaint(painter: _StripPainter(slices, to.difference(from).inSeconds ~/ DarkResult.slice.inSeconds)),
+            child: CustomPaint(painter: _StripPainter(sat, all, to.difference(from).inSeconds ~/ DarkResult.slice.inSeconds)),
           ),
           const SizedBox(height: 6),
           Row(
@@ -293,9 +346,9 @@ class _Strip extends StatelessWidget {
 }
 
 class _StripPainter extends CustomPainter {
-  final List<double> slices;
+  final List<double> sat, all;
   final int count;
-  const _StripPainter(this.slices, this.count);
+  const _StripPainter(this.sat, this.all, this.count);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -304,19 +357,83 @@ class _StripPainter extends CustomPainter {
     final rail = Paint()..color = const Color(0xFF1D4034);
     final good = Paint()..color = PaceColors.mintBright;
     final poor = Paint()..color = PaceColors.youBright;
+    final other = Paint()..color = _wifi;
     for (var i = 0; i < count; i++) {
       final x = i * step + (step - w) / 2;
-      RRect bar(double h) => RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - h, w, h), Radius.circular(w / 2));
-      if (i >= slices.length) {
-        canvas.drawRRect(bar(5), rail);
+      void bar(double h, Paint p) => canvas.drawRRect(
+            RRect.fromRectAndRadius(Rect.fromLTWH(x, size.height - h, w, h), Radius.circular(w / 2)),
+            p,
+          );
+      double high(double v) => (size.height * v).clamp(w, size.height);
+      if (i >= all.length) {
+        bar(5, rail);
         continue;
       }
-      final v = slices[i];
-      canvas.drawRRect(bar(size.height), rail);
-      if (v > 0) canvas.drawRRect(bar((size.height * v).clamp(w, size.height)), v >= 0.8 ? good : poor);
+      final s = i < sat.length ? sat[i] : 0.0;
+      bar(size.height, rail);
+      if (all[i] > s) bar(high(all[i]), other);
+      if (s > 0) bar(high(s), s >= 0.8 ? good : poor);
     }
   }
 
   @override
-  bool shouldRepaint(_StripPainter old) => old.slices.length != slices.length || old.count != count || !identical(old.slices, slices);
+  bool shouldRepaint(_StripPainter old) => old.count != count || !identical(old.all, all) || !identical(old.sat, sat);
+}
+
+/// De onde veio cada posição.
+class _Legend extends StatelessWidget {
+  final DarkResult r;
+  const _Legend(this.r);
+
+  @override
+  Widget build(BuildContext context) {
+    final good = r.satSlices.where((s) => s >= 0.8).length * 2 >= r.satSlices.length;
+    Widget item(Color c, String text) => Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            DecoratedBox(decoration: BoxDecoration(color: c, shape: BoxShape.circle), child: const SizedBox(width: 9, height: 9)),
+            const SizedBox(width: 7),
+            Flexible(child: Text(text, style: const TextStyle(fontSize: 14, height: 1.25, color: Color(0xFFCFE3DA)))),
+          ],
+        );
+    return Wrap(
+      spacing: 18,
+      runSpacing: 6,
+      children: [
+        item(good ? PaceColors.mintBright : PaceColors.youBright, 'Satélite: ${r.sat}'),
+        item(_wifi, 'Wi-Fi e torres: ${r.other}'),
+      ],
+    );
+  }
+}
+
+/// O que foi medido, linha por linha.
+class _Facts extends StatelessWidget {
+  final List<(String, String)> rows;
+  const _Facts(this.rows);
+
+  @override
+  Widget build(BuildContext context) => Column(
+        children: [
+          for (final (name, value) in rows)
+            Container(
+              decoration: const BoxDecoration(border: Border(top: BorderSide(color: PaceColors.lineDark))),
+              padding: const EdgeInsets.symmetric(vertical: 9),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(name, style: const TextStyle(fontSize: 14, height: 1.25, color: _dim)),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Text(
+                      value,
+                      textAlign: TextAlign.end,
+                      style: const TextStyle(fontSize: 14, height: 1.25, fontWeight: FontWeight.w600, color: Color(0xFFF2FAF6)),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+        ],
+      );
 }

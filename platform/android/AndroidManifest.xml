@@ -11,6 +11,8 @@
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Modo bolso: em celulares que desligam o GPS com a tela apagada (ver TrackService). -->
+    <uses-permission android:name="android.permission.TURN_SCREEN_ON" />
     <!-- Alarme de segurança: religa a gravação em cerca de um minuto se ela for encerrada. -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

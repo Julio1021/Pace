@@ -27,13 +27,18 @@ class DarkController extends ChangeNotifier {
   bool _gone = false;
 
   bool get running => test != null && test!.result == null;
-  int get coveredNow {
+
+  /// Posições do satélite até agora.
+  int get satNow {
     final n = FixCount();
     for (final l in lines) {
-      if (l is BoxFix) n.add(l.at);
+      if (l is BoxFix && !l.backup) n.add(l);
     }
     return n.total;
   }
+
+  /// Satélites em uso na última batida (nulo antes da primeira).
+  int? get usedNow => lines.whereType<BoxBeat>().lastOrNull?.used;
 
   Future<void> load() async {
     try {
@@ -45,9 +50,32 @@ class DarkController extends ChangeNotifier {
     if (_gone) return;
     if (running) {
       _follow();
-    } else {
-      notifyListeners();
+      return;
     }
+    await _refresh();
+    if (!_gone) notifyListeners();
+  }
+
+  /// Resultado de uma versão anterior: refaz com o que o arquivo do teste conta.
+  Future<void> _refresh() async {
+    final t = test, r = t?.result;
+    if (t == null || r == null || r.version >= DarkResult.current) return;
+    try {
+      final all = await BoxReader(t.path).readAll();
+      if (all.isEmpty) return;
+      test = t.withResult(DarkResult.of(all, from: t.from, to: t.to));
+      await _save();
+    } catch (_) {}
+  }
+
+  /// O teste em texto, com os acontecimentos do gravador.
+  Future<String> report(String phone) async {
+    final t = test!;
+    var all = const <BoxLine>[];
+    try {
+      all = await BoxReader(t.path).readAll();
+    } catch (_) {}
+    return t.report(all, phone: phone);
   }
 
   /// Começa o teste. Devolve false se o gravador não ligou.

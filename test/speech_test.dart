@@ -44,7 +44,8 @@ void main() {
     // Avisos da gravação.
     covered(['Pedal retomado.', 'Sem sinal do GPS. O tempo continua contando.', 'GPS de volta.',
       'A localização do celular foi desligada. Ligue de novo para continuar gravando.',
-      'A economia de bateria está desligando o GPS.']);
+      'A economia de bateria está desligando o GPS.',
+      'O celular desligou o GPS com a tela apagada. Deixei a tela acesa, bem fraca.']);
     for (var s = 0; s < 6 * 3600; s += 7) {
       covered(Speech.duration(s.toDouble()));
     }

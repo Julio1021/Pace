@@ -72,8 +72,13 @@ class _SubPageState extends State<SubPage> {
                     child: ValueListenableBuilder<bool>(
                       valueListenable: _small,
                       builder: (context, on, child) => AnimatedOpacity(opacity: on ? 1 : 0, duration: const Duration(milliseconds: 160), child: child),
+                      // Título comprido encolhe um pouco em vez de sair cortado.
                       child: ExcludeSemantics(
-                        child: Text(widget.title, maxLines: 1, overflow: TextOverflow.fade, softWrap: false, style: wideStyle(18, color: p.ink)),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(widget.title, maxLines: 1, style: wideStyle(18, color: p.ink)),
+                        ),
                       ),
                     ),
                   ),
