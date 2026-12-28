@@ -6,10 +6,10 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../world/brush.dart';
 import '../world/guara_rig.dart';
 import '../world/hood.dart';
 import '../world/hood_scene.dart';
-import '../world/brush.dart';
 import '../world/noise.dart';
 import '../world/sky.dart';
 import 'guara.dart';
@@ -157,7 +157,10 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
 
   double _xAt(double km) => (_start + _perKm(km) * km).clamp(52.0, 318.0);
 
-  Offset get _feet => Offset(_xAt(widget.km) * widget.layout.unit, widget.layout.ground + Hood.feet * widget.layout.unit);
+  /// Onde ele para: dormindo, sobra lugar para o ronco antes da borda.
+  double get _rest => widget.pose == GuaraPose.sleep ? math.min(_xAt(widget.km), 268) : _xAt(widget.km);
+
+  Offset get _feet => Offset(_rest * widget.layout.unit, widget.layout.ground + Hood.feet * widget.layout.unit);
 
   /// Toque na cena: se foi no Guará, ele pula e fala.
   void tapAt(Offset o) {
@@ -177,6 +180,9 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
   Widget build(BuildContext context) {
     final l = widget.layout;
     final size = Size(l.width, l.height);
+    // O sol e a lua ficam sempre abaixo da saudação.
+    final hello = 14 + 52 * MediaQuery.textScalerOf(context).scale(10) / 10;
+    final body = widget.sky.bodyAt;
     return SizedBox.fromSize(
       size: size,
       child: Stack(
@@ -193,6 +199,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
               moving: _run.isAnimating,
               arch: _hasGoal ? 'META' : null,
               dashes: false,
+              body: Offset(body.x, math.max(body.y, (l.topPad + hello + l.width * 0.07 + 8) / l.horizon)),
               running: widget.running,
             ),
           ),
@@ -330,7 +337,7 @@ class _RunnerPainter extends CustomPainter {
     final sec = s._sec.value;
     final sc = _guara * l.unit;
     g.save();
-    g.translate(s._xAt(s._now) * l.unit, l.ground + Hood.feet * l.unit);
+    g.translate(lerpD(s._xAt(s._now), s._rest, smooth(0.8, 1, s._run.value)) * l.unit, l.ground + Hood.feet * l.unit);
     if (!moving && w.pose == GuaraPose.sleep) {
       g.scale(sc);
       paintGuaraAsleep(g, sec / guaraPeriod(GuaraPose.sleep), z: Colors.white);

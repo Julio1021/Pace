@@ -209,7 +209,7 @@ void paintParkFront(Canvas g, Size size, double yH, Brush k) {
 
   k.path(trail(1.09), mixC(l.grass, k.t(const Color(0xFF6B5236)), 0.45));
   k.fade(trail(1), yH, size.height,
-      [mixC(k.t(const Color(0xFFE6CFA4)), l.mist, 0.3), k.t(const Color(0xFFBFA07A)), k.t(const Color(0xFF7F684D))], const [0, 0.28, 1]);
+      [mixC(k.t(const Color(0xFFE6CFA4)), l.mist, 0.3), k.t(const Color(0xFFBFA07A)), k.t(const Color(0xFF7A6349))], const [0, 0.28, 0.84]);
   for (var i = 0; i < 120; i++) {
     final z = 1 / (1 - hash01(i + 400) * 0.86), u = (hash01(i + 500) * 2 - 1) * 0.52;
     k.oval(p.x(u + mid(z), z), p.y(z), (4 + 5 * hash01(i)) / z * s, 2.4 / z * s, k.t(i.isOdd ? const Color(0xFF6E5A42) : const Color(0xFFD9BE94)));

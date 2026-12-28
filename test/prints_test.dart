@@ -22,12 +22,14 @@ import 'package:pace/domain/intro_messages.dart';
 import 'package:pace/services/pcloud.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/state/app_state.dart';
+import 'package:pace/app.dart';
 import 'package:pace/ui/intro_overlay.dart';
 import 'package:pace/ui/screens/activity_detail_screen.dart';
 import 'package:pace/domain/achievements.dart';
 import 'package:pace/domain/plans.dart';
 import 'package:pace/ui/widgets/achievement_widgets.dart';
 import 'package:pace/ui/widgets/share_card.dart';
+import 'package:pace/ui/widgets/start_countdown.dart';
 import 'package:pace/services/weather.dart';
 import 'package:pace/ui/screens/evolution_screen.dart';
 import 'package:pace/ui/screens/home_screen.dart';
@@ -874,6 +876,23 @@ void main() {
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  testWidgets('14 carregando e contagem', (tester) async {
+    final env = await _makeEnv(tester, withData: false);
+    await tester.pumpWidget(_wrap(env, const SplashScreen()));
+    await _shot(tester, '14-carregando');
+    final sun = SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon);
+    final cases = <String, (DateTime, double)>{
+      'rua': (sun.sunrise.add(const Duration(hours: 2)), StartCountdown.street),
+      'parque': (sun.sunset.subtract(const Duration(minutes: 30)), StartCountdown.park),
+      'avenida': (sun.sunset.add(const Duration(hours: 2)), StartCountdown.avenue),
+    };
+    for (final e in cases.entries) {
+      await tester.pumpWidget(_wrap(env, StartCountdown(key: ValueKey(e.key), sky: SkyInfo.at(e.value.$1), spot: e.value.$2)));
+      await _shot(tester, '14-contagem-${e.key}');
+    }
+    await tester.pumpWidget(const SizedBox());
   }, skip: !_enabled);
 
   testWidgets('11 importar', (tester) async {

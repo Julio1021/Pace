@@ -91,6 +91,9 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
               tick: _cam,
               moving: _moving,
               arch: 'CHEGADA',
+              dashes: false,
+              // À direita do nome do app, nunca atrás dele.
+              body: Offset(0.90, sky.bodyAt.y),
             ),
           ),
           Positioned.fill(

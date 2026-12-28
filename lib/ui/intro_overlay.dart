@@ -131,13 +131,14 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             color: _sky.look.top,
             child: LayoutBuilder(builder: (context, c) {
               final anchor = c.maxHeight - 150;
+              final under = _speechBottom(pad, c.maxWidth) - math.min(0, c.maxHeight - _sheetHeight(pad, c.maxWidth) - anchor);
               return Stack(
                 children: [
                   Positioned.fill(
                     child: CustomMultiChildLayout(
                       delegate: SceneOverSheet(anchor),
                       children: [
-                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225))),
+                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225), under)),
                         LayoutId(id: 'sheet', child: _sheet(pad)),
                       ],
                     ),
@@ -159,7 +160,9 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
 
   // ---------------- Cena ----------------
 
-  Widget _scene(double w, double anchor, double size) {
+  /// [under] é onde o recado termina, na altura da cena: o sol e a lua ficam
+  /// abaixo dele.
+  Widget _scene(double w, double anchor, double size, double under) {
     // O bairro cresce junto com o Guará.
     final unit = size / 99;
     final ground = anchor - 54 * unit, horizon = ground - 40 * unit;
@@ -175,8 +178,9 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             ground: ground,
             scale: unit,
             cam: () => _spot,
-            body: const Offset(0.84, 0.66),
+            body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
             weight: 0.46,
+            dashes: false,
           ),
         ),
         Positioned.fill(
@@ -236,6 +240,24 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
 
   // ---------------- Recado ----------------
 
+  static const _title = 32.0;
+  TextStyle get _textStyle => TextStyle(fontFamily: kTextFont, fontSize: _msg.text.length > 95 ? 19 : 21, height: 1.38, fontWeight: FontWeight.w600);
+  static const _tipStyle = TextStyle(fontFamily: kTextFont, fontSize: 17, height: 1.42);
+  static const _hintStyle = TextStyle(fontFamily: kTextFont, fontSize: 13.5, height: 1.35);
+  static const _hint = 'Toque para continuar. Dá para desligar no Perfil.';
+
+  /// Onde o recado acaba, medido na tela.
+  double _speechBottom(EdgeInsets pad, double w) {
+    final k = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
+    return pad.top + 58 + textHeight('A', wideStyle(_title), w - 40, k) + 10 + textHeight(_msg.text, _textStyle, w - 40, k);
+  }
+
+  /// Altura do papel com a dica.
+  double _sheetHeight(EdgeInsets pad, double w) {
+    final k = MediaQuery.textScalerOf(context);
+    return 22 + textHeight('A', wideStyle(18), w - 40, k) + 6 + textHeight(_msg.tip, _tipStyle, w - 40, k) + 18 + 7 + 12 + textHeight(_hint, _hintStyle, w - 40, k) + 16 + pad.bottom;
+  }
+
   Widget _speech() {
     final words = _msg.text.split(' ');
     return Semantics(
@@ -252,11 +274,11 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FittedBox(fit: BoxFit.scaleDown, child: Text(_msg.title, style: wideStyle(32, color: at(0)))),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_msg.title, style: wideStyle(_title, color: at(0)))),
                 const SizedBox(height: 10),
                 Text.rich(
                   TextSpan(children: [for (final (i, x) in words.indexed) TextSpan(text: i == 0 ? x : ' $x', style: TextStyle(color: at(i + 2)))]),
-                  style: TextStyle(fontSize: _msg.text.length > 95 ? 19 : 21, height: 1.38, fontWeight: FontWeight.w600),
+                  style: _textStyle,
                 ),
               ],
             );
@@ -276,7 +298,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
         children: [
           Text(_msg.tipIsAdvice ? 'Dica do Guará' : 'Para hoje', style: wideStyle(18, color: p.ink, weight: FontWeight.w600)),
           const SizedBox(height: 6),
-          Text(_msg.tip, style: TextStyle(fontSize: 17, height: 1.42, color: p.ink)),
+          Text(_msg.tip, style: _tipStyle.copyWith(color: p.ink)),
           const SizedBox(height: 18),
           // Quanto tempo falta para fechar sozinho.
           AnimatedBuilder(
@@ -284,7 +306,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             builder: (context, _) => LaneBar(progress: 1 - _read.value, height: 7, animate: false),
           ),
           const SizedBox(height: 12),
-          Text('Toque para continuar. Dá para desligar no Perfil.', style: TextStyle(fontSize: 13.5, height: 1.35, color: p.muted)),
+          Text(_hint, style: _hintStyle.copyWith(color: p.muted)),
         ],
       ),
     );

@@ -384,6 +384,14 @@ class _LaneBarPainter extends CustomPainter {
 /// Botão que leva a correr: laranja, como o "Iniciar".
 final ButtonStyle goStyle = FilledButton.styleFrom(backgroundColor: PaceColors.go, foregroundColor: PaceColors.onVivid);
 
+/// Altura que [text] ocupa em [width], para a paisagem saber onde o texto acaba.
+double textHeight(String text, TextStyle style, double width, TextScaler scaler) {
+  final t = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: math.max(0, width));
+  final h = t.height;
+  t.dispose();
+  return h;
+}
+
 /// Quebra um título que não cabe numa linha em duas de tamanho parecido, para
 /// nunca sobrar uma palavra sozinha. Se nem em duas couber, o texto quebra livre.
 String balanceLines(String text, TextStyle style, double maxWidth, TextScaler scaler) {

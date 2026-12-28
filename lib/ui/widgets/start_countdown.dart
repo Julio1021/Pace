@@ -13,15 +13,15 @@ import '../world/noise.dart';
 import '../world/sky.dart';
 import 'pace_ui.dart';
 
-/// Contagem 3, 2, 1 na calçada de casa; um toque cancela. Devolve true se
-/// completou.
-Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky}) async {
+/// Contagem 3, 2, 1 na calçada, no lugar do treino ([spot]); um toque cancela.
+/// Devolve true se completou.
+Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky, double spot = StartCountdown.street}) async {
   final r = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: false,
     barrierColor: Colors.transparent,
     transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (ctx, a1, a2) => StartCountdown(sky: sky),
+    pageBuilder: (ctx, a1, a2) => StartCountdown(sky: sky, spot: spot),
     transitionBuilder: (ctx, a, a2, child) => FadeTransition(opacity: a, child: child),
   );
   return r ?? false;
@@ -29,7 +29,13 @@ Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky}) as
 
 class StartCountdown extends StatefulWidget {
   final SkyInfo sky;
-  const StartCountdown({super.key, required this.sky});
+
+  /// Ponto do bairro na borda esquerda.
+  final double spot;
+  const StartCountdown({super.key, required this.sky, this.spot = street});
+
+  /// A rua de casa, a beira do lago e a avenida das palmeiras.
+  static const street = 296.0, park = 1010.0, avenue = Hood.palms;
 
   @override
   State<StartCountdown> createState() => _StartCountdownState();
@@ -96,7 +102,9 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
                   horizon: yH,
                   ground: ground,
                   scale: unit,
-                  cam: () => 296,
+                  cam: () => widget.spot,
+                  // Longe do número.
+                  body: const Offset(0.86, 0.22),
                   weight: 0.62,
                   birds: false,
                 ),

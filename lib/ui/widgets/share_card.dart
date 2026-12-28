@@ -195,21 +195,23 @@ class ShareCard extends StatelessWidget {
     final pts = activity.previewPoints;
     final at = pts.isEmpty ? null : pts.first;
     final sky = SkyInfo.at(activity.start.toLocal(), lat: at?[0] ?? SkyInfo.defaultLat, lon: at?[1] ?? SkyInfo.defaultLon);
-    final horizon = height * (_story ? 0.70 : 0.715), ground = horizon + 46;
+    final horizon = height * 0.70, ground = horizon + 46;
+    final top = _story ? 214.0 : 148.0;
     const soft = Color(0xF2FFFFFF);
     return Stack(
       children: [
         Positioned.fill(
           child: CustomPaint(
-            painter: _LandscapePainter(sky, horizon, ground),
+            painter: _LandscapePainter(sky, horizon, ground, cam: _story ? 1962 : 1996, dashes: _story || highlight == null),
           ),
         ),
         if (pts.length >= 2)
           Positioned(
-            left: 24,
+            // Acima do ipê e da cabeça do Guará: nada cobre o trajeto.
+            left: _story ? 24 : 56,
             right: 24,
-            top: _story ? 214 : 158,
-            height: horizon - (_story ? 214 : 158) + (_story ? -36 : -24),
+            top: top,
+            height: horizon - top - (_story ? 66 : 37),
             child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A))),
           ),
         if (showGuara) Positioned(right: 26, bottom: height - ground - Hood.feet - (_story ? 8 : 5), child: Guara(pose: GuaraPose.run, size: _story ? 124 : 100)),
@@ -236,7 +238,7 @@ class ShareCard extends StatelessWidget {
             ],
           ),
         ),
-        if (highlight != null) Positioned(left: 24, bottom: _story ? 52 : 24, child: _record()),
+        if (highlight != null) Positioned(left: 24, bottom: _story ? 36 : 9, child: _record()),
       ],
     );
   }
@@ -374,8 +376,9 @@ class ShareCard extends StatelessWidget {
 /// Céu, Serra e o mirante do bairro na hora em que o treino começou.
 class _LandscapePainter extends CustomPainter {
   final SkyInfo sky;
-  final double horizon, ground;
-  _LandscapePainter(this.sky, this.horizon, this.ground);
+  final double horizon, ground, cam;
+  final bool dashes;
+  _LandscapePainter(this.sky, this.horizon, this.ground, {required this.cam, required this.dashes});
 
   @override
   void paint(Canvas g, Size s) {
@@ -383,11 +386,11 @@ class _LandscapePainter extends CustomPainter {
     paintClouds(g, s, horizon, sky, 6.5);
     paintSerra(g, s, horizon, sky);
     paintField(g, s, horizon + 6, sky.look);
-    paintHoodStretch(g, s, sky.look, ground: ground, scale: s.width / 360, cam: 1962, still: 6.5);
+    paintHoodStretch(g, s, sky.look, ground: ground, scale: s.width / 360, cam: cam, dashes: dashes, still: 6.5);
   }
 
   @override
-  bool shouldRepaint(_LandscapePainter o) => o.horizon != horizon || o.sky.now != sky.now;
+  bool shouldRepaint(_LandscapePainter o) => o.horizon != horizon || o.sky.now != sky.now || o.cam != cam || o.dashes != dashes;
 }
 
 /// Trajeto com contorno e halo opcionais, largada e chegada marcadas.
