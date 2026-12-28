@@ -197,6 +197,49 @@ def guarda(nome, im, q=82):
     Image.fromarray((x * 255 + 0.5).clip(0, 255).astype(np.uint8), "RGBA").save(f"{sys.argv[1]}/{nome}.webp", "WEBP", quality=q, method=6, alpha_quality=q + 4, exact=True)
 
 
+def lua(n=224):
+    """Lua cheia como se vê do hemisfério sul: mares, crateras com raios e a
+    borda um pouco mais escura. A fase quem recorta é o app."""
+    q = 3
+    y, x = np.meshgrid(np.linspace(-1, 1, n * q), np.linspace(-1, 1, n * q), indexing="ij")
+    r = np.sqrt(x * x + y * y)
+    # O mapa é o do norte, de cabeça para baixo.
+    X, Y = -x, y
+    d1, d2 = _f2(X * 4 + 7, Y * 4 + 3, 80, 5), _f2(X * 4 + 19, Y * 4 + 11, 90, 5)
+    U, V = X + 0.30 * (d1 - 0.5), Y + 0.30 * (d2 - 0.5)
+    mares = np.zeros_like(X)
+    for a, b, ra, rb, f in (
+        (-0.28, 0.52, 0.31, 0.28, 1.0), (0.27, 0.46, 0.19, 0.18, 1.0), (0.49, 0.14, 0.23, 0.17, 1.0), (0.81, 0.29, 0.080, 0.105, 0.95), (0.75, -0.08, 0.115, 0.18, 0.8),
+        (0.54, -0.27, 0.10, 0.10, 0.8), (0.00, 0.83, 0.42, 0.055, 0.6), (-0.66, 0.22, 0.22, 0.42, 0.85), (-0.58, -0.40, 0.115, 0.11, 0.95), (-0.26, -0.34, 0.21, 0.15, 0.8),
+        (-0.38, -0.16, 0.16, 0.12, 0.7), (0.07, 0.23, 0.08, 0.07, 0.6),
+    ):
+        k = np.sqrt(((U - a) / ra) ** 2 + ((V - b) / rb) ** 2)
+        mares += (1 - mares) * f * np.clip((1.42 - k) / 0.72, 0, 1) ** 1.3
+    luz = 0.92 - 0.33 * mares * (0.80 + 0.40 * d1) + 0.13 * (_f2(X * 9, Y * 9, 70, 5) - 0.5) + 0.07 * (_f2(X * 26, Y * 26, 75, 4) - 0.5)
+    g = np.random.default_rng(4)
+    for a, b, t, f in ((-0.13, -0.68, 0.055, 0.30), (-0.33, 0.17, 0.040, 0.22), (-0.60, 0.14, 0.024, 0.20), (-0.67, 0.40, 0.022, 0.24), (0.55, -0.11, 0.018, 0.10), (0.30, -0.53, 0.03, 0.10)):
+        k = np.hypot(X - a, Y - b)
+        az = np.arctan2(Y - b, X - a)
+        raio = 0.5 + 0.5 * np.sin(az * 7 + 3 * np.sin(az * 3 + a * 9) + b * 20)
+        luz += f * np.exp(-((k / t) ** 2)) + f * 0.55 * raio * np.exp(-k / (t * 5.5))
+    for _ in range(150):
+        a, b = g.uniform(-0.9, 0.9, 2)
+        if a * a + b * b > 0.8:
+            continue
+        t = 0.010 + 0.030 * g.random() ** 3
+        k = np.hypot(X - a, Y - b) / t
+        luz += 0.05 * np.exp(-((k - 1.0) ** 2) * 6) - 0.045 * np.exp(-(k**2) * 1.6)
+    luz *= 1 - 0.20 * np.clip(r, 0, 1) ** 4
+    cor = np.stack([luz * 1.00, luz * 0.985, luz * 0.925], -1)
+    alfa = np.clip((1 - r) * n * q / 2 / 2.2, 0, 1)
+    im = np.dstack([np.clip(cor, 0, 1) * alfa[..., None], alfa])
+    im = cv2.resize(im.astype(np.float32), (n, n), interpolation=cv2.INTER_AREA)
+    im[..., :3] /= np.maximum(im[..., 3:], 1e-3)
+    from PIL import Image
+
+    Image.fromarray((np.clip(im, 0, 1) * 255 + 0.5).astype(np.uint8), "RGBA").save(f"{sys.argv[1]}/lua.webp", "WEBP", quality=88, method=6)
+
+
 if __name__ == "__main__":
     guarda("nuvem0", cumulo(3, 900, 380, 3.0, 6))
     guarda("nuvem1", cumulo(8, 820, 400, 2.6, 5))
@@ -205,3 +248,4 @@ if __name__ == "__main__":
     guarda("cirro0", cirro(4, 1000, 300))
     guarda("cirro1", cirro(9, 900, 360))
     guarda("manto", manto(5, 1080, 480), 72)
+    lua()

@@ -106,7 +106,8 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body, double w
   }
 }
 
-/// Lua na fase real, vista do hemisfério sul (crescente iluminada à esquerda).
+/// Lua na fase real, vista do hemisfério sul (crescente iluminada à esquerda):
+/// a parte sem sol fica só com a luz que a Terra devolve.
 void _moon(Canvas g, Offset c, double r, SkyInfo info, double alpha) {
   final m = info.moon;
   final right = !m.waxing;
@@ -118,6 +119,24 @@ void _moon(Canvas g, Offset c, double r, SkyInfo info, double alpha) {
   lit.addArc(disc, right ? -math.pi / 2 : math.pi / 2, math.pi);
   final ell = Path()..addOval(Rect.fromCenter(center: c, width: 2 * r * k.abs(), height: 2 * r));
   final shape = k >= 0 ? Path.combine(PathOperation.difference, lit, ell) : Path.combine(PathOperation.union, lit, ell);
+  final im = Scenery.instance['lua'];
+  if (im != null) {
+    final src = Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble());
+    Paint light(double a) => Paint()
+      ..filterQuality = FilterQuality.medium
+      ..color = Color.fromRGBO(0, 0, 0, a);
+    g.drawImageRect(im, src, disc, light(0.16 * alpha));
+    g.saveLayer(disc.inflate(4), Paint());
+    g.drawImageRect(im, src, disc, light(alpha));
+    g.drawPath(
+      Path.combine(PathOperation.difference, Path()..addOval(disc.inflate(4)), shape),
+      Paint()
+        ..blendMode = BlendMode.dstOut
+        ..maskFilter = MaskFilter.blur(BlurStyle.normal, r * 0.05),
+    );
+    g.restore();
+    return;
+  }
   g.drawPath(shape, Paint()..color = const Color(0xFFF1F3E4).withValues(alpha: alpha));
   g.save();
   g.clipPath(shape);
@@ -223,7 +242,7 @@ ColorFilter _cloudTint(Color lit, Color shade) {
 
 /// Nuvens deslizando abaixo de [top] (onde acaba o texto): cúmulos que diminuem
 /// perto do horizonte e véus altos; com o tempo fechado, um teto carregado.
-void paintClouds(Canvas g, Size s, double yH, SkyInfo info, double t, {double? top}) {
+void paintClouds(Canvas g, Size s, double yH, SkyInfo info, double t, {double? top, bool puffs = true}) {
   final l = info.look, sc = Scenery.instance;
   final w = s.width, o = info.overcast, y0 = top ?? yH * 0.16;
   if (Scenery.clouds.any((c) => sc[c] == null)) return _softClouds(g, s, yH, info, t);
@@ -258,9 +277,10 @@ void paintClouds(Canvas g, Size s, double yH, SkyInfo info, double t, {double? t
   }
 
   if (o > 0.25) _ceiling(g, w, yH, info, t);
+  if (!puffs) return;
 
   final many = info.weather == null || info.weather!.kind == WeatherKind.clear ? 4 : (o < 0.4 ? 7 : 5);
-  final base = (1 - 0.62 * l.night) * (o > 0.7 ? 0.55 : 1);
+  final base = (1 - 0.62 * l.night) * lerpD(1, 0.50, smooth(0.3, 0.8, o));
   for (var i = many - 1; i >= 0; i--) {
     // Longe (perto do horizonte) menores, mais baixas e mais claras de ar.
     final far = many == 1 ? 0.5 : i / (many - 1);
@@ -276,7 +296,7 @@ void paintClouds(Canvas g, Size s, double yH, SkyInfo info, double t, {double? t
 void _ceiling(Canvas g, double w, double yH, SkyInfo info, double t) {
   final im = Scenery.instance['manto'];
   if (im == null) return;
-  final l = info.look, a = smooth(0.25, 0.75, info.overcast) * 0.92;
+  final l = info.look, a = smooth(0.20, 0.62, info.overcast) * 0.94;
   // Mais escuro que as nuvens soltas: o texto branco fica por cima dele.
   final tint = _cloudTint(mixC(l.mid, l.cloudLit, 0.30), mixC(l.top, l.cloudShade, 0.40));
   final cw = w * 2.3, h = yH * 1.02;
@@ -321,10 +341,9 @@ void paintSkyLife(Canvas g, Size s, double yH, SkyInfo info, double t) {
     for (var i = 0; i < 14; i++) {
       final o = Offset(hash01(i + 700) * w, hash01(i + 730) * yH * 0.66);
       final a = (0.5 + 0.5 * math.sin(t * (0.8 + hash01(i + 760) * 1.6) + i)) * l.night * clear;
+      _softOval(g, o, 11, 11, Colors.white, a * 0.42);
       p.color = Colors.white.withValues(alpha: a * 0.95);
-      g.drawCircle(o, 1.25, p);
-      p.color = Colors.white.withValues(alpha: a * 0.16);
-      g.drawCircle(o, 3.6, p);
+      g.drawCircle(o, 0.9 + 0.4 * hash01(i + 790), p);
     }
   }
   if (mo == SkyMoment.night && clear > 0.6) {
@@ -357,8 +376,8 @@ void paintFireflies(Canvas g, Size s, double yH, SkyInfo info, double t) {
         (right ? w * 0.86 : w * 0.02) + hash01(i + 820) * w * 0.12 + math.sin(t * 0.7 + i) * 9,
         yH + 14 + hash01(i + 840) * (s.height - yH) * 0.5 + math.cos(t * 0.9 + i) * 7,
       );
-      g.drawCircle(o, 5, Paint()..color = const Color(0xFFE9FF9A).withValues(alpha: 0.18 * a));
-      g.drawCircle(o, 1.5, Paint()..color = const Color(0xFFF4FFC4).withValues(alpha: a));
+      _softOval(g, o, 24, 24, const Color(0xFFDDFF7A), 0.62 * a);
+      g.drawCircle(o, 1.3, Paint()..color = const Color(0xFFF8FFD6).withValues(alpha: a));
     }
   }
 }
@@ -367,10 +386,18 @@ void paintFireflies(Canvas g, Size s, double yH, SkyInfo info, double t) {
 void paintWeather(Canvas g, Size s, double yH, SkyInfo info, double t) {
   final w = s.width, h = s.height;
   if (info.fog > 0) {
+    // A névoa apaga o que está longe e vai rareando até perto de quem olha.
+    final mist = mixC(const Color(0xFFEFF5F4), info.look.low, 0.20 + 0.55 * info.look.night), y0 = yH * 0.60, y1 = yH + (h - yH) * 0.55;
+    g.drawRect(
+      Rect.fromLTRB(0, y0, w, y1),
+      Paint()
+        ..shader = _vertical(y0, y1, [mist.withValues(alpha: 0), mist.withValues(alpha: 0.60 * info.fog), mist.withValues(alpha: 0.66 * info.fog), mist.withValues(alpha: 0)],
+            [0, (yH - y0) / (y1 - y0) * 0.72, (yH - y0) / (y1 - y0) * 1.10, 1]),
+    );
     for (var i = 0; i < 6; i++) {
       final span = w * 2.2, cw = w * (0.9 + 0.5 * hash01(i + 15));
       final x = (hash01(i + 25) * span + t * (5 + 4 * hash01(i + 35))) % span - w * 0.6;
-      _softOval(g, Offset(x, yH * 0.86 + i * (h - yH) * 0.07), cw, cw * 0.24, const Color(0xFFEFF5F4), 0.42 * info.fog);
+      _softOval(g, Offset(x, yH * 0.86 + i * (h - yH) * 0.07), cw, cw * 0.24, mist, 0.42 * info.fog);
     }
   }
   if (info.weather?.kind == WeatherKind.storm) {

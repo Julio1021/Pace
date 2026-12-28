@@ -43,12 +43,15 @@ class CloudScene extends StatelessWidget {
                   sceneKey: (skyKey(sky), horizon.round(), ready),
                   paint: (g, s) {
                     paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
-                    if (ready) paintRange(g, s, horizon, sky);
+                    if (!ready) return;
+                    paintRange(g, s, horizon, sky);
+                    paintField(g, s, horizon + 9, sky.look);
                   },
                 ),
               ),
             ),
-            Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),
+            // A nuvem do backup é a única grande no céu.
+            Positioned.fill(child: LivingSky(info: sky, horizon: horizon, puffs: false)),
             Positioned.fill(
               child: SceneClock(
                 builder: (context, sec) => AnimatedBuilder(

@@ -14,6 +14,9 @@ enum Bird {
   /// Garça-branca: batida lenta e larga, pescoço recolhido, pernas para trás.
   egret(1.75, 0.52, 0.54),
 
+  /// Guará-vermelho: pescoço esticado, bico curvo e ponta da asa preta.
+  ibis(2.7, 0.50, 0.50),
+
   /// Andorinha: asa fina e recuada, rabo em forquilha.
   swallow(5.2, 0.62, 0.30),
 
@@ -33,11 +36,13 @@ class _Tint {
 _Tint _tint(Bird b, SkyInfo info) {
   final l = info.look;
   Color t(Color c) => Color.from(alpha: 1, red: c.r * l.light.r, green: c.g * l.light.g, blue: c.b * l.light.b);
-  // Contra o céu baixo do amanhecer e do pôr do sol elas ficam mais escuras.
-  final against = switch (info.moment) { SkyMoment.sunset || SkyMoment.sunrise => 0.30, SkyMoment.dusk || SkyMoment.aurora => 0.55, _ => 0.0 };
+  // Contra o céu baixo do amanhecer e do pôr do sol elas ficam mais escuras; o
+  // vermelho do guará resiste.
+  final against = switch (info.moment) { SkyMoment.sunset || SkyMoment.sunrise => 0.30, SkyMoment.dusk || SkyMoment.aurora => 0.55, _ => 0.0 } * (b == Bird.ibis ? 0.40 : 1.0);
   Color s(Color c) => mixC(t(c), mixC(l.ridge, const Color(0xFF101A24), 0.4), against);
   return switch (b) {
-    Bird.egret => _Tint(s(Colors.white), s(const Color(0xFFB4C4D2)), s(const Color(0xFFF3F6F8)), s(const Color(0xFFF0A92E)), s(const Color(0xFF2B2A2C))),
+    Bird.ibis => _Tint(s(const Color(0xFFEB3426)), s(const Color(0xFFFF7054)), s(const Color(0xFFF03E2C)), s(const Color(0xFF3A1E1C)), s(const Color(0xFFB03C36))),
+    Bird.egret => _Tint(s(Colors.white), s(const Color(0xFFA3B6C6)), s(const Color(0xFFF3F6F8)), s(const Color(0xFFF0A92E)), s(const Color(0xFF2B2A2C))),
     Bird.swallow => _Tint(s(const Color(0xFF22344A)), s(const Color(0xFF3B4D61)), s(const Color(0xFF1C2B3E)), s(const Color(0xFF1C2B3E)), s(const Color(0xFF1C2B3E))),
     Bird.parakeet => _Tint(s(const Color(0xFF2F8F4A)), s(const Color(0xFFB9C83A)), s(const Color(0xFF3FA654)), s(const Color(0xFFEBD9B4)), s(const Color(0xFF2F8F4A))),
   };
@@ -70,9 +75,10 @@ void paintBird(Canvas g, Bird kind, Offset c, double span, double phase, SkyInfo
   if (climb != 0) g.rotate(-climb);
   g.scale(r);
 
-  final swept = switch (kind) { Bird.egret => 0.16, Bird.swallow => 0.62, Bird.parakeet => 0.34 };
+  final swept = switch (kind) { Bird.egret => 0.16, Bird.ibis => 0.22, Bird.swallow => 0.62, Bird.parakeet => 0.34 };
   final ch = kind.chord;
   const l1 = 0.46, l2 = 0.56;
+  Path? tip;
   Path wing(double side) {
     Offset w(double x, double d, {double tip = 0}) {
       final y = 0.05 + d * math.cos(inner) + tip * math.cos(outer), z = d * math.sin(inner) + tip * math.sin(outer);
@@ -89,12 +95,26 @@ void paintBird(Canvas g, Bird kind, Offset c, double span, double phase, SkyInfo
     p.quadraticBezierTo(n1.dx, n1.dy, n2.dx, n2.dy);
     final n3 = w(0.10 - ch * 0.95, l1 * 0.5), n4 = w(0.08 - ch * 0.72, 0);
     p.quadraticBezierTo(n3.dx, n3.dy, n4.dx, n4.dy);
+    if (kind == Bird.ibis) {
+      // As penas pretas da ponta, entre as duas bordas da asa.
+      const t0 = 0.70, t1 = 0.26;
+      final from = _along(b, m2, e, t0), to = _along(e, n1, n2, t1), c0 = Offset.lerp(m2, e, t0)!, c1 = Offset.lerp(e, n1, t1)!;
+      tip = Path()
+        ..moveTo(from.dx, from.dy)
+        ..quadraticBezierTo(c0.dx, c0.dy, e.dx, e.dy)
+        ..quadraticBezierTo(c1.dx, c1.dy, to.dx, to.dy)
+        ..close();
+    }
     return p..close();
   }
 
+  void draw(double side, double under) {
+    g.drawPath(wing(side), _fill..color = o(mixC(tint.top, tint.under, under)));
+    if (tip != null) g.drawPath(tip!, _fill..color = o(const Color(0xFF231418)));
+  }
+
   // Asa de trás primeiro. Erguida, mostra o lado de baixo.
-  _fill.color = o(mixC(tint.top, tint.under, 0.55 + 0.35 * math.sin(a)));
-  g.drawPath(wing(1), _fill);
+  draw(1, 0.55 + 0.35 * math.sin(a));
 
   switch (kind) {
     case Bird.egret:
@@ -120,6 +140,33 @@ void paintBird(Canvas g, Bird kind, Offset c, double span, double phase, SkyInfo
           ..lineTo(head.dx + 0.01, head.dy + 0.022)
           ..close(),
         _fill..color = o(tint.bill),
+      );
+    case Bird.ibis:
+      _line
+        ..color = o(tint.leg)
+        ..strokeWidth = 0.026;
+      g.drawLine(at(-0.18, 0, -0.02), at(-0.50, 0, -0.04), _line);
+      final tail = at(-0.29, 0, 0.01), back = at(-0.04, 0, 0.10), neck = at(0.22, 0, 0.045), head = at(0.45, 0, 0.035), belly = at(0.02, 0, -0.10), throat = at(0.24, 0, -0.03);
+      g.drawPath(
+        Path()
+          ..moveTo(tail.dx, tail.dy)
+          ..quadraticBezierTo(back.dx, back.dy, neck.dx, neck.dy)
+          ..quadraticBezierTo(head.dx - 0.10, head.dy - 0.012, head.dx, head.dy - 0.036)
+          ..lineTo(head.dx, head.dy + 0.036)
+          ..quadraticBezierTo(head.dx - 0.10, head.dy + 0.03, throat.dx, throat.dy)
+          ..quadraticBezierTo(belly.dx, belly.dy, tail.dx, tail.dy)
+          ..close(),
+        _fill..color = o(tint.body),
+      );
+      g.drawCircle(head, 0.044, _fill);
+      final q = at(0.64, 0, 0.055), end = at(0.72, 0, -0.055);
+      g.drawPath(
+        Path()
+          ..moveTo(head.dx + 0.03, head.dy)
+          ..quadraticBezierTo(q.dx, q.dy, end.dx, end.dy),
+        _line
+          ..color = o(tint.bill)
+          ..strokeWidth = 0.022,
       );
     case Bird.swallow:
       final n = at(0.22, 0, 0.01), t = at(-0.24, 0, 0), u = at(0.0, 0, 0.075), d = at(0.0, 0, -0.075);
@@ -147,10 +194,12 @@ void paintBird(Canvas g, Bird kind, Offset c, double span, double phase, SkyInfo
       );
       g.drawCircle(at(0.20, 0, 0.015), 0.075, _fill);
   }
-  _fill.color = o(mixC(tint.top, tint.under, 0.25 - 0.25 * math.sin(a)));
-  g.drawPath(wing(-1), _fill);
+  draw(-1, 0.25 - 0.25 * math.sin(a));
   g.restore();
 }
+
+/// Ponto [t] da curva de [a] a [b] com o controle [c].
+Offset _along(Offset a, Offset c, Offset b, double t) => a * ((1 - t) * (1 - t)) + c * (2 * t * (1 - t)) + b * (t * t);
 
 /// O céu tem aves agora? (Nem à noite nem com chuva.)
 bool birdsOut(SkyInfo i) => i.rain <= 0 && i.overcast < 0.7 && i.moment != SkyMoment.night;
@@ -176,24 +225,29 @@ class FlockPainter extends CustomPainter {
 
 const _cycle = 41.0;
 
-/// Revoadas que cruzam a tela entre [top] e [bottom]: garças em V e, depois, um
-/// bando ligeiro (maritacas de dia, andorinhas quando o sol está baixo).
-/// [unit] é o tamanho de referência (1 = celular de 360 pontos).
+/// O sol está baixo? É a hora em que os guarás voltam para dormir.
+bool _lowSun(SkyInfo i) => i.moment != SkyMoment.day;
+
+/// Revoadas que cruzam a tela entre [top] e [bottom]: guarás ou garças em V,
+/// depois um bando ligeiro (maritacas de dia, andorinhas quando o sol está
+/// baixo) e, ao longe, uma nuvem de aves sobre a serra.
 void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top, required double bottom}) {
   if (!birdsOut(info) || bottom - top < 24) return;
   final w = s.width, h = bottom - top, unit = w / 360;
   final round = (t / _cycle).floor(), k = t - round * _cycle;
   final even = round.isEven;
 
-  // Garças: sempre alguma na tela quando ela abre.
+  _farFlock(g, w, top, h, unit, info, t);
+
+  // O V: sempre com alguém na tela quando ela abre.
   const along = 19.0;
   final u = (k + 1.4) / along;
-  if (u < 1.06) {
-    final span = 25.0 * unit;
-    final lead = _egretPath(u, w, top, h, even);
-    final ahead = _egretPath(u + 0.01, w, top, h, even);
+  if (u < 1.10) {
+    final kind = even || _lowSun(info) ? Bird.ibis : Bird.egret, span = 28.0 * unit;
+    final lead = _veePath(u, w, top, h, even);
+    final ahead = _veePath(u + 0.01, w, top, h, even);
     final climb = -math.atan2(ahead.dy - lead.dy, (ahead.dx - lead.dx).abs());
-    for (var i = 8; i >= 0; i--) {
+    for (var i = 10; i >= 0; i--) {
       final row = (i + 1) ~/ 2, side = i.isOdd ? -1.0 : 1.0;
       final jx = hash01(i + 40) - 0.5, jy = hash01(i + 70) - 0.5;
       final back = row * (1.02 + 0.16 * jx) * span, out = side * row * (0.29 + 0.08 * jy) * span;
@@ -201,7 +255,7 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
       final at = lead + Offset(even ? -back : back, out + row * 0.10 * span) + wob;
       // De vez em quando uma plana por um instante.
       final rest = smooth(0.80, 0.96, math.sin(t * 0.55 + i * 2.1));
-      paintBird(g, Bird.egret, at, span * (1 - 0.035 * row) * (0.94 + 0.12 * hash01(i + 9)), t * Bird.egret.beat * (0.95 + 0.1 * hash01(i + 5)) - row * 0.13, info,
+      paintBird(g, kind, at, span * (1 - 0.030 * row) * (0.94 + 0.12 * hash01(i + 9)), t * kind.beat * (0.95 + 0.1 * hash01(i + 5)) - row * 0.13, info,
           left: !even, climb: climb * 0.8, glide: rest, turn: 0.40 + 0.10 * jx);
     }
   }
@@ -226,7 +280,32 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
   }
 }
 
-Offset _egretPath(double u, double w, double top, double h, bool right) {
+/// Um bando grande e distante: risquinhos escuros que se abrem e se juntam.
+void _farFlock(Canvas g, double w, double top, double h, double unit, SkyInfo info, double t) {
+  const cross = 64.0;
+  final u = ((t + 17) / cross) % 1, right = ((t + 17) / cross).floor().isEven;
+  final p = Path();
+  for (var i = 0; i < 48; i++) {
+    final a = hash01(i + 201), b = hash01(i + 301), c = hash01(i + 401);
+    final k = u - 0.11 * a, swell = 0.72 + 0.28 * math.sin(t * 0.35 + a * 2);
+    var x = (-0.10 + k * 1.30) * w + ((b - 0.5) * 84 * swell + 6 * math.sin(t * 0.5 + b * 9)) * unit;
+    if (!right) x = w - x;
+    final y = top + h * (0.60 + 0.16 * math.sin(k * 8.5)) + ((c - 0.5) * 30 * swell + 4 * math.sin(t * 0.7 + b * 6 + k * 20)) * unit;
+    final r = (1.5 + 1.3 * c) * unit, lift = r * (0.10 + 0.60 * math.sin(t * 2 * math.pi * (3.1 + a) + b * 6.28));
+    p
+      ..moveTo(x - r, y - lift)
+      ..quadraticBezierTo(x - r * 0.45, y - lift * 0.8 - r * 0.18, x, y)
+      ..quadraticBezierTo(x + r * 0.45, y - lift * 0.8 - r * 0.18, x + r, y - lift);
+  }
+  g.drawPath(
+    p,
+    _line
+      ..color = mixC(info.look.ridge, const Color(0xFF1A2536), 0.45).withValues(alpha: 0.78)
+      ..strokeWidth = 0.68 * unit,
+  );
+}
+
+Offset _veePath(double u, double w, double top, double h, bool right) {
   final x = -0.10 * w + u * 1.42 * w;
   final y = top + h * (0.60 - 0.42 * u + 0.10 * math.sin(u * 5.2));
   return Offset(right ? x : w - x, y);
@@ -239,10 +318,12 @@ Offset _swarmPath(double u, double w, double top, double h, bool right) {
 }
 
 /// Revoada que levanta da margem, [age] segundos depois do susto. Sai de [from]
-/// e se abre pelo céu até sumir por cima.
-void paintTakeoff(Canvas g, Size s, SkyInfo info, Offset from, double age, {int count = 14}) {
+/// e se abre pelo céu até sumir por cima: guarás e garças se revezam a cada
+/// [turn].
+void paintTakeoff(Canvas g, Size s, SkyInfo info, Offset from, double age, {int count = 14, int turn = 0}) {
   if (age < 0 || age > 5.2) return;
   final unit = s.width / 360, right = from.dx < s.width * 0.55;
+  final kind = turn.isEven || _lowSun(info) ? Bird.ibis : Bird.egret;
   for (var i = count - 1; i >= 0; i--) {
     final a = age - 0.55 * hash01(i + 3);
     if (a <= 0) continue;
@@ -253,8 +334,8 @@ void paintTakeoff(Canvas g, Size s, SkyInfo info, Offset from, double age, {int 
     final x = from.dx + (hash01(i + 7) - 0.5) * 70 * unit + (right ? 1 : -1) * e * s.width * (0.62 + 0.5 * hash01(i + 37)) + spread * 60 * unit * k;
     final y = from.dy - (hash01(i + 57)) * 10 * unit - (from.dy + 60) * up * (1 - math.pow(1 - k.clamp(0.0, 1.0), 1.7)) + 8 * unit * math.sin(a * 2 + i);
     final span = lerpD(34, 17, smooth(0, 1, k)) * unit * (0.86 + 0.28 * hash01(i + 47));
-    final beat = Bird.egret.beat * lerpD(2.0, 1.15, smooth(0, 0.6, k));
-    paintBird(g, Bird.egret, Offset(x, y), span, a * beat + hash01(i + 67), info,
+    final beat = kind.beat * lerpD(1.9, 1.15, smooth(0, 0.6, k));
+    paintBird(g, kind, Offset(x, y), span, a * beat + hash01(i + 67), info,
         left: !right, climb: lerpD(0.75, 0.22, smooth(0, 0.8, k)), turn: 0.30 + 0.35 * hash01(i + 77), alpha: smooth(0, 0.10, k));
   }
 }

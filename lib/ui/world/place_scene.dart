@@ -8,17 +8,17 @@ import '../../domain/models.dart';
 import 'birds.dart';
 import 'scenery.dart';
 import 'sky.dart';
-import 'trail.dart';
 import 'world_paint.dart';
 import 'world_scene.dart';
 
 /// Lugares vistos por quem vai correr. O da corrida muda a cada dia; o pedal
-/// tem a estrada. [spot] é o trecho da trilha que aparece na contagem.
+/// tem a estrada. [spot] é o trecho da trilha que aparece na contagem, escolhido
+/// para a linha de largada não ficar atrás das taboas.
 enum Place {
-  lake('lago', Trail.capybaras, Rect.fromLTRB(0, 0.36, 1, 0.56)),
-  park('parque', Trail.ipe, Rect.fromLTRB(0.45, 0.36, 1, 0.47)),
-  hills('serra', Trail.lookout, Rect.fromLTRB(0, 0.36, 1, 0.52)),
-  road('estrada', Trail.palms, Rect.fromLTRB(0, 0.38, 0.55, 0.48));
+  lake('lago', 880, Rect.fromLTRB(0, 0.36, 1, 0.56)),
+  park('parque', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47)),
+  hills('serra', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52)),
+  road('estrada', 1592, Rect.fromLTRB(0, 0.38, 0.55, 0.48));
 
   final String image;
   final double spot;

@@ -38,8 +38,8 @@ class Scenery extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// O que toda tela usa: nuvens e água.
-  static const clouds = ['nuvem0', 'nuvem1', 'nuvem2', 'nuvem3', 'cirro0', 'cirro1'];
+  /// O que toda tela usa: nuvens, lua e água.
+  static const clouds = ['nuvem0', 'nuvem1', 'nuvem2', 'nuvem3', 'cirro0', 'cirro1', 'lua'];
   void warmUp() {
     want(clouds);
     if (water == null && !_loading.containsKey('agua')) _loading['agua'] = Zone.root.run(_loadWater);

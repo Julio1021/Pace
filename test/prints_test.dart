@@ -163,6 +163,20 @@ Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfi
   return env;
 }
 
+/// Localização liberada e com bom sinal, como num celular já configurado.
+void _allowLocation(WidgetTester tester) {
+  final m = tester.binding.defaultBinaryMessenger;
+  const pos = {'latitude': -22.81, 'longitude': -45.19, 'timestamp': 1798440000000, 'accuracy': 5.0, 'altitude': 530.0, 'heading': 0.0, 'speed': 0.0, 'speed_accuracy': 0.5};
+  const geo = MethodChannel('flutter.baseflow.com/geolocator');
+  m.setMockMethodCallHandler(geo, (c) async => switch (c.method) { 'checkPermission' || 'requestPermission' => 3, 'isLocationServiceEnabled' => true, 'getLastKnownPosition' || 'getCurrentPosition' => pos, _ => null });
+  const up = EventChannel('flutter.baseflow.com/geolocator_updates');
+  m.setMockStreamHandler(up, MockStreamHandler.inline(onListen: (args, sink) => sink.success(pos)));
+  addTearDown(() {
+    m.setMockMethodCallHandler(geo, null);
+    m.setMockStreamHandler(up, null);
+  });
+}
+
 Future<void> _settle(WidgetTester tester) async {
   // As paisagens abrem em segundo plano.
   await tester.runAsync(() => Scenery.instance.settle());
@@ -394,6 +408,7 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('05d cada lugar da tela Correr', (tester) async {
+    _allowLocation(tester);
     final env = await _makeEnv(tester);
     final today = DateTime.now();
     for (final p in Place.values) {

@@ -181,11 +181,14 @@ class LivingSky extends StatelessWidget {
 
   /// Revoadas: desligadas onde há texto na faixa em que elas passam.
   final bool birds;
+
+  /// Nuvens grandes (sem elas, ficam só os véus altos).
+  final bool puffs;
   final SkyPart part;
 
   /// Onde termina o texto sobre o céu: nuvens e aves ficam abaixo disso.
   final double? top;
-  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true, this.part = SkyPart.all, this.top});
+  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true, this.puffs = true, this.part = SkyPart.all, this.top});
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -194,7 +197,7 @@ class LivingSky extends StatelessWidget {
           builder: (context, ready) => SceneClock(
             running: running,
             builder: (context, sec) => RepaintBoundary(
-              child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, part, top, ready, sec)),
+              child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, puffs, part, top, ready, sec)),
             ),
           ),
         ),
@@ -204,11 +207,11 @@ class LivingSky extends StatelessWidget {
 class _LivingPainter extends CustomPainter {
   final SkyInfo info;
   final double horizon;
-  final bool birds, ready;
+  final bool birds, puffs, ready;
   final SkyPart part;
   final double? top;
   final ValueListenable<double> sec;
-  _LivingPainter(this.info, this.horizon, this.birds, this.part, this.top, this.ready, this.sec) : super(repaint: sec);
+  _LivingPainter(this.info, this.horizon, this.birds, this.puffs, this.part, this.top, this.ready, this.sec) : super(repaint: sec);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -216,7 +219,7 @@ class _LivingPainter extends CustomPainter {
     canvas.clipRect(Offset.zero & size);
     if (part != SkyPart.front) {
       paintSkyLife(canvas, size, horizon, info, sec.value);
-      if (ready) paintClouds(canvas, size, horizon, info, sec.value, top: top);
+      if (ready) paintClouds(canvas, size, horizon, info, sec.value, top: top, puffs: puffs);
       if (birds) paintFlocks(canvas, size, info, sec.value, top: top ?? horizon * 0.34, bottom: horizon * 0.86);
     }
     if (part != SkyPart.back) {
@@ -230,5 +233,6 @@ class _LivingPainter extends CustomPainter {
   bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon || o.birds != birds || o.part != part || o.top != top || o.ready != ready;
 }
 
-/// Chave de repintura do céu: muda a cada 5 minutos ou com o clima.
-Object skyKey(SkyInfo i) => (i.now.millisecondsSinceEpoch ~/ 300000, i.moment, i.weather?.kind, i.weather?.hot);
+/// Chave de repintura do céu: muda a cada 5 minutos, com o clima ou quando a
+/// imagem da lua chega.
+Object skyKey(SkyInfo i) => (i.now.millisecondsSinceEpoch ~/ 300000, i.moment, i.weather?.kind, i.weather?.hot, Scenery.instance.settled('lua'));

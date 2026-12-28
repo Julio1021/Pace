@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+import '../widgets/pace_ui.dart';
 import 'birds.dart';
 import 'brush.dart';
 import 'scenery.dart';
@@ -61,13 +62,15 @@ ui.Image _snapshot(Size s, double ground, double k, void Function(Canvas g) pain
 }
 
 /// Assusta as aves da margem: cada toque levanta uma revoada.
-class FlockCall extends ValueNotifier<Offset?> {
-  FlockCall() : super(null);
+class FlockCall extends ChangeNotifier {
+  Offset? _from;
+  int _turn = -1;
 
   /// Levanta voo a partir de [from], em pontos da cena.
   void takeOff(Offset from) {
-    value = null;
-    value = from;
+    _from = from;
+    _turn++;
+    notifyListeners();
   }
 }
 
@@ -337,7 +340,6 @@ class TakeoffLayer extends StatefulWidget {
 
 class _TakeoffLayerState extends State<TakeoffLayer> with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 5200));
-  Offset _from = Offset.zero;
 
   @override
   void initState() {
@@ -355,10 +357,7 @@ class _TakeoffLayerState extends State<TakeoffLayer> with SingleTickerProviderSt
   }
 
   void _go() {
-    final f = widget.call.value;
-    if (f == null || !birdsOut(widget.sky) || MediaQuery.of(context).disableAnimations) return;
-    _from = f;
-    _c.forward(from: 0);
+    if (birdsOut(widget.sky) && motionOn(context)) _c.forward(from: 0);
   }
 
   @override
@@ -369,21 +368,22 @@ class _TakeoffLayerState extends State<TakeoffLayer> with SingleTickerProviderSt
   }
 
   @override
-  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _TakeoffPainter(widget.sky, _c, () => _from)));
+  Widget build(BuildContext context) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _TakeoffPainter(widget.sky, _c, widget.call)));
 }
 
 class _TakeoffPainter extends CustomPainter {
   final SkyInfo sky;
   final Animation<double> age;
-  final Offset Function() from;
-  _TakeoffPainter(this.sky, this.age, this.from) : super(repaint: age);
+  final FlockCall call;
+  _TakeoffPainter(this.sky, this.age, this.call) : super(repaint: age);
 
   @override
   void paint(Canvas g, Size s) {
-    if (age.value <= 0 || age.value >= 1) return;
+    final from = call._from;
+    if (from == null || age.value <= 0 || age.value >= 1) return;
     g.save();
     g.clipRect(Offset.zero & s);
-    paintTakeoff(g, s, sky, from(), age.value * 5.2);
+    paintTakeoff(g, s, sky, from, age.value * 5.2, turn: call._turn);
     g.restore();
   }
 
