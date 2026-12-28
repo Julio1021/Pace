@@ -215,7 +215,7 @@ class SheetBody extends StatelessWidget {
                     height: 5,
                     decoration: GlassDeco(GlassSpec.well(night: Pal.of(context).dark, tint: const Color(0x3351645D))),
                   ),
-                )
+                ),
               if (title != null)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 10),

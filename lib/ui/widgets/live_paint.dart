@@ -282,19 +282,21 @@ class _HoldPillState extends State<HoldPill> with SingleTickerProviderStateMixin
           _c.reverse();
         },
         onTapCancel: () => _c.reverse(),
-        child: ClipRRect(
-          borderRadius: r,
+        child: DecoratedBox(
+          decoration: GlassDeco(GlassSpec.gem(widget.color, thick: 3.5, night: true)),
           child: SizedBox(
             height: widget.height,
             child: Stack(
               fit: StackFit.expand,
               children: [
-                ColoredBox(color: widget.color),
-                AnimatedBuilder(
-                  animation: _c,
-                  builder: (context, _) => Align(
-                    alignment: Alignment.centerLeft,
-                    child: FractionallySizedBox(widthFactor: _c.value, heightFactor: 1, child: ColoredBox(color: widget.fill)),
+                ClipRRect(
+                  borderRadius: r,
+                  child: AnimatedBuilder(
+                    animation: _c,
+                    builder: (context, _) => Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(widthFactor: _c.value, heightFactor: 1, child: ColoredBox(color: widget.fill.withValues(alpha: 0.88))),
+                    ),
                   ),
                 ),
                 Center(
