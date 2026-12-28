@@ -8,7 +8,6 @@ import 'brush.dart';
 import 'noise.dart';
 import 'scenery.dart';
 import 'sky.dart';
-import 'world_paint.dart';
 
 /// Serra e mata ao longe, com o horizonte em [yH]: para cenas sem a trilha.
 void paintRange(Canvas g, Size s, double yH, SkyInfo sky) {

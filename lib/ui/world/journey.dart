@@ -27,7 +27,10 @@ class JourneyScene extends StatefulWidget {
 
   /// Altura, na cena, em que o papel começa a cobrir a trilha.
   final double anchor;
-  const JourneyScene({super.key, required this.sky, required this.stop, required this.stops, required this.pose, required this.anchor});
+
+  /// Onde termina o que vai escrito no céu: nuvens e aves ficam abaixo disso.
+  final double clear;
+  const JourneyScene({super.key, required this.sky, required this.stop, required this.stops, required this.pose, required this.anchor, required this.clear});
 
   @override
   State<JourneyScene> createState() => _JourneySceneState();
@@ -96,7 +99,7 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
               arch: 'CHEGADA',
               // À direita do nome do app, nunca atrás dele.
               body: Offset(0.90, sky.bodyAt.y),
-              clear: horizon * 0.44,
+              clear: math.max(widget.clear, horizon * 0.20),
               runner: Positioned.fill(
                 child: Stack(
                   children: [

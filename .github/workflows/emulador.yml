@@ -3,6 +3,7 @@
 #   [emulador]                      todos os cenários no Android 12
 #   [emulador: tela|mata_tudo]      só os escolhidos
 #   [emulador: atualiza]            instala o app de verdade por cima do publicado
+#   [emulador: paisagens]           fundos: memória durante o treino e volta deles
 name: Teste no emulador
 
 on:

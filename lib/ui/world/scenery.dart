@@ -24,6 +24,9 @@ class Scenery extends ChangeNotifier {
   /// Ondas do lago (null = aparelho sem suporte: a água fica parada).
   ui.FragmentProgram? water;
 
+  /// Memória ocupada agora pelas imagens abertas.
+  int get bytes => _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
+
   /// Gravando um treino com a paisagem fora da tela: nada é aberto.
   bool get resting => _resting;
   bool _resting = false;
@@ -42,14 +45,14 @@ class Scenery extends ChangeNotifier {
   static const clouds = ['nuvem0', 'nuvem1', 'nuvem2', 'nuvem3', 'cirro0', 'cirro1', 'lua'];
   void warmUp() {
     want(clouds);
-    if (water == null && !_loading.containsKey('agua')) _loading['agua'] = Zone.root.run(_loadWater);
+    if (water == null && !_missing.contains('agua') && !_loading.containsKey('agua')) _loading['agua'] = Zone.root.run(_loadWater);
   }
 
   Future<void> _loadWater() async {
     try {
       water = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
     } catch (_) {
-      // Sem ondas: o reflexo aparece parado.
+      _missing.add('agua'); // sem ondas: o reflexo aparece parado
     } finally {
       _done('agua');
     }
@@ -81,8 +84,10 @@ class Scenery extends ChangeNotifier {
   Future<void> _load(String n) async {
     try {
       final codec = await ui.instantiateImageCodecFromBuffer(await rootBundle.loadBuffer('assets/cenas/$n.webp'));
-      _open[n] = (await codec.getNextFrame()).image;
+      final image = (await codec.getNextFrame()).image;
       codec.dispose();
+      if (_resting && !clouds.contains(n)) return image.dispose(); // o treino começou enquanto ela abria
+      _open[n] = image;
       _trim();
     } catch (_) {
       _missing.add(n);
@@ -97,7 +102,7 @@ class Scenery extends ChangeNotifier {
   }
 
   void _trim() {
-    var total = _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
+    var total = bytes;
     for (final k in _open.keys.toList()) {
       if (total <= _budget) return;
       if (clouds.contains(k)) continue;
@@ -164,12 +169,12 @@ class _SceneryBuilderState extends State<SceneryBuilder> with WidgetsBindingObse
     void now() => s
       ..warmUp()
       ..want(widget.names);
+    _ready = widget.names.every(s.settled);
     if (_shown) {
       now();
-    } else if (!s.resting) {
-      _later = Timer(const Duration(seconds: 4), now);
+    } else if (!_ready && !s.resting) {
+      _later = Timer(const Duration(seconds: 4), () => s.resting ? null : now());
     }
-    _ready = widget.names.every(s.settled);
   }
 
   @override
