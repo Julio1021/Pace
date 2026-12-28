@@ -1023,6 +1023,68 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   }, skip: !_enabled);
 
+  // O que só aparece no meio do uso: treino pausado e travado, busca, ranking, dia
+  // escolhido no calendário, escolha do fantasma e diagnóstico.
+  testWidgets('73 estados do meio do caminho', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> shot(String name) => _shot(tester, '73-$name', width: 360, height: 760);
+    Future<void> tap(Finder f) async {
+      await tester.ensureVisible(f.first);
+      await _settle(tester);
+      await tester.tap(f.first);
+      await _settle(tester);
+    }
+
+    env.rec
+      ..state = RecState.paused
+      ..startTime = DateTime.now().toUtc().subtract(const Duration(minutes: 23))
+      ..distance = 4237
+      ..moving = 1306;
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen(key: ValueKey('pausa'))));
+    await shot('a-pausado');
+    env.rec.state = RecState.running;
+    await tester.pumpWidget(_wrap(env, const LiveRunScreen(key: ValueKey('trava'))));
+    await _settle(tester);
+    await tap(find.text('Bloquear'));
+    await shot('b-travado');
+    env.rec.state = RecState.idle;
+
+    await tester.pumpWidget(_wrap(env, const HomeShell()));
+    await _tab(tester, 'Histórico');
+    await tap(find.text('Mais recentes'));
+    await shot('c-ordem');
+    await tap(find.text('Mais longas'));
+    await shot('d-ranking');
+    await tap(find.byTooltip('Buscar'));
+    await tester.enterText(find.byType(TextField), 'dez');
+    await shot('e-busca');
+    await tap(find.byTooltip('Fechar busca'));
+    await tap(find.text('Calendário'));
+    await tap(find.text('23'));
+    await shot('f-dia');
+
+    await _tab(tester, 'Correr');
+    await tap(find.byKey(const ValueKey('run-settings')));
+    await tap(find.text('Fantasma'));
+    await shot('g-fantasma');
+    await tester.pumpWidget(const SizedBox());
+
+    await tester.runAsync(() => env.app.db.setKv('rec_diag', jsonEncode((env.rec.diag..reset()).toJson())));
+    await tester.pumpWidget(_wrap(env, const HomeShell(key: ValueKey('perfil'))));
+    await _tab(tester, 'Perfil');
+    await tap(find.text('Diagnóstico da gravação'));
+    await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 200)));
+    await shot('h-diagnostico');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
   // O vidro pega a cor da hora: a leitura tem de ser boa em todas.
   testWidgets('72 vidro em cada hora', (tester) async {
     final env = await _makeEnv(tester, years: true);
