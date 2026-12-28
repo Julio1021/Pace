@@ -388,7 +388,11 @@ class TrackService : Service() {
         }
         try {
             if (lm.allProviders.contains(LocationManager.GPS_PROVIDER)) {
-                lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gps, thread.looper)
+                if (Build.VERSION.SDK_INT >= 31) {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, everySecond(), Executor { h.post(it) }, gps)
+                } else {
+                    lm.requestLocationUpdates(LocationManager.GPS_PROVIDER, 1000L, 0f, gps, thread.looper)
+                }
             }
         } catch (e: Throwable) {
             event("erro", "GPS negado (${e.javaClass.simpleName})")
@@ -403,6 +407,16 @@ class TrackService : Service() {
         if (fusedOn) fused(true, again = true)
     }
 
+    /**
+     * Uma posição por segundo. O mínimo de meio segundo é a folga: sem ela o Android 14
+     * joga fora as que chegam um tiquinho antes da hora e a gravação cai para uma a cada 2 s.
+     */
+    @SuppressLint("NewApi")
+    private fun everySecond() = LocationRequest.Builder(1000L)
+        .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
+        .setMinUpdateIntervalMillis(500L)
+        .build()
+
     /** Fonte reserva do Android 12+ (junta GPS, Wi-Fi e torres): entra quando o GPS se cala. */
     @SuppressLint("MissingPermission")
     private fun fused(on: Boolean, again: Boolean = false) {
@@ -411,11 +425,7 @@ class TrackService : Service() {
             lm.removeUpdates(second)
             if (on) {
                 if (!lm.allProviders.contains(LocationManager.FUSED_PROVIDER)) return
-                val r = LocationRequest.Builder(1000L)
-                    .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
-                    .setMinUpdateIntervalMillis(1000L)
-                    .build()
-                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, r, Executor { h.post(it) }, second)
+                lm.requestLocationUpdates(LocationManager.FUSED_PROVIDER, everySecond(), Executor { h.post(it) }, second)
             }
             if (on && !fusedOn) fusedAt = SystemClock.elapsedRealtime()
             fusedOn = on
