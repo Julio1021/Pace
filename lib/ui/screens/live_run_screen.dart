@@ -18,7 +18,7 @@ import '../world/guara_rig.dart' show GuaraFace;
 import 'activity_detail_screen.dart';
 
 /// Treino em andamento, feito para ler correndo: números de placar, a borda
-/// da tela como pista (1 km = 1 volta) e controles à prova de toque acidental.
+/// da tela como a rua do quarteirão (1 km = 1 volta) e controles à prova de toque acidental.
 class LiveRunScreen extends StatefulWidget {
   const LiveRunScreen({super.key});
 
@@ -114,7 +114,7 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
             ? const Color(0xFF3B2712)
             : const Color(0xFF0F3B2D);
     final mq = MediaQuery.of(context);
-    final ring = EdgeInsets.fromLTRB(9, mq.padding.top + 4, 9, 9 + mq.padding.bottom * 0.6);
+    final ring = EdgeInsets.fromLTRB(9, mq.padding.top + 9, 9, 9 + mq.padding.bottom * 0.6);
 
     return Theme(
       data: nightTheme,
@@ -136,7 +136,7 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
                 ),
                 Positioned.fill(child: LapRing(km: rec.distance / 1000, paused: paused, inset: ring)),
                 Padding(
-                  padding: EdgeInsets.fromLTRB(ring.left + 21, ring.top + 17, ring.right + 21, ring.bottom + 24),
+                  padding: EdgeInsets.fromLTRB(ring.left + 21, ring.top + 20, ring.right + 21, ring.bottom + 24),
                   child: Column(
                     children: [
                       _TopBar(

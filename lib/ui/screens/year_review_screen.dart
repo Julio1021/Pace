@@ -208,7 +208,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             title: day,
             after: 'Quase sempre de ${YearReview.dayParts[r.favoriteDayPart]}.',
           ),
-          art: (a) => LanesArt(s, a),
+          art: (a) => AvenueArt(s, a),
         ),
         if (r.longest != null)
           _Part(

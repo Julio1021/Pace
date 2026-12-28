@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Paleta do PACE: a pista (menta), a noite do estádio (verde quase preto),
-/// o papel (cinza-esverdeado claro) e o laranja do Guará, usado só para
-/// marcar "você, agora": posição na pista, dia de hoje, pausa.
+/// Paleta do PACE: a menta da faixa do Guará, a noite (verde quase preto), o
+/// papel (cinza-esverdeado claro) e o laranja do pelo dele, usado só para
+/// correr e marcar "você, agora": posição no caminho, dia de hoje, pausa.
 class PaceColors {
   static const mint = Color(0xFF12B886);
 

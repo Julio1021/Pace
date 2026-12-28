@@ -19,15 +19,16 @@ import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/route_widgets.dart';
 import '../widgets/scene_scroll.dart';
-import '../widgets/week_track.dart';
+import '../widgets/week_road.dart';
 import '../world/sky_now.dart';
 import 'activity_detail_screen.dart';
 import 'import_screen.dart';
 import 'plans_screen.dart';
 import 'year_review_screen.dart';
 
-/// Início: o estádio na hora de agora, com a semana virando uma volta na
-/// pista; por baixo, uma folha com a semana, o mês e o último treino.
+/// Início: o bairro na hora de agora, com a semana virando um caminho da porta
+/// de casa até a chegada; por baixo, uma folha com a semana, o mês e o último
+/// treino.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -39,7 +40,7 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
-  final _scene = GlobalKey<WeekTrackState>();
+  final _scene = GlobalKey<WeekRoadState>();
 
   static String _greeting(DateTime now) {
     if (now.hour >= 4 && now.hour < 12) return 'Bom dia';
@@ -58,24 +59,21 @@ class _HomeScreenState extends State<HomeScreen> {
     final from = Periods.weekStart(now);
     final runs = Periods.between(app.activities, from, DateTime(from.year, from.month, from.day + 7)).toList()
       ..sort((a, b) => a.start.compareTo(b.start));
-    var sum = 0.0;
-    final marks = [for (final a in runs) sum += a.distanceM / 1000];
 
     return Scaffold(
       body: LayoutBuilder(builder: (context, c) {
-        final layout = WeekTrackLayout(c.maxWidth, MediaQuery.paddingOf(context).top);
+        final layout = WeekRoadLayout(c.maxWidth, MediaQuery.paddingOf(context).top);
         return SceneScroll(
           sceneHeight: layout.height,
           sheetTop: layout.sheetTop,
           onRefresh: app.reload,
           onTapScene: (at) => _scene.currentState?.tapAt(at),
-          scene: WeekTrack(
+          scene: WeekRoad(
             key: _scene,
             sky: skyNow(app, now).sky,
             layout: layout,
             km: week.distanceM / 1000,
             goalKm: goal,
-            marks: marks,
             pose: mood.pose,
             format: (v) => v < 0.05 ? '0' : Fmt.km(v * 1000, decimals: 1),
             caption: goal > 0 ? 'de ${Fmt.kmShort(goal * 1000)} km' : 'km',
@@ -159,7 +157,7 @@ class _Mood {
     final days = last == null ? 0 : now.toUtc().difference(last.start).inDays;
     final name = first.isEmpty ? '' : ', $first';
     if (last == null) {
-      return _Mood(GuaraPose.ready, ['Prontos$name? A primeira volta é nossa!', 'Comece leve: dá para conversar correndo.'], callsToRun: true);
+      return _Mood(GuaraPose.ready, ['Prontos$name? A primeira corrida é nossa!', 'Comece leve: dá para conversar correndo.'], callsToRun: true);
     }
     if (h >= 22 || h < 4) {
       return const _Mood(GuaraPose.sleep, [
@@ -200,7 +198,7 @@ class _FirstRun extends StatelessWidget {
       children: [
         LayoutBuilder(builder: (context, c) {
           final title = wideStyle(22, color: p.ink);
-          return Text(balanceLines('Sua primeira volta começa aqui', title, c.maxWidth, MediaQuery.textScalerOf(context)), style: title);
+          return Text(balanceLines('Sua primeira corrida começa aqui', title, c.maxWidth, MediaQuery.textScalerOf(context)), style: title);
         }),
         const SizedBox(height: 8),
         Text(
@@ -276,7 +274,7 @@ class _Sheet extends StatelessWidget {
   }
 }
 
-/// O que falta para fechar a volta, dito como um treinador diria.
+/// O que falta para chegar à meta, dito como um treinador diria.
 class _GoalSentence extends StatelessWidget {
   final AppState app;
   final DateTime now;
@@ -292,11 +290,11 @@ class _GoalSentence extends StatelessWidget {
     final String lead, rest;
     if (goal <= 0) {
       lead = 'Sem meta para a semana.';
-      rest = 'Toque para escolher quantos quilômetros valem uma volta.';
+      rest = 'Toque para escolher até onde o caminho vai.';
     } else if (left <= 0.049) {
       lead = 'Meta da semana batida.';
       final over = km - goal;
-      rest = over >= 0.1 ? 'Você passou ${Fmt.kmShort(over * 1000)} km da linha de chegada.' : 'Volta completa, na medida.';
+      rest = over >= 0.1 ? 'Você passou ${Fmt.kmShort(over * 1000)} km da linha de chegada.' : 'Chegou na medida.';
     } else {
       lead = 'Faltam ${Fmt.kmShort(left * 1000)} km.';
       // Quantas corridas do seu tamanho habitual fecham a semana.
@@ -409,7 +407,7 @@ class _WeekBars extends StatelessWidget {
   }
 }
 
-/// Três números que a pista e o último treino não mostram.
+/// Três números que o caminho e o último treino não mostram.
 class _MonthFigures extends StatelessWidget {
   final AppState app;
   final DateTime now;

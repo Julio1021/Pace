@@ -17,12 +17,12 @@ import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
+import '../world/hood.dart';
+import '../world/hood_scene.dart';
 import '../world/sky_now.dart';
-import '../world/world_paint.dart';
-import '../world/world_scene.dart';
 import 'activity_detail_screen.dart';
 
-/// Recordes: o placar do estádio com os melhores tempos; na folha, a história
+/// Recordes: o painel da praça com os melhores tempos; na folha, a história
 /// da distância escolhida e os outros marcos.
 class RecordsScreen extends StatefulWidget {
   const RecordsScreen({super.key});
@@ -55,8 +55,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
         final top = MediaQuery.paddingOf(context).top;
         final boardTop = top + 58;
         final boardH = row * EffortDistance.all.length + 18;
-        final horizon = boardTop + boardH + 54;
-        final sheetTop = horizon + 34;
+        // O painel fica de pé na calçada da praça, com o bairro ao fundo.
+        const guara = 58.0, unit = guara / 99;
+        final ground = boardTop + boardH + 66;
+        final sheetTop = ground + Hood.walk * unit + 14;
         return SceneScroll(
           inTabs: false,
           sceneHeight: sheetTop + 46,
@@ -73,22 +75,21 @@ class _RecordsScreenState extends State<RecordsScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: StillScene(
-                    sceneKey: (skyKey(sky), boardH.round()),
-                    paint: (g, s) {
-                      paintSky(g, s, horizon, sky, body: Offset(s.width * 0.80, top + 34));
-                      paintSerra(g, s, horizon, sky);
-                      paintField(g, s, horizon, sky.look);
-                      // Pés do placar.
-                      for (final x in [0.17, 0.83]) {
-                        g.drawRect(Rect.fromLTRB(s.width * x - 5, boardTop + boardH - 6, s.width * x + 5, horizon + 14), Paint()..color = const Color(0xFF0B2019));
-                        g.drawOval(Rect.fromCenter(center: Offset(s.width * x, horizon + 14), width: 30, height: 7), Paint()..color = const Color(0x4006201A));
-                      }
-                    },
+                  child: HoodScene(
+                    sky: sky,
+                    horizon: ground - 26,
+                    ground: ground,
+                    scale: unit,
+                    cam: () => 398,
+                    body: Offset(0.80, (top + 34) / (ground - 26)),
                   ),
                 ),
-                Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),
-                Positioned(left: c.maxWidth * 0.46, top: horizon + 20 - 56 * 170 / 160, child: Guara(pose: fresh ? GuaraPose.celebrate : GuaraPose.idle, size: 56)),
+                Positioned.fill(child: CustomPaint(painter: _PostsPainter(boardTop + boardH - 6, ground + 12 * unit))),
+                Positioned(
+                  left: c.maxWidth * 0.46,
+                  top: ground + Hood.feet * unit + guara * 0.045 - guara * 170 / 160,
+                  child: Guara(pose: fresh ? GuaraPose.celebrate : GuaraPose.idle, size: guara),
+                ),
               ],
             ),
           ),
@@ -211,6 +212,23 @@ class _RecordsScreenState extends State<RecordsScreen> {
       ],
     );
   }
+}
+
+/// Pés do painel, da base dele até a calçada.
+class _PostsPainter extends CustomPainter {
+  final double top, foot;
+  _PostsPainter(this.top, this.foot);
+
+  @override
+  void paint(Canvas g, Size s) {
+    for (final x in const [0.17, 0.83]) {
+      g.drawOval(Rect.fromCenter(center: Offset(s.width * x, foot), width: 30, height: 7), Paint()..color = const Color(0x4006201A));
+      g.drawRect(Rect.fromLTRB(s.width * x - 5, top, s.width * x + 5, foot), Paint()..color = const Color(0xFF0B2019));
+    }
+  }
+
+  @override
+  bool shouldRepaint(_PostsPainter o) => o.top != top || o.foot != foot;
 }
 
 /// O placar: uma linha por distância, com o tempo em placas.

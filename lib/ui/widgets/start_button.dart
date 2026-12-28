@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'pace_ui.dart';
 
-/// Botão de largada: um disco de pista. As raias em volta mostram a volta da
-/// semana; uma onda discreta chama para o toque.
+/// Botão de largada: uma rotatória no meio da rua. A faixa em volta mostra
+/// quanto da semana já foi; uma onda discreta chama para o toque.
 class StartButton extends StatefulWidget {
   final VoidCallback? onTap;
 
@@ -137,24 +137,28 @@ class _DiscPainter extends CustomPainter {
       ..color = const Color(0x5204231A)
       ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 12));
     g.drawCircle(c, r, Paint()..color = Colors.white);
-    g.drawCircle(c, r - 6, Paint()..color = PaceColors.mint);
-    final lane = Paint()
+    g.drawCircle(c, r - 6, Paint()..color = const Color(0xFF3B4A51));
+    final ring = Rect.fromCircle(center: c, radius: r - 17);
+    // Faixa tracejada da rotatória.
+    final dash = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.1
-      ..color = Colors.white.withValues(alpha: 0.55);
-    for (final k in const [14.5, 23.0]) {
-      g.drawCircle(c, r - k, lane);
+      ..strokeWidth = 2
+      ..color = Colors.white.withValues(alpha: 0.78);
+    const n = 24;
+    for (var i = 0; i < n; i++) {
+      g.drawArc(ring, 2 * math.pi * (i + 0.22) / n, 2 * math.pi * 0.56 / n, false, dash);
     }
     if (progress > 0) {
       g.drawArc(
-        Rect.fromCircle(center: c, radius: r - 18.75),
+        ring,
         -math.pi / 2,
         2 * math.pi * progress,
         false,
         Paint()
           ..style = PaintingStyle.stroke
+          ..strokeCap = progress < 1 ? StrokeCap.round : StrokeCap.butt
           ..strokeWidth = 8.5
-          ..color = Colors.white,
+          ..color = PaceColors.mintBright,
       );
     }
     g.drawCircle(c, r - 28, Paint()..color = PaceColors.go);

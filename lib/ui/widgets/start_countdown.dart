@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -8,13 +7,13 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
 import '../world/guara_rig.dart';
+import '../world/hood.dart';
+import '../world/hood_scene.dart';
 import '../world/noise.dart';
 import '../world/sky.dart';
-import '../world/world_paint.dart';
-import '../world/world_scene.dart';
 import 'pace_ui.dart';
 
-/// Contagem 3, 2, 1 na linha de largada; um toque cancela. Devolve true se
+/// Contagem 3, 2, 1 na calçada de casa; um toque cancela. Devolve true se
 /// completou.
 Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky}) async {
   final r = await showGeneralDialog<bool>(
@@ -86,32 +85,29 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
         color: PaceColors.bgDark,
         child: LayoutBuilder(builder: (context, c) {
           final h = c.maxHeight, w = c.maxWidth;
-          final yH = h * 0.60;
+          final unit = w / 360 * 1.7;
+          final ground = h * 0.74 - 24, yH = ground - 62;
           return Stack(
             alignment: Alignment.center,
             children: [
               Positioned.fill(
-                child: StillScene(
-                  sceneKey: (skyKey(sky), 'largada'),
-                  paint: (g, s) {
-                    paintSky(g, s, yH, sky);
-                    paintSerra(g, s, yH, sky);
-                    paintField(g, s, yH, sky.look);
-                    paintSideTrack(g, s, yH + 34, sky.look, startLine: true);
-                    // Escurece um pouco o céu para o número saltar.
-                    g.drawRect(
-                      Rect.fromLTWH(0, 0, s.width, yH),
-                      Paint()
-                        ..shader = ui.Gradient.linear(Offset.zero, Offset(0, yH), [const Color(0x8C041510), const Color(0x26041510)]),
-                    );
-                  },
+                child: HoodScene(
+                  sky: sky,
+                  horizon: yH,
+                  ground: ground,
+                  scale: unit,
+                  cam: () => 296,
+                  weight: 0.62,
+                  birds: false,
                 ),
               ),
+              // Linha de largada riscada no chão.
+              Positioned.fill(child: CustomPaint(painter: _StartLinePainter(ground, unit))),
               Positioned(
                 left: 0,
                 right: 0,
                 top: 0,
-                height: yH,
+                height: ground - 96 * unit * 0.62,
                 child: Center(
                   child: AnimatedSwitcher(
                     duration: Duration(milliseconds: motion ? 300 : 0),
@@ -123,13 +119,13 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
                     child: Text(
                       _n == 0 ? 'Bora!' : '$_n',
                       key: ValueKey(_n),
-                      style: _n == 0 ? wideStyle(68, color: Colors.white) : numStyle(math.min(300, w * 0.8), color: Colors.white, height: 0.9),
+                      style: _n == 0 ? wideStyle(68, color: Colors.white) : numStyle(math.min(280, math.min(w * 0.76, ground * 0.52)), color: Colors.white, height: 0.9),
                     ),
                   ),
                 ),
               ),
               Positioned.fill(
-                child: CustomPaint(painter: _RunnerPainter(_sec, () => _goAt, yH + 34, h, motion)),
+                child: CustomPaint(painter: _RunnerPainter(_sec, () => _goAt, ground + Hood.feet * unit, unit * 0.62, motion)),
               ),
               Positioned(
                 left: 24,
@@ -146,20 +142,43 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
   }
 }
 
+class _StartLinePainter extends CustomPainter {
+  final double ground, unit;
+  _StartLinePainter(this.ground, this.unit);
+
+  @override
+  void paint(Canvas g, Size s) {
+    // Atravessa a calçada, inclinada pela perspectiva.
+    final x = s.width * 0.47;
+    g.drawPath(
+      Path()
+        ..moveTo(x + 8 * unit, ground + 1)
+        ..lineTo(x + 10.6 * unit, ground + 1)
+        ..lineTo(x - 7 * unit, ground + Hood.walk * unit)
+        ..lineTo(x - 11 * unit, ground + Hood.walk * unit)
+        ..close(),
+      Paint()..color = Colors.white.withValues(alpha: 0.92),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_StartLinePainter o) => o.ground != ground || o.unit != unit;
+}
+
 class _RunnerPainter extends CustomPainter {
   final ValueNotifier<double> sec;
   final double Function() goAt;
-  final double top, bottom;
+
+  /// Linha dos pés e escala do desenho.
+  final double feet, scale;
   final bool motion;
-  _RunnerPainter(this.sec, this.goAt, this.top, this.bottom, this.motion) : super(repaint: sec);
+  _RunnerPainter(this.sec, this.goAt, this.feet, this.scale, this.motion) : super(repaint: sec);
 
   @override
   void paint(Canvas g, Size s) {
     final t = sec.value;
     final since = t - goAt();
-    final scale = s.width / 360 * 1.05;
-    final y = top + (bottom - top) * 0.42;
-    var x = s.width * 0.27;
+    var x = s.width * 0.29;
     GuaraState st;
     if (since < 0 || !motion) {
       st = GuaraState.ready(t / 0.85);
@@ -169,7 +188,7 @@ class _RunnerPainter extends CustomPainter {
       x += s.width * 1.25 * since * since * 1.7;
     }
     g.save();
-    g.translate(x, y);
+    g.translate(x, feet);
     g.scale(scale);
     paintGuara(g, st, shadow: const Color(0x4004160F));
     g.restore();

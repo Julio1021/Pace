@@ -5,8 +5,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'pace_ui.dart';
 
-/// A borda da tela é a pista: cada quilômetro é uma volta. O ponto laranja é
-/// você; ao fechar o quilômetro, a volta inteira acende.
+/// A borda da tela é a rua em volta do quarteirão: cada quilômetro é uma volta.
+/// O ponto laranja é você; ao fechar o quilômetro, a volta inteira acende. A
+/// placa no alto diz em que quilômetro você está.
 class LapRing extends StatelessWidget {
   /// Distância em quilômetros.
   final double km;
@@ -61,7 +62,7 @@ class LapRingPainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = w
       ..color = c;
-    g.drawPath(mid, stroke(const Color(0xFF143A2E), width));
+    g.drawPath(mid, stroke(const Color(0xFF26363A), width));
 
     final m = mid.computeMetrics().first;
     // A volta que acabou de fechar some aos poucos.
@@ -78,24 +79,37 @@ class LapRingPainter extends CustomPainter {
     }
     if (p > 0) g.drawPath(m.extractPath(0, m.length * p), fill);
 
-    for (final (d, a, w) in const [(0.0, 0.34, 1.2), (4.4, 0.16, 0.8), (8.6, 0.16, 0.8), (width, 0.34, 1.2)]) {
-      g.drawPath(_path(s, d), stroke(Colors.white.withValues(alpha: a), w));
+    // Faixa tracejada no meio da rua e o meio-fio dos dois lados.
+    final n = (m.length / 24).round(), pitch = m.length / n;
+    final dash = stroke(Colors.white.withValues(alpha: 0.50), 1.5);
+    for (var i = 0; i < n; i++) {
+      final a = pitch * (i + 0.5);
+      g.drawPath(m.extractPath(a, a + pitch * 0.48), a < m.length * p ? (stroke(PaceColors.bgDark.withValues(alpha: 0.34), 1.5)) : dash);
     }
-    // Linha de chegada quadriculada.
-    final x = s.width / 2 - 6;
-    for (var i = 0; i < 3; i++) {
-      for (var k = 0; k < 4; k++) {
-        g.drawRect(
-          Rect.fromLTWH(x + i * 4, inset.top + k * width / 4, 4, width / 4),
-          Paint()..color = (i + k).isOdd ? Colors.white : PaceColors.bgDark,
-        );
-      }
+    for (final d in const [0.0, width]) {
+      g.drawPath(_path(s, d), stroke(Colors.white.withValues(alpha: 0.30), 1.2));
     }
     final at = m.getTangentForOffset(m.length * p)?.position;
     if (at != null) {
       g.drawCircle(at, 11, Paint()..color = Colors.white);
       g.drawCircle(at, 7.6, Paint()..color = paused ? const Color(0xFF5E7A70) : PaceColors.you);
     }
+    // Placa do quilômetro em curso.
+    final tp = TextPainter(
+      text: TextSpan(children: [
+        TextSpan(text: 'km ', style: const TextStyle(fontFamily: kTextFont, fontSize: 11.5, fontWeight: FontWeight.w600, color: Colors.white)),
+        TextSpan(text: '${km.floor() + 1}', style: numStyle(17, color: Colors.white)),
+      ]),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final board = RRect.fromRectAndRadius(
+      Rect.fromCenter(center: Offset(s.width / 2, inset.top + width / 2), width: tp.width + 18, height: 23),
+      const Radius.circular(6),
+    );
+    g.drawRRect(board.inflate(1.8), Paint()..color = Colors.white);
+    g.drawRRect(board, Paint()..color = paused ? const Color(0xFF5E7A70) : const Color(0xFF0B7A57));
+    tp.paint(g, board.center - Offset(tp.width / 2, tp.height / 2));
+    tp.dispose();
   }
 
   @override

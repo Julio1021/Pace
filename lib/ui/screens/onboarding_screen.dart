@@ -217,7 +217,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           resizeToAvoidBottomInset: false,
           backgroundColor: PaceColors.bgLight,
           body: LayoutBuilder(builder: (context, c) {
-            // A pista termina onde o papel começa; se o papel cresce (ou o
+            // A rua termina onde o papel começa; se o papel cresce (ou o
             // teclado sobe), a paisagem sobe junto.
             final anchor = c.maxHeight - 190;
             return Stack(

@@ -27,12 +27,17 @@ import '../widgets/settings.dart';
 import '../widgets/start_button.dart';
 import '../widgets/start_countdown.dart';
 import '../widgets/voice_every.dart';
+import '../world/front.dart';
+import '../world/ink.dart';
 import '../world/sky_now.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
 import 'live_run_screen.dart';
 
-/// Preparação do treino: você na linha de largada, com a reta à frente e o
+/// Cenário da largada.
+enum _Place { street, park, road }
+
+/// Preparação do treino: a rua (ou o parque, no fim de semana) à sua frente e o
 /// botão embaixo. Permissões, sinal de GPS e opções ficam à mão.
 class RunSetupScreen extends StatefulWidget {
   /// Se a aba está visível (liga a prévia do GPS só quando necessário).
@@ -751,7 +756,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       }
     }
 
-    final bike = app.sport == Sport.bike;
+    final place = app.sport == Sport.bike ? _Place.road : (now.weekday >= DateTime.saturday ? _Place.park : _Place.street);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBars(lightStatus: true, nav: Pal.of(context).card),
       child: Scaffold(
@@ -761,22 +766,32 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           return Stack(
             children: [
               Positioned.fill(
+                child: StillScene(
+                  sceneKey: (skyKey(sky), horizon.round()),
+                  paint: (g, s) {
+                    paintSky(g, s, horizon, sky);
+                    paintSerra(g, s, horizon, sky);
+                    paintField(g, s, horizon, sky.look);
+                  },
+                ),
+              ),
+              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active, part: SkyPart.back)),
+              // Rua nos dias úteis, parque no fim de semana, estrada no pedal.
+              Positioned.fill(
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
                   child: StillScene(
-                    key: ValueKey(bike),
-                    sceneKey: (skyKey(sky), bike, horizon.round()),
-                    paint: (g, s) {
-                      paintSky(g, s, horizon, sky);
-                      paintSerra(g, s, horizon, sky);
-                      paintField(g, s, horizon, sky.look);
-                      bike ? paintRoad(g, s, horizon, sky.look) : paintStraight(g, s, horizon, sky.look);
-                      paintPoles(g, s, horizon, sky.look);
+                    key: ValueKey(place),
+                    sceneKey: (skyKey(sky), place, horizon.round()),
+                    paint: (g, s) => switch (place) {
+                      _Place.street => paintStreetFront(g, s, horizon, Ink(g, sky.look)),
+                      _Place.park => paintParkFront(g, s, horizon, Ink(g, sky.look)),
+                      _Place.road => paintRoadFront(g, s, horizon, Ink(g, sky.look)),
                     },
                   ),
                 ),
               ),
-              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active)),
+              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active, part: SkyPart.front)),
               SafeArea(
                 bottom: false,
                 child: LayoutBuilder(

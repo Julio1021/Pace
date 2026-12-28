@@ -57,7 +57,7 @@ class SkyLook {
   /// Serra dos anos (Evolução): o ano mais antigo e o mais novo.
   final Color far, near;
 
-  /// Gramado e a faixa de corte mais clara.
+  /// Gramado e um tom mais claro dele.
   final Color grass, grass2;
 
   /// Névoa, nuvens e luz rasante.
@@ -67,8 +67,11 @@ class SkyLook {
   /// 0 = dia, 1 = noite (estrelas).
   final double night;
 
-  /// Refletores acesos.
+  /// Postes e janelas acesos.
   final double lights;
+
+  /// Luz da hora sobre as cores do bairro (branco = pleno dia).
+  final Color light;
 
   const SkyLook({
     required this.top,
@@ -85,6 +88,7 @@ class SkyLook {
     required this.cloud,
     required this.night,
     required this.lights,
+    required this.light,
   });
 
   static SkyLook lerp(SkyLook a, SkyLook b, double t) {
@@ -105,6 +109,7 @@ class SkyLook {
       cloud: d(a.cloud, b.cloud),
       night: d(a.night, b.night),
       lights: d(a.lights, b.lights),
+      light: c(a.light, b.light),
     );
   }
 
@@ -114,42 +119,42 @@ class SkyLook {
       sun: Color(0xFFEAF1E2), glow: 0.28,
       ridge: Color(0xFF0E2531), far: Color(0xFF4A7482), near: Color(0xFF0A2329),
       grass: Color(0xFF164A3F), grass2: Color(0xFF1B5548),
-      mist: Color(0xFF4D8089), cloud: 0.10, night: 1, lights: 1,
+      mist: Color(0xFF4D8089), cloud: 0.10, night: 1, lights: 1, light: Color(0xFF6180A8),
     ),
     SkyMoment.aurora: SkyLook(
       top: Color(0xFF28406F), mid: Color(0xFFA8748F), low: Color(0xFFF7B98C),
       sun: Color(0xFFFFB26B), glow: 0.8,
       ridge: Color(0xFF2F4468), far: Color(0xFFBE8F94), near: Color(0xFF22324F),
       grass: Color(0xFF2F7463), grass2: Color(0xFF37806D),
-      mist: Color(0xFFF0B79B), cloud: 0.40, night: 0.45, lights: 0.6,
+      mist: Color(0xFFF0B79B), cloud: 0.40, night: 0.45, lights: 0.6, light: Color(0xFFBDA8CC),
     ),
     SkyMoment.sunrise: SkyLook(
       top: Color(0xFF3F74AE), mid: Color(0xFFA4C6D4), low: Color(0xFFFBE0B4),
       sun: Color(0xFFFFE0A0), glow: 0.85,
       ridge: Color(0xFF3E6E8C), far: Color(0xFFA9B4AC), near: Color(0xFF2F6172),
       grass: Color(0xFF43977A), grass2: Color(0xFF4FA485),
-      mist: Color(0xFFFFF0D6), cloud: 0.44, night: 0, lights: 0,
+      mist: Color(0xFFFFF0D6), cloud: 0.44, night: 0, lights: 0, light: Color(0xFFFFF2DB),
     ),
     SkyMoment.day: SkyLook(
       top: Color(0xFF2B78B8), mid: Color(0xFF7EBCE2), low: Color(0xFFE0F0EC),
       sun: Color(0xFFFFF6D6), glow: 0.7,
       ridge: Color(0xFF35798F), far: Color(0xFF8FB9C1), near: Color(0xFF1F6470),
       grass: Color(0xFF3FA57F), grass2: Color(0xFF4BB28B),
-      mist: Color(0xFFFFFFFF), cloud: 0.55, night: 0, lights: 0,
+      mist: Color(0xFFFFFFFF), cloud: 0.55, night: 0, lights: 0, light: Color(0xFFFFFFFF),
     ),
     SkyMoment.sunset: SkyLook(
       top: Color(0xFF3A4684), mid: Color(0xFFC8737C), low: Color(0xFFFFBE85),
       sun: Color(0xFFFFA35C), glow: 0.95,
       ridge: Color(0xFF3F3F6E), far: Color(0xFFCF8F86), near: Color(0xFF3A3560),
       grass: Color(0xFF3C7A66), grass2: Color(0xFF458672),
-      mist: Color(0xFFF7B595), cloud: 0.50, night: 0.12, lights: 0.25,
+      mist: Color(0xFFF7B595), cloud: 0.50, night: 0.12, lights: 0.25, light: Color(0xFFE6B8B3),
     ),
     SkyMoment.dusk: SkyLook(
       top: Color(0xFF1B2150), mid: Color(0xFF7C4474), low: Color(0xFFF08F6E),
       sun: Color(0xFFFF8A52), glow: 0.75,
       ridge: Color(0xFF2A2A55), far: Color(0xFFB06A78), near: Color(0xFF201F47),
       grass: Color(0xFF22564C), grass2: Color(0xFF296256),
-      mist: Color(0xFFC97F86), cloud: 0.35, night: 0.7, lights: 0.9,
+      mist: Color(0xFFC97F86), cloud: 0.35, night: 0.7, lights: 0.9, light: Color(0xFF9987B3),
     ),
   };
 }
@@ -223,8 +228,9 @@ class SkyInfo {
       mist: Color.lerp(l.mist, wet ? const Color(0xFFAEB8C4) : const Color(0xFFE6EBF0), o * (1 - 0.6 * l.night))!,
       cloud: math.max(l.cloud, o <= 0 ? 0.0 : (0.35 + 0.4 * o) * (1 - 0.55 * l.night)),
       night: l.night,
-      // Com o tempo fechado o estádio acende as luzes mesmo de dia.
+      // Com o tempo fechado as luzes da rua acendem mesmo de dia.
       lights: math.max(l.lights, w.wet || w.kind == WeatherKind.fog ? 0.55 : 0.0),
+      light: Color.lerp(l.light, Color.from(alpha: 1, red: l.light.r * 0.70, green: l.light.g * 0.76, blue: l.light.b * 0.84), o)!,
     );
     return SkyInfo(now, sun, moment, nl, w);
   }

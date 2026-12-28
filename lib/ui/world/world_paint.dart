@@ -7,9 +7,9 @@ import '../../services/weather.dart';
 import 'noise.dart';
 import 'sky.dart';
 
-/// Peças do cenário do PACE: o céu da hora, a Serra no horizonte, o gramado
-/// e os refletores do estádio. Cada função pinta uma camada; as telas
-/// combinam as que precisam.
+/// Peças do cenário do PACE: o céu da hora, a Serra no horizonte e o campo no
+/// pé dela. Cada função pinta uma camada; as telas combinam as que precisam. A
+/// rua e o parque ficam em hood.dart.
 
 Color mixC(Color a, Color b, double t) => Color.lerp(a, b, t.clamp(0.0, 1.0))!;
 
@@ -174,200 +174,6 @@ void paintField(Canvas g, Size s, double yH, SkyLook l) {
   }
 }
 
-void _lamp(Canvas g, Offset c, double w, double h, double power, Color body) {
-  g.drawRRect(RRect.fromRectAndRadius(Rect.fromCenter(center: c, width: w, height: h), Radius.circular(h * 0.18)), Paint()..color = body);
-  if (power < 0.1) return;
-  final glow = w * 0.42;
-  for (var r = 0; r < 2; r++) {
-    for (var k = 0; k < 4; k++) {
-      final o = Offset(c.dx - w * 0.345 + k * w * 0.23, c.dy - h * 0.22 + r * h * 0.44);
-      g.drawCircle(
-        o,
-        glow,
-        Paint()..shader = _halo(o, glow, [const Color(0xFFECFFF5).withValues(alpha: 0.72 * power), const Color(0x00ECFFF5)]),
-      );
-      g.drawCircle(o, math.max(0.5, h * 0.125), Paint()..color = const Color(0xFFFBFFF8).withValues(alpha: 0.4 + 0.6 * power));
-    }
-  }
-}
-
-/// Dois refletores nas pontas, com os fachos cruzando o gramado (Início).
-void paintFloods(Canvas g, Size s, double yH, SkyLook l) {
-  final n = l.lights, w = s.width;
-  if (n < 0.1) return;
-  final dark = mixC(l.ridge, Colors.black, 0.25);
-  for (final right in const [false, true]) {
-    final x = right ? w * 0.955 : w * 0.045, y = yH - w * 0.27;
-    final d = right ? -1.0 : 1.0;
-    final beam = Path()
-      ..moveTo(x - d * 4, y - 3)
-      ..lineTo(x + d * w * 0.18, yH + w * 0.50)
-      ..lineTo(x + d * w * 0.98, yH + w * 0.42)
-      ..lineTo(x + d * 4, y + 3)
-      ..close();
-    g.drawPath(
-      beam,
-      Paint()
-        ..shader = ui.Gradient.linear(
-          Offset(x, y),
-          Offset(x + d * w * 0.42, yH + w * 0.42),
-          [const Color(0xFFE2FFF0).withValues(alpha: 0.26 * n), const Color(0x00E2FFF0)],
-        ),
-    );
-    g.drawLine(
-      Offset(x, y),
-      Offset(x, yH + 8),
-      Paint()
-        ..color = dark
-        ..strokeWidth = 2.2,
-    );
-    _lamp(g, Offset(x, y - 2), 22, 12, n, dark);
-  }
-}
-
-/// Postes ao longo da reta, diminuindo até o horizonte (Correr).
-void paintPoles(Canvas g, Size s, double yH, SkyLook l) {
-  final w = s.width, h = s.height, cx = w / 2;
-  final dark = mixC(l.ridge, const Color(0xFF0A1414), 0.35);
-  for (final k in const [0.105, 0.21, 0.42]) {
-    for (final d in const [-1.0, 1.0]) {
-      final x = cx + d * w * 1.12 * k, foot = yH + (h - yH) * k * 0.62, tall = w * 1.05 * k;
-      g.drawLine(
-        Offset(x, foot),
-        Offset(x, foot - tall),
-        Paint()
-          ..color = dark
-          ..strokeWidth = math.max(0.7, 5 * k),
-      );
-      _lamp(g, Offset(x, foot - tall - 10 * k), 46 * k, 20 * k, l.lights, dark);
-    }
-  }
-}
-
-/// Reta de largada em primeira pessoa: seis raias até o ponto de fuga.
-void paintStraight(Canvas g, Size s, double yH, SkyLook l) {
-  final w = s.width, h = s.height, cx = w / 2, vy = yH + 1;
-  final half = w * 0.98;
-  double at(double u, double y) => cx + u * half * (y - vy) / (h - vy);
-  _mowing(g, w, h, vy, l);
-  final n = l.night;
-  final bed = Path()
-    ..moveTo(at(-0.92, h), h)
-    ..lineTo(cx - 1.2, vy)
-    ..lineTo(cx + 1.2, vy)
-    ..lineTo(at(0.92, h), h)
-    ..close();
-  g.drawPath(
-    bed,
-    Paint()
-      ..shader = _vertical(vy, h, [
-        mixC(mixC(const Color(0xFF0E9F73), l.mist, 0.45), l.grass, 0.25 * n),
-        mixC(const Color(0xFF12A87C), const Color(0xFF0A5C47), 0.5 * n),
-        mixC(const Color(0xFF1CC794), const Color(0xFF0D7F60), 0.62 * n),
-      ], const [0, 0.25, 1]),
-  );
-  for (var i = 0; i <= 6; i++) {
-    final u = -0.92 + i * 1.84 / 6;
-    final edge = i == 0 || i == 6;
-    final t = edge ? 0.018 : 0.011;
-    g.drawPath(
-      Path()
-        ..moveTo(at(u - t, h), h)
-        ..lineTo(cx - 0.25, vy)
-        ..lineTo(cx + 0.25, vy)
-        ..lineTo(at(u + t, h), h)
-        ..close(),
-      Paint()..color = Colors.white.withValues(alpha: edge ? 0.95 : 0.78),
-    );
-  }
-  _pool(g, s, vy, l);
-}
-
-/// Estrada para o pedal: asfalto, faixa amarela tracejada e acostamento.
-void paintRoad(Canvas g, Size s, double yH, SkyLook l) {
-  final w = s.width, h = s.height, cx = w / 2, vy = yH + 1;
-  final half = w * 0.98;
-  double at(double u, double y) => cx + u * half * (y - vy) / (h - vy);
-  _mowing(g, w, h, vy, l);
-  final n = l.night;
-  Path strip(double a, double b) => Path()
-    ..moveTo(at(a, h), h)
-    ..lineTo(cx + a * 1.3, vy)
-    ..lineTo(cx + b * 1.3, vy)
-    ..lineTo(at(b, h), h)
-    ..close();
-  g.drawPath(strip(-0.90, 0.90), Paint()..shader = _vertical(vy, h, [mixC(const Color(0xFF7C8D8B), l.mist, 0.35), mixC(const Color(0xFF55666A), const Color(0xFF17262A), 0.7 * n), mixC(const Color(0xFF3E4F54), const Color(0xFF101C1F), 0.7 * n)], const [0, 0.3, 1]));
-  for (final (a, b) in const [(-0.86, -0.835), (0.835, 0.86)]) {
-    g.drawPath(strip(a, b), Paint()..color = Colors.white.withValues(alpha: 0.92));
-  }
-  // Traços centrais: igualmente espaçados na estrada, encurtando ao longe.
-  final paint = Paint()..color = const Color(0xFFFFC53D);
-  for (var i = 0; i < 14; i++) {
-    final z0 = 1 + i * 0.62, z1 = z0 + 0.34;
-    final y0 = vy + (h - vy) / z0, y1 = vy + (h - vy) / z1;
-    g.drawPath(
-      Path()
-        ..moveTo(at(-0.016, y0), y0)
-        ..lineTo(at(-0.016, y1), y1)
-        ..lineTo(at(0.016, y1), y1)
-        ..lineTo(at(0.016, y0), y0)
-        ..close(),
-      paint,
-    );
-  }
-  _pool(g, s, vy, l);
-}
-
-/// Pista vista de lado: raias horizontais que abrem perto da câmera.
-void paintSideTrack(Canvas g, Size s, double top, SkyLook l, {bool startLine = false}) {
-  final h = s.height - top;
-  final bed = Rect.fromLTWH(0, top, s.width, h);
-  g.drawRect(
-    bed,
-    Paint()
-      ..shader = ui.Gradient.linear(
-        Offset(0, top),
-        Offset(0, s.height),
-        [mixC(const Color(0xFF0E9F73), const Color(0xFF0A5C47), 0.45 * l.night), mixC(const Color(0xFF1CC794), const Color(0xFF0D7F60), 0.55 * l.night)],
-      ),
-  );
-  for (var i = 0; i <= 5; i++) {
-    final k = i / 5;
-    final y = top + h * (0.02 + 0.98 * k * (0.45 + 0.55 * k));
-    g.drawRect(Rect.fromLTWH(0, y, s.width, 1.4 + 3.4 * k), Paint()..color = Colors.white.withValues(alpha: 0.86));
-  }
-  if (!startLine) return;
-  // Linha de largada, inclinada pela perspectiva.
-  final x0 = s.width * 0.40, x1 = s.width * 0.22;
-  g.drawPath(
-    Path()
-      ..moveTo(x0, top)
-      ..lineTo(x0 + 5, top)
-      ..lineTo(x1 + 16, s.height)
-      ..lineTo(x1, s.height)
-      ..close(),
-    Paint()..color = Colors.white,
-  );
-}
-
-void _mowing(Canvas g, double w, double h, double vy, SkyLook l) {
-  for (var i = 0; i < 9; i++) {
-    final z0 = 1 / (1 + i * 0.8), z1 = 1 / (1 + (i + 0.5) * 0.8);
-    final y0 = vy + (h - vy) * z0, y1 = vy + (h - vy) * z1;
-    g.drawRect(Rect.fromLTRB(0, y1, w, y0), Paint()..color = l.grass2.withValues(alpha: 0.34 * (1 - i / 10)));
-  }
-}
-
-/// Poça de luz dos refletores no chão.
-void _pool(Canvas g, Size s, double vy, SkyLook l) {
-  if (l.lights < 0.15) return;
-  final c = Offset(s.width / 2, vy + (s.height - vy) * 0.42);
-  g.drawRect(
-    Rect.fromLTRB(0, vy, s.width, s.height),
-    Paint()..shader = _halo(c, s.width * 0.62, [const Color(0xFFDCFFEC).withValues(alpha: 0.28 * l.lights), const Color(0x00DCFFEC)]),
-  );
-}
-
 // ---------------------------------------------------------------------------
 // O que se mexe
 // ---------------------------------------------------------------------------
@@ -405,8 +211,8 @@ void paintClouds(Canvas g, Size s, double yH, SkyInfo info, double t) {
   }
 }
 
-/// Estrelas que piscam, estrela cadente, aves e vaga-lumes.
-void paintLife(Canvas g, Size s, double yH, SkyInfo info, double t, {bool birds = true}) {
+/// Estrelas que piscam, estrela cadente e aves.
+void paintSkyLife(Canvas g, Size s, double yH, SkyInfo info, double t, {bool birds = true}) {
   final l = info.look;
   final w = s.width, mo = info.moment;
   final clear = 1 - info.overcast;
@@ -453,6 +259,11 @@ void paintLife(Canvas g, Size s, double yH, SkyInfo info, double t, {bool birds 
       }
     }
   }
+}
+
+/// Vaga-lumes perto do chão, ao anoitecer.
+void paintFireflies(Canvas g, Size s, double yH, SkyInfo info, double t) {
+  final w = s.width, mo = info.moment;
   if ((mo == SkyMoment.night || mo == SkyMoment.dusk) && info.rain <= 0) {
     for (var i = 0; i < 12; i++) {
       final a = math.max(0.0, math.sin(t * (0.7 + hash01(i + 40)) + i * 2.1)) * (mo == SkyMoment.night ? 0.8 : 0.45);

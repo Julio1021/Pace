@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 
-/// Ícones próprios das abas, tirados do mundo do app: a pista, o percurso,
-/// a serra e quem corre.
-enum Glyph { track, route, ridge, person }
+/// Ícones próprios das abas, tirados do mundo do app: a casa de onde se sai, o
+/// percurso, a serra e quem corre.
+enum Glyph { home, route, ridge, person }
 
 class PaceGlyph extends StatelessWidget {
   final Glyph glyph;
@@ -34,15 +34,30 @@ class _GlyphPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round
       ..strokeJoin = StrokeJoin.round;
     final fill = Paint()..color = color;
-    RRect rr(double l, double t, double r, double b, double q) => RRect.fromLTRBR(l, t, r, b, Radius.circular(q));
     switch (glyph) {
-      case Glyph.track:
-        final outer = rr(2, 5.6, 22, 18.4, 6.4), inner = rr(6.4, 9.8, 17.6, 14.2, 2.2);
+      case Glyph.home:
+        final roof = Path()
+          ..moveTo(3, 11.4)
+          ..lineTo(12, 4)
+          ..lineTo(21, 11.4);
+        final walls = Path()
+          ..moveTo(5.4, 9.6)
+          ..lineTo(5.4, 18.4)
+          ..quadraticBezierTo(5.4, 20, 7, 20)
+          ..lineTo(17, 20)
+          ..quadraticBezierTo(18.6, 20, 18.6, 18.4)
+          ..lineTo(18.6, 9.6);
+        final door = RRect.fromLTRBAndCorners(9.8, 13.6, 14.2, 20, topLeft: const Radius.circular(1.2), topRight: const Radius.circular(1.2));
         if (solid) {
-          g.drawDRRect(outer, inner, fill);
+          final body = Path.from(walls)
+            ..lineTo(12, 4.2)
+            ..close();
+          g.drawPath(Path.combine(PathOperation.difference, body, Path()..addRRect(door)), fill);
+          g.drawPath(roof, line..strokeWidth = 2.3);
         } else {
-          g.drawRRect(rr(2.6, 6.2, 21.4, 17.8, 5.8), line);
-          g.drawRRect(rr(7, 10.3, 17, 13.7, 1.7), line..strokeWidth = 1.6);
+          g.drawPath(walls, line);
+          g.drawPath(roof, line);
+          g.drawLine(const Offset(12, 20), const Offset(12, 15.4), line);
         }
       case Glyph.route:
         g.drawPath(

@@ -167,6 +167,10 @@ class _SceneClockState extends State<SceneClock> with SingleTickerProviderStateM
   Widget build(BuildContext context) => widget.builder(context, _sec);
 }
 
+/// Parte viva do céu: [back] fica atrás das casas e das árvores (nuvens,
+/// estrelas, aves); [front], na frente de tudo (chuva, neblina, vaga-lumes).
+enum SkyPart { all, back, front }
+
 /// Camada viva sobre o cenário parado: nuvens, estrelas, aves, chuva.
 class LivingSky extends StatelessWidget {
   final SkyInfo info;
@@ -175,14 +179,15 @@ class LivingSky extends StatelessWidget {
 
   /// Bando de aves: desligado onde há texto na faixa em que ele passa.
   final bool birds;
-  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true});
+  final SkyPart part;
+  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true, this.part = SkyPart.all});
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
         child: SceneClock(
           running: running,
           builder: (context, sec) => RepaintBoundary(
-            child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, sec)),
+            child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, part, sec)),
           ),
         ),
       );
@@ -192,21 +197,27 @@ class _LivingPainter extends CustomPainter {
   final SkyInfo info;
   final double horizon;
   final bool birds;
+  final SkyPart part;
   final ValueListenable<double> sec;
-  _LivingPainter(this.info, this.horizon, this.birds, this.sec) : super(repaint: sec);
+  _LivingPainter(this.info, this.horizon, this.birds, this.part, this.sec) : super(repaint: sec);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
-    paintClouds(canvas, size, horizon, info, sec.value);
-    paintLife(canvas, size, horizon, info, sec.value, birds: birds);
-    paintWeather(canvas, size, horizon, info, sec.value);
+    if (part != SkyPart.front) {
+      paintClouds(canvas, size, horizon, info, sec.value);
+      paintSkyLife(canvas, size, horizon, info, sec.value, birds: birds);
+    }
+    if (part != SkyPart.back) {
+      paintFireflies(canvas, size, horizon, info, sec.value);
+      paintWeather(canvas, size, horizon, info, sec.value);
+    }
     canvas.restore();
   }
 
   @override
-  bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon || o.birds != birds;
+  bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon || o.birds != birds || o.part != part;
 }
 
 /// Chave de repintura do céu: muda a cada 5 minutos ou com o clima.

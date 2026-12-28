@@ -13,6 +13,8 @@ import '../../data/exporters.dart';
 import '../../domain/models.dart';
 import '../../domain/route_profile.dart';
 import '../../state/app_state.dart';
+import '../world/hood.dart';
+import '../world/hood_scene.dart';
 import '../world/sculpture.dart';
 import '../world/sky.dart';
 import '../world/world_paint.dart';
@@ -193,13 +195,13 @@ class ShareCard extends StatelessWidget {
     final pts = activity.previewPoints;
     final at = pts.isEmpty ? null : pts.first;
     final sky = SkyInfo.at(activity.start.toLocal(), lat: at?[0] ?? SkyInfo.defaultLat, lon: at?[1] ?? SkyInfo.defaultLon);
-    final horizon = height * (_story ? 0.70 : 0.68), track = height * (_story ? 0.79 : 0.785);
+    final horizon = height * (_story ? 0.70 : 0.715), ground = horizon + 46;
     const soft = Color(0xF2FFFFFF);
     return Stack(
       children: [
         Positioned.fill(
           child: CustomPaint(
-            painter: _LandscapePainter(sky, horizon, track),
+            painter: _LandscapePainter(sky, horizon, ground),
           ),
         ),
         if (pts.length >= 2)
@@ -207,10 +209,10 @@ class ShareCard extends StatelessWidget {
             left: 24,
             right: 24,
             top: _story ? 214 : 158,
-            height: horizon - (_story ? 214 : 158) + (_story ? -30 : -2),
+            height: horizon - (_story ? 214 : 158) + (_story ? -36 : -24),
             child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A))),
           ),
-        if (showGuara) Positioned(right: 26, bottom: _story ? 40 : 18, child: Guara(pose: GuaraPose.run, size: _story ? 128 : 100)),
+        if (showGuara) Positioned(right: 26, bottom: height - ground - Hood.feet - (_story ? 8 : 5), child: Guara(pose: GuaraPose.run, size: _story ? 124 : 100)),
         Positioned(left: 24, right: 24, top: _story ? 44 : 20, child: _brand(Colors.white, soft)),
         Positioned(
           left: 24,
@@ -369,19 +371,19 @@ class ShareCard extends StatelessWidget {
   }
 }
 
-/// Céu, serra e pista na hora em que o treino começou.
+/// Céu, Serra e o mirante do bairro na hora em que o treino começou.
 class _LandscapePainter extends CustomPainter {
   final SkyInfo sky;
-  final double horizon, track;
-  _LandscapePainter(this.sky, this.horizon, this.track);
+  final double horizon, ground;
+  _LandscapePainter(this.sky, this.horizon, this.ground);
 
   @override
   void paint(Canvas g, Size s) {
     paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, horizon * 0.58), weight: 0.30);
     paintClouds(g, s, horizon, sky, 6.5);
     paintSerra(g, s, horizon, sky);
-    paintField(g, s, horizon, sky.look);
-    paintSideTrack(g, s, track, sky.look);
+    paintField(g, s, horizon + 6, sky.look);
+    paintHoodStretch(g, s, sky.look, ground: ground, scale: s.width / 360, cam: 1962, still: 6.5);
   }
 
   @override

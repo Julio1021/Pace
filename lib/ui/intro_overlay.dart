@@ -10,10 +10,10 @@ import '../state/app_state.dart';
 import 'widgets/guara.dart';
 import 'widgets/pace_ui.dart';
 import 'widgets/scene_scroll.dart';
+import 'world/hood.dart';
+import 'world/hood_scene.dart';
 import 'world/sky.dart';
 import 'world/sky_now.dart';
-import 'world/world_paint.dart';
-import 'world/world_scene.dart';
 
 GuaraPose _pose(GuaraPoseHint h) => switch (h) {
       GuaraPoseHint.wave => GuaraPose.wave,
@@ -23,15 +23,18 @@ GuaraPose _pose(GuaraPoseHint h) => switch (h) {
     };
 
 /// Abertura: o Guará chega de um jeito diferente a cada vez (correndo, de
-/// paraquedas, vindo lá do horizonte, espiando por trás do papel) e dá o
-/// recado do momento sob o céu de agora. Fica o tempo de ler com calma (a
+/// paraquedas, aos pulos, espiando por trás do papel), cada vez num canto do
+/// bairro, e dá o recado do momento sob o céu de agora. Fica o tempo de ler com calma (a
 /// faixa mostra o tempo); um toque fecha e a paisagem já é a do Início.
 class IntroOverlay extends StatefulWidget {
   final VoidCallback onDone;
 
   /// Para prints/testes: usa este recado em vez de sortear.
   final IntroMessage? message;
-  const IntroOverlay({super.key, required this.onDone, this.message});
+
+  /// Ponto do bairro (null = sorteia um lugar).
+  final double? spot;
+  const IntroOverlay({super.key, required this.onDone, this.message, this.spot});
 
   @override
   State<IntroOverlay> createState() => _IntroOverlayState();
@@ -47,6 +50,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   bool _started = false;
   late IntroMessage _msg;
   late SkyInfo _sky;
+  late double _spot;
 
   static const _enterMs = {
     IntroEntrance.runIn: 1150,
@@ -65,6 +69,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
     final now = DateTime.now();
     _msg = widget.message ?? app.pickIntro(now);
     _sky = skyNow(app, now).sky;
+    _spot = widget.spot ?? Hood.spots[math.Random(now.millisecondsSinceEpoch).nextInt(Hood.spots.length)];
     _enter.duration = Duration(milliseconds: _enterMs[_msg.entrance]!);
     _words.duration = Duration(milliseconds: 260 + 55 * _msg.text.split(' ').length);
     _read.duration = _msg.readingTime;
@@ -106,7 +111,8 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   }
 
   GuaraPose get _movingPose => switch (_msg.entrance) {
-        IntroEntrance.runIn || IntroEntrance.runInRight || IntroEntrance.pop => GuaraPose.run,
+        IntroEntrance.runIn || IntroEntrance.runInRight => GuaraPose.run,
+        IntroEntrance.pop => GuaraPose.celebrate,
         IntroEntrance.drop => GuaraPose.idle,
         IntroEntrance.peek => _pose(_msg.pose),
       };
@@ -154,27 +160,25 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   // ---------------- Cena ----------------
 
   Widget _scene(double w, double anchor, double size) {
-    final track = anchor - 96, horizon = anchor - 150;
-    final feet = anchor - 38;
+    // O bairro cresce junto com o Guará.
+    final unit = size / 99;
+    final ground = anchor - 54 * unit, horizon = ground - 40 * unit;
+    final feet = ground + Hood.feet * unit + size * 0.045;
     final home = Offset(w * 0.55, feet);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: StillScene(
-            sceneKey: (skyKey(_sky), anchor.round()),
-            paint: (g, s) {
-              paintSky(g, s, horizon, _sky, body: Offset(s.width * 0.84, horizon * 0.70), weight: 0.40);
-              paintSerra(g, s, horizon, _sky);
-              paintField(g, s, horizon, _sky.look);
-              g.save();
-              g.clipRect(Rect.fromLTRB(0, 0, s.width, anchor + 40));
-              paintSideTrack(g, Size(s.width, anchor + 40), track, _sky.look);
-              g.restore();
-            },
+          child: HoodScene(
+            sky: _sky,
+            horizon: horizon,
+            ground: ground,
+            scale: unit,
+            cam: () => _spot,
+            body: const Offset(0.84, 0.66),
+            weight: 0.46,
           ),
         ),
-        Positioned.fill(child: LivingSky(info: _sky, horizon: horizon)),
         Positioned.fill(
           child: AnimatedBuilder(
             animation: _enter,
@@ -182,7 +186,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             builder: (context, child) {
               final v = _enter.value;
               var at = home;
-              var scale = 1.0, turn = 0.0, chute = 0.0;
+              var turn = 0.0, chute = 0.0;
               var flip = false;
               switch (_msg.entrance) {
                 case IntroEntrance.runIn:
@@ -200,12 +204,11 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                 case IntroEntrance.peek:
                   at = Offset(home.dx, feet + 96 + 150 * (1 - Curves.easeOutBack.transform(v)));
                 case IntroEntrance.pop:
-                  // Vem correndo lá do horizonte.
-                  final t = Curves.easeInOutSine.transform(v);
-                  final depth = 0.10 + 0.90 * t * t;
-                  at = Offset(w * 0.96 + (home.dx - w * 0.96) * t, horizon + 6 + (feet - horizon - 6) * t * t);
-                  scale = depth;
-                  flip = !_arrived;
+                  // Chega em três pulos, cada um mais baixo que o outro.
+                  final t = v;
+                  final arc = math.sin((t * 3 % 1) * math.pi) * (t < 1 ? 1 - 0.28 * (t * 3).floor() : 0);
+                  at = Offset(home.dx - (home.dx + size) * (1 - t), feet - size * 0.62 * arc);
+                  turn = _arrived ? 0 : 0.10 * math.cos((t * 3 % 1) * math.pi);
               }
               return CustomPaint(
                 painter: chute > 0 ? _ChutePainter(at, size, chute, turn) : null,
@@ -218,11 +221,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                       child: Transform.rotate(
                         angle: turn,
                         alignment: const Alignment(0, -1.6),
-                        child: Transform.scale(
-                          scale: scale,
-                          alignment: Alignment.bottomCenter,
-                          child: Transform.flip(flipX: flip, child: child),
-                        ),
+                        child: Transform.flip(flipX: flip, child: child),
                       ),
                     ),
                   ],

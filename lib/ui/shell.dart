@@ -195,7 +195,7 @@ class PaceNavBar extends StatelessWidget {
   final ValueChanged<int> onSelect;
   const PaceNavBar({super.key, required this.index, required this.onSelect});
 
-  static const _items = [(Glyph.track, 'Início'), (Glyph.route, 'Histórico'), null, (Glyph.ridge, 'Evolução'), (Glyph.person, 'Perfil')];
+  static const _items = [(Glyph.home, 'Início'), (Glyph.route, 'Histórico'), null, (Glyph.ridge, 'Evolução'), (Glyph.person, 'Perfil')];
 
   @override
   Widget build(BuildContext context) {
@@ -214,7 +214,7 @@ class PaceNavBar extends StatelessWidget {
             height: 70,
             child: Stack(
               children: [
-                // Marca da aba: corre pela borda de cima, como numa raia.
+                // Marca da aba: corre pela borda de cima.
                 AnimatedPositioned(
                   duration: motion ? const Duration(milliseconds: 280) : Duration.zero,
                   curve: Curves.easeOutCubic,

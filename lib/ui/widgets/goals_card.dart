@@ -11,7 +11,7 @@ import '../../state/app_state.dart';
 import 'pace_ui.dart';
 import 'settings.dart';
 
-/// Metas da semana, do mês e do ano: três raias, cada uma com um marcador de
+/// Metas da semana, do mês e do ano: três barras, cada uma com um marcador de
 /// onde você deveria estar hoje.
 class GoalsCard extends StatelessWidget {
   const GoalsCard({super.key});
@@ -110,7 +110,7 @@ Future<void> editGoals(BuildContext context) async {
             );
         return SheetBody(
           title: 'Metas',
-          subtitle: 'Só as corridas contam. A meta da semana é a volta na pista do Início.',
+          subtitle: 'Só as corridas contam. A meta da semana é o caminho do Início.',
           footer: FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Salvar')),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,

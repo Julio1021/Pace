@@ -88,7 +88,7 @@ class PaperSheet extends StatelessWidget {
 /// Opção de um [LaneSwitch].
 typedef LaneOption<T> = ({T value, String label, IconData? icon});
 
-/// Seletor em forma de pista: a cápsula corre até a opção tocada.
+/// Seletor de opções: a cápsula corre até a que foi tocada.
 class LaneSwitch<T> extends StatelessWidget {
   final List<LaneOption<T>> options;
   final T value;
@@ -242,7 +242,7 @@ class Figure extends StatelessWidget {
   }
 }
 
-/// Fileira de números, separados por fios como as raias da pista.
+/// Fileira de números, separados por fios.
 class FigureRow extends StatelessWidget {
   final List<Widget> children;
   final double gap;
@@ -319,7 +319,7 @@ class CountUp extends StatelessWidget {
   }
 }
 
-/// Barra de progresso em forma de raia.
+/// Barra de progresso.
 class LaneBar extends StatelessWidget {
   final double progress; // 0..1
   final double height;
