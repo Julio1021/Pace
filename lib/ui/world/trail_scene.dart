@@ -220,7 +220,10 @@ class _TrailSceneState extends State<TrailScene> {
             children: [
               StillScene(
                 sceneKey: (skyKey(sky), v.horizon.round(), v.body, v.weight),
-                paint: (g, s) => paintSky(g, s, v.horizon, sky, body: _bodyAt(s), weight: v.weight),
+                paint: (g, s) {
+                  paintSky(g, s, v.horizon, sky, body: _bodyAt(s), weight: v.weight);
+                  paintGround(g, s, v.horizon, sky.look, shore: v.ground + Trail.shore * v.scale);
+                },
               ),
               LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back),
               Rise(on: ready, child: land(_back)),

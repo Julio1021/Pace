@@ -111,6 +111,13 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body, double w
   }
 }
 
+/// Chão liso (e, abaixo de [shore], água): é o que se vê enquanto a paisagem abre.
+void paintGround(Canvas g, Size s, double yH, SkyLook l, {double? shore}) {
+  final y = yH + 6;
+  g.drawRect(Rect.fromLTRB(0, y, s.width, s.height), Paint()..shader = _vertical(y, s.height, mixC(l.grass, l.mist, 0.22), mixC(l.grass, const Color(0xFF06201A), 0.50)));
+  if (shore != null && shore < s.height) g.drawRect(Rect.fromLTRB(0, shore, s.width, s.height), Paint()..color = l.water);
+}
+
 /// Lua na fase real, vista do hemisfério sul (crescente iluminada à esquerda):
 /// a parte sem sol fica só com a luz que a Terra devolve.
 void _moon(Canvas g, Offset c, double r, SkyInfo info, double alpha) {

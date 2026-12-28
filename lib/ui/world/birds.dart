@@ -234,10 +234,12 @@ bool _lowSun(SkyInfo i) => i.moment != SkyMoment.day;
 void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top, required double bottom}) {
   if (!birdsOut(info) || bottom - top < 24) return;
   final w = s.width, h = bottom - top, unit = w / 360;
+  // Numa faixa estreita os bandos se achatam, para não subir até o texto.
+  final flat = math.min(1.0, h / (104 * unit));
   final round = (t / _cycle).floor(), k = t - round * _cycle;
   final even = round.isEven;
 
-  _farFlock(g, w, top, h, unit, info, t);
+  _farFlock(g, w, top, h, unit, flat, info, t);
 
   // O V: sempre com alguém na tela quando ela abre.
   const along = 19.0;
@@ -250,7 +252,7 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
     for (var i = 10; i >= 0; i--) {
       final row = (i + 1) ~/ 2, side = i.isOdd ? -1.0 : 1.0;
       final jx = hash01(i + 40) - 0.5, jy = hash01(i + 70) - 0.5;
-      final back = row * (1.02 + 0.16 * jx) * span, out = side * row * (0.29 + 0.08 * jy) * span;
+      final back = row * (1.02 + 0.16 * jx) * span, out = side * row * (0.29 + 0.08 * jy) * span * lerpD(0.55, 1, flat);
       final wob = Offset(2.4 * math.sin(t * 0.7 + i * 1.9), 1.8 * math.sin(t * 0.9 + i * 2.7)) * unit;
       final at = lead + Offset(even ? -back : back, out + row * 0.10 * span) + wob;
       // De vez em quando uma plana por um instante.
@@ -265,13 +267,13 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
   final v = (k - from) / last;
   if (v > -0.05 && v < 1.08) {
     final kind = info.moment == SkyMoment.day ? Bird.parakeet : Bird.swallow;
-    final n = kind == Bird.parakeet ? 17 : 26, span = (kind == Bird.parakeet ? 9.5 : 9.0) * unit;
+    final n = kind == Bird.parakeet ? 17 : 26, span = (kind == Bird.parakeet ? 12.5 : 10.5) * unit;
     for (var i = 0; i < n; i++) {
       final lag = 0.13 * hash01(i + 11), x = v - lag;
       final a = _swarmPath(x, w, top, h, even), b = _swarmPath(x + 0.008, w, top, h, even);
       final sway = Offset(
         20 * math.sin(t * (0.9 + 0.5 * hash01(i + 21)) + i * 1.7) + 26 * (hash01(i + 31) - 0.5),
-        12 * math.sin(t * (1.2 + 0.7 * hash01(i + 41)) + i * 2.3) + 30 * (hash01(i + 51) - 0.5),
+        (12 * math.sin(t * (1.2 + 0.7 * hash01(i + 41)) + i * 2.3) + 30 * (hash01(i + 51) - 0.5)) * flat,
       );
       final d = b - a;
       paintBird(g, kind, a + sway * unit, span * (0.78 + 0.44 * hash01(i + 61)), t * kind.beat * (0.9 + 0.2 * hash01(i + 71)) + hash01(i + 81), info,
@@ -281,7 +283,7 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
 }
 
 /// Um bando grande e distante: risquinhos escuros que se abrem e se juntam.
-void _farFlock(Canvas g, double w, double top, double h, double unit, SkyInfo info, double t) {
+void _farFlock(Canvas g, double w, double top, double h, double unit, double flat, SkyInfo info, double t) {
   const cross = 64.0;
   final u = ((t + 17) / cross) % 1, right = ((t + 17) / cross).floor().isEven;
   final p = Path();
@@ -290,7 +292,7 @@ void _farFlock(Canvas g, double w, double top, double h, double unit, SkyInfo in
     final k = u - 0.11 * a, swell = 0.72 + 0.28 * math.sin(t * 0.35 + a * 2);
     var x = (-0.10 + k * 1.30) * w + ((b - 0.5) * 84 * swell + 6 * math.sin(t * 0.5 + b * 9)) * unit;
     if (!right) x = w - x;
-    final y = top + h * (0.60 + 0.16 * math.sin(k * 8.5)) + ((c - 0.5) * 30 * swell + 4 * math.sin(t * 0.7 + b * 6 + k * 20)) * unit;
+    final y = top + h * (0.60 + 0.16 * math.sin(k * 8.5)) + ((c - 0.5) * 30 * swell + 4 * math.sin(t * 0.7 + b * 6 + k * 20)) * unit * flat;
     final r = (1.5 + 1.3 * c) * unit, lift = r * (0.10 + 0.60 * math.sin(t * 2 * math.pi * (3.1 + a) + b * 6.28));
     p
       ..moveTo(x - r, y - lift)

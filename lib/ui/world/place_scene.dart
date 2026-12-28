@@ -77,7 +77,13 @@ class PlaceScene extends StatelessWidget {
         builder: (context, ready) => Stack(
           fit: StackFit.expand,
           children: [
-            StillScene(sceneKey: (skyKey(sky), horizon.round(), body.dy.round()), paint: (g, s) => paintSky(g, s, horizon, sky, body: body)),
+            StillScene(
+              sceneKey: (skyKey(sky), horizon.round(), body.dy.round()),
+              paint: (g, s) {
+                paintSky(g, s, horizon, sky, body: body);
+                paintGround(g, s, horizon, sky.look);
+              },
+            ),
             LivingSky(info: sky, horizon: horizon, running: running, top: clear, birds: false, part: SkyPart.back),
             Rise(on: ready, child: _Land(key: ValueKey(place), sky: sky, place: place, horizon: horizon, running: running)),
             // Apoio do texto onde as copas chegam perto dele.

@@ -170,7 +170,7 @@ class DaysArt extends YearArt {
     for (var d = 0; d < s.daysInYear; d++) {
       final o = Offset(24 + cell * (d % cols + 0.5), top + cell * (d ~/ cols + 0.5));
       final on = s.days.contains(d) && d <= lit;
-      g.drawCircle(o, cell * (on ? 0.38 : 0.20), Paint()..color = on ? Colors.white : const Color(0x6606201A));
+      g.drawCircle(o, cell * (on ? 0.38 : 0.20), Paint()..color = on ? Colors.white : const Color(0x47FFFFFF));
     }
   }
 }
