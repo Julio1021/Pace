@@ -2,6 +2,7 @@
 # propósito e confere o que ficou salvo. Roda só quando pedido na mensagem:
 #   [emulador]                      todos os cenários no Android 12
 #   [emulador: tela|mata_tudo]      só os escolhidos
+#   [emulador: atualiza]            instala o app de verdade por cima do publicado
 name: Teste no emulador
 
 on:
@@ -52,7 +53,18 @@ jobs:
           channel: stable
           cache: true
 
+      # Só para o cenário "atualiza": o Android recusa atualizar com outra assinatura.
+      - name: Chave de assinatura (Secrets)
+        if: contains(steps.c.outputs.cenas, 'atualiza')
+        env:
+          KS: ${{ secrets.PACE_KEYSTORE_B64 }}
+        run: |
+          echo "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/pace-release.jks"
+          echo "PACE_KEYSTORE_PATH=$RUNNER_TEMP/pace-release.jks" >> "$GITHUB_ENV"
+
       - name: Gerar pastas nativas
+        env:
+          PACE_KEYSTORE_PASSWORD: ${{ secrets.PACE_KEYSTORE_PASSWORD }}
         run: |
           flutter create --org br.com.julio --project-name pace --platforms=android .
           python3 tool/setup_platforms.py
@@ -62,6 +74,8 @@ jobs:
           flutter pub get
 
       - name: APK de teste
+        env:
+          PACE_KEYSTORE_PASSWORD: ${{ secrets.PACE_KEYSTORE_PASSWORD }}
         run: |
           set -o pipefail
           faz() { flutter build apk --release -t tool/emulador/main.dart --target-platform android-x64 --build-number=9999 2>&1 | tee -a compila.txt; }
@@ -70,6 +84,12 @@ jobs:
           case '${{ steps.c.outputs.cenas }}' in *impeller*)
             sed -i '/EnableImpeller/d' android/app/src/main/AndroidManifest.xml
             faz && cp build/app/outputs/flutter-apk/app-release.apk apks/impeller.apk ;;
+          esac
+          case '${{ steps.c.outputs.cenas }}' in *atualiza*)
+            curl -fsSL -o apks/publicada.apk https://github.com/${{ github.repository }}/releases/download/ultima/pace.apk
+            flutter build apk --release --target-platform android-x64 --build-number=9999 2>&1 | tee -a compila.txt
+            cp build/app/outputs/flutter-apk/app-release.apk apks/nova.apk
+            for a in publicada nova; do keytool -printcert -jarfile apks/$a.apk | grep SHA256: ; done ;;
           esac
 
       - uses: actions/upload-artifact@v4

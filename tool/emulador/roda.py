@@ -11,6 +11,7 @@ import math
 import os
 import re
 import socket
+import sqlite3
 import subprocess
 import sys
 import threading
@@ -418,8 +419,20 @@ class Cena:
             self.foto(f"reaberto-{i + 1}")
 
     def arvore(self):
-        sh("uiautomator dump /sdcard/u.xml")
-        return sh("cat /sdcard/u.xml")
+        """O que está na tela. Fecha antes o "não está respondendo" do próprio emulador."""
+        x = ""
+        for _ in range(4):
+            sh("uiautomator dump /sdcard/u.xml")
+            x = sh("cat /sdcard/u.xml")
+            m = "isn&apos;t responding" in x or "isn't responding" in x
+            m = m and re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
+            if not m:
+                break
+            a, b, c, d = map(int, m.groups())
+            log("fechando o aviso do emulador:", re.findall(r'text="([^"]*responding)"', x))
+            sh(f"input tap {(a + c) // 2} {(b + d) // 2}")
+            time.sleep(2)
+        return x
 
     def mata_gravador(self):
         """O gravador é encerrado; o app chama de volta."""
@@ -605,6 +618,7 @@ class Cena:
         self.abre()
         s = self.situ(tries=40, wait=1)
         time.sleep(6)
+        self.arvore()
         self.foto("pergunta")
         self.ok("parado há meia hora: pergunta em vez de gravar", s and s["estado"] == "idle" and not self.servico(), s and s["estado"])
         self.toca("Salvar como está")
@@ -618,8 +632,7 @@ class Cena:
     def toca(self, texto):
         """Toca num botão pelo texto."""
         for _ in range(4):
-            sh("uiautomator dump /sdcard/u.xml")
-            x = sh("cat /sdcard/u.xml")
+            x = self.arvore()
             m = re.search(r'(?:text|content-desc)="' + re.escape(texto) + r'"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
             if m:
                 a, b, c, d = map(int, m.groups())
@@ -705,6 +718,93 @@ class Cena:
         self.espera(60)
         self.foto("correndo")
         self.termina(folga=20)
+
+    def banco(self, muda=None):
+        """Lê o banco do app (parado). Com [muda], altera e devolve ao celular."""
+        d, f = f"/data/data/{PKG}/databases", f"{OUT}/pace.db"
+        for x in ("", "-wal", "-shm"):
+            if os.path.exists(f + x):
+                os.remove(f + x)
+            adb("pull", f"{d}/pace.db{x}", f + x)
+        b = sqlite3.connect(f)
+        if muda:
+            muda(b)
+            b.commit()
+            b.execute("PRAGMA wal_checkpoint(TRUNCATE)")
+            b.close()
+            adb("push", f, "/data/local/tmp/pace.db")
+            dono = sh(f"stat -c %u:%g {d}")
+            sh(f"rm -f {d}/pace.db-wal {d}/pace.db-shm {d}/pace.db-journal; cp /data/local/tmp/pace.db {d}/pace.db; chown {dono} {d}/pace.db; chmod 660 {d}/pace.db; restorecon {d}/pace.db")
+            return None
+        r = {
+            "atividades": b.execute("SELECT id, status, round(distance_m), moving_sec, type FROM activities ORDER BY id").fetchall(),
+            "pontos": b.execute("SELECT activity_id, count(*), round(sum(lat), 4), round(max(dist), 1) FROM points GROUP BY activity_id ORDER BY 1").fetchall(),
+            "perfil": b.execute("SELECT value FROM kv WHERE key='profile'").fetchall(),
+        }
+        b.close()
+        return r
+
+    def atualiza(self):
+        """O app publicado, com histórico e um treino que ficou aberto, recebe a versão nova por cima."""
+        self.raiz()
+        pasta = os.path.dirname(APK)
+        log(adb("install", "-g", f"{pasta}/publicada.apk", timeout=300))
+        versao = lambda: re.findall(r"versionCode=(\d+)", sh(f"dumpsys package {PKG}"))[:1]
+        log("versão publicada", versao())
+        sh(f"dumpsys deviceidle whitelist +{PKG}")
+        sh("settings put system screen_off_timeout 600000")
+        sh("locksettings set-disabled true")
+        sh("settings put global hide_error_dialogs 1")
+        for a in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 0")
+        self.acende()
+        self.abre()
+        time.sleep(20)
+        sh(f"am force-stop {PKG}")
+
+        def muda(b):
+            agora = int(time.time() * 1000)
+            b.execute("INSERT OR REPLACE INTO kv VALUES ('profile', ?)", (json.dumps({"name": "Júlio", "level": "Iniciante", "weeklyGoalKm": 15.0}),))
+            for dias, km, estado in ((9, 5.0, "concluida"), (4, 3.0, "concluida"), (2, 0.9, "em_andamento")):
+                ini, n = agora - dias * 86400000, int(km * 330)
+                fim = ini + n * 1000
+                pronto = estado == "concluida"
+                c = b.execute("INSERT INTO activities (start, end_time, moving_sec, elapsed_sec, distance_m, type, source, status) VALUES (?,?,?,?,?,?,?,?)",
+                              (ini, fim if pronto else None, n if pronto else 0, n if pronto else 0, km * 1000 if pronto else 0, "Corrida livre", "gravada", estado))
+                b.executemany("INSERT INTO points (activity_id, idx, t, lat, lon, alt, acc, speed, dist, mov, paused) VALUES (?,?,?,?,?,?,?,?,?,?,0)",
+                              [(c.lastrowid, i, ini + i * 1000, -22.8 + i * 1000 / 330 / 111320, -45.19, 540.0, 5.0, 3.03, i * 1000 / 330, float(i)) for i in range(n)])
+
+        self.banco(muda)
+        self.abre()
+        time.sleep(15)
+        self.foto("publicada")
+        sh(f"am force-stop {PKG}")
+        antes = self.banco()
+        log("antes", antes)
+        sh("logcat -c")
+        r = adb("install", "-r", f"{pasta}/nova.apk", timeout=300)
+        self.ok("instalou por cima", "Success" in r, r[-160:])
+        self.ok("é a versão nova", versao() == ["9999"], versao())
+        self.abre()
+        time.sleep(15)
+        self.arvore()
+        self.foto("nova")
+        self.ok("abriu", self.pid() is not None, self.pid())
+        self.ok("não ligou o GPS por conta do treino velho", not self.servico())
+        self.toca_parte("Salvar como está")
+        time.sleep(8)
+        self.foto("nova-salvo")
+        self.toca_parte("Histórico")
+        time.sleep(4)
+        self.foto("nova-historico")
+        quedas = [l for l in sh("logcat -d", timeout=120).splitlines() if "FATAL EXCEPTION" in l or (PKG in l and "has died" in l)]
+        self.ok("sem quedas", not quedas, quedas[:3])
+        sh(f"am force-stop {PKG}")
+        depois = self.banco()
+        log("depois", depois)
+        self.ok("histórico inteiro", depois["atividades"][:2] == antes["atividades"][:2] and depois["pontos"][:2] == antes["pontos"][:2] and depois["perfil"] == antes["perfil"], depois["pontos"])
+        a = depois["atividades"][2] if len(depois["atividades"]) == 3 else None
+        self.ok("treino que ficou aberto foi salvo", a and a[1] == "concluida" and abs(a[2] - 900) < 60, a)
 
     def rola_ate(self, texto):
         for _ in range(8):
