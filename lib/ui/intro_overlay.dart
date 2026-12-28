@@ -168,69 +168,79 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
     final ground = anchor - 54 * unit, horizon = ground - 40 * unit;
     final feet = ground + Trail.feet * unit + size * 0.045;
     final home = Offset(w * 0.55, feet);
-    return TrailScene(
-      sky: _sky,
-      horizon: horizon,
-      ground: ground,
-      scale: unit,
-      cam: () => _spot,
-      body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
-      weight: 0.46,
-      clear: under + 8,
-      runner: Positioned.fill(
-        child: SceneLight(
-          look: _sky.look,
-          child: AnimatedBuilder(
-            animation: _enter,
-            child: Guara(key: const ValueKey('guara'), pose: _arrived ? _pose(_msg.pose) : _movingPose, size: size, waves: _arrived ? 2 : 0),
-            builder: (context, child) {
-              final v = _enter.value;
-              var at = home;
-              var turn = 0.0, chute = 0.0;
-              var flip = false;
-              switch (_msg.entrance) {
-                case IntroEntrance.runIn:
-                  at = Offset(home.dx - (home.dx + size) * (1 - Curves.easeOutCubic.transform(v)), feet);
-                case IntroEntrance.runInRight:
-                  at = Offset(home.dx + (w - home.dx + size) * (1 - Curves.easeOutCubic.transform(v)), feet);
-                  flip = !_arrived;
-                case IntroEntrance.drop:
-                  final t = Curves.easeOutSine.transform((v / 0.86).clamp(0.0, 1.0));
-                  at = Offset(home.dx + 26 * math.sin(v * 7) * (1 - t), feet - (feet + 60) * (1 - t));
-                  turn = 0.13 * math.cos(v * 7) * (1 - t);
-                  chute = v < 0.86 ? 1 : 1 - ((v - 0.86) / 0.14).clamp(0.0, 1.0);
-                case IntroEntrance.peek when _msg.pose == GuaraPoseHint.sleep:
-                  break; // já estava ali, dormindo
-                case IntroEntrance.peek:
-                  at = Offset(home.dx, feet + 96 + 150 * (1 - Curves.easeOutBack.transform(v)));
-                case IntroEntrance.pop:
-                  // Chega em três pulos, cada um mais baixo que o outro.
-                  final t = v;
-                  final arc = math.sin((t * 3 % 1) * math.pi) * (t < 1 ? 1 - 0.28 * (t * 3).floor() : 0);
-                  at = Offset(home.dx - (home.dx + size) * (1 - t), feet - size * 0.62 * arc);
-                  turn = _arrived ? 0 : 0.10 * math.cos((t * 3 % 1) * math.pi);
-              }
-              return CustomPaint(
-                painter: chute > 0 ? _ChutePainter(at, size, chute, turn) : null,
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Positioned(
-                      left: at.dx - size / 2,
-                      top: at.dy - size * 170 / 160,
-                      child: Transform.rotate(
-                        angle: turn,
-                        alignment: const Alignment(0, -1.6),
-                        child: Transform.flip(flipX: flip, child: child),
-                      ),
+    final who = Positioned.fill(
+      child: SceneLight(
+        look: _sky.look,
+        child: AnimatedBuilder(
+          animation: _enter,
+          child: Guara(key: const ValueKey('guara'), pose: _arrived ? _pose(_msg.pose) : _movingPose, size: size, waves: _arrived ? 2 : 0),
+          builder: (context, child) {
+            final v = _enter.value;
+            var at = home;
+            var turn = 0.0, chute = 0.0;
+            var flip = false;
+            switch (_msg.entrance) {
+              case IntroEntrance.runIn:
+                at = Offset(home.dx - (home.dx + size) * (1 - Curves.easeOutCubic.transform(v)), feet);
+              case IntroEntrance.runInRight:
+                at = Offset(home.dx + (w - home.dx + size) * (1 - Curves.easeOutCubic.transform(v)), feet);
+                flip = !_arrived;
+              case IntroEntrance.drop:
+                final t = Curves.easeOutSine.transform((v / 0.86).clamp(0.0, 1.0));
+                at = Offset(home.dx + 26 * math.sin(v * 7) * (1 - t), feet - (feet + 60) * (1 - t));
+                turn = 0.13 * math.cos(v * 7) * (1 - t);
+                chute = v < 0.86 ? 1 : 1 - ((v - 0.86) / 0.14).clamp(0.0, 1.0);
+              case IntroEntrance.peek when _msg.pose == GuaraPoseHint.sleep:
+                break; // já estava ali, dormindo
+              case IntroEntrance.peek:
+                at = Offset(home.dx, feet + 96 + 150 * (1 - Curves.easeOutBack.transform(v)));
+              case IntroEntrance.pop:
+                // Chega em três pulos, cada um mais baixo que o outro.
+                final t = v;
+                final arc = math.sin((t * 3 % 1) * math.pi) * (t < 1 ? 1 - 0.28 * (t * 3).floor() : 0);
+                at = Offset(home.dx - (home.dx + size) * (1 - t), feet - size * 0.62 * arc);
+                turn = _arrived ? 0 : 0.10 * math.cos((t * 3 % 1) * math.pi);
+            }
+            return CustomPaint(
+              painter: chute > 0 ? _ChutePainter(at, size, chute, turn) : null,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned(
+                    left: at.dx - size / 2,
+                    top: at.dy - size * 170 / 160,
+                    child: Transform.rotate(
+                      angle: turn,
+                      alignment: const Alignment(0, -1.6),
+                      child: Transform.flip(flipX: flip, child: child),
                     ),
-                  ],
-                ),
-              );
-            },
-          ),
+                  ),
+                ],
+              ),
+            );
+          },
         ),
       ),
+    );
+    // Quem espia sai de trás do papel, na frente das taboas.
+    final over = _msg.entrance == IntroEntrance.peek && _msg.pose != GuaraPoseHint.sleep;
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: TrailScene(
+            sky: _sky,
+            horizon: horizon,
+            ground: ground,
+            scale: unit,
+            cam: () => _spot,
+            body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
+            weight: 0.46,
+            clear: under + 8,
+            runner: over ? null : who,
+          ),
+        ),
+        if (over) who,
+      ],
     );
   }
 

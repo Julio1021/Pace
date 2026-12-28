@@ -48,6 +48,14 @@ Rect _frame(Size s, double horizon) {
 /// ter chegado.
 void paintFront(Canvas g, Size s, SkyInfo sky, String image, double horizon) => paintPlace(g, sky, image, _frame(s, horizon));
 
+/// Gramado aberto à beira do lago, com o horizonte em [horizon]: o chão das telas
+/// que desenham por cima dele. A imagem vai de 320 pontos acima do horizonte a
+/// 940 abaixo.
+void paintLawn(Canvas g, Size s, SkyInfo sky, double horizon) {
+  final k = math.max(s.width / _width, (s.height - horizon) / 940);
+  paintPlace(g, sky, 'gramado', Rect.fromLTWH((s.width - _width * k) / 2, horizon - 320 * k, _width * k, 1260 * k));
+}
+
 /// Um lugar à frente de quem vai correr: céu com nuvens, a paisagem na luz de
 /// agora, a água que se mexe e as revoadas.
 class PlaceScene extends StatelessWidget {

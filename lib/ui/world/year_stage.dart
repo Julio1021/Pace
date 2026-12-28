@@ -11,7 +11,6 @@ import 'noise.dart';
 import 'place_scene.dart';
 import 'scenery.dart';
 import 'sky.dart';
-import 'trail.dart';
 import 'world_paint.dart';
 import 'year_range.dart';
 
@@ -333,18 +332,18 @@ class PodiumArt extends YearArt {
   }
 }
 
-/// Céu, serra e gramado num momento do dia, de 0 (antes de clarear) a 1 (noite
-/// fechada): a retrospectiva atravessa um dia inteiro.
+/// O céu (ou, com [land], o gramado à beira do lago) num momento do dia, de 0
+/// (antes de clarear) a 1 (noite fechada): a retrospectiva atravessa um dia
+/// inteiro. As nuvens passam entre os dois.
 class DayPainter extends CustomPainter {
   final Animation<double> day;
   final double horizon;
 
+  final bool land;
+
   /// Estrada em vez de gramado (parte do pedal).
   final bool road;
-
-  /// As imagens do dia inteiro já chegaram?
-  final bool ready;
-  DayPainter(this.day, this.horizon, {this.road = false, this.ready = true}) : super(repaint: day);
+  DayPainter(this.day, this.horizon, {this.land = false, this.road = false}) : super(repaint: day);
 
   static SkyInfo skyAt(double p) {
     final sun = SunTimes.of(DateTime(2026, 9, 22), SkyInfo.defaultLat, SkyInfo.defaultLon);
@@ -361,15 +360,23 @@ class DayPainter extends CustomPainter {
   void paint(Canvas g, Size s) {
     final sky = skyAt(day.value);
     final y = s.height * horizon;
+    if (land) {
+      if (road) return paintFront(g, s, sky, Place.road.image, y);
+      paintLawn(g, s, sky, y);
+      // Perto de quem olha a grama se acalma, para os números lerem bem.
+      final calm = mixC(sky.look.grass, const Color(0xFF05271B), 0.62);
+      g.drawRect(
+        Rect.fromLTRB(0, y + 24, s.width, s.height),
+        Paint()..shader = ui.Gradient.linear(Offset(0, y + 24), Offset(0, s.height), [calm.withValues(alpha: 0), calm.withValues(alpha: 0.46), calm.withValues(alpha: 0.62)], const [0, 0.45, 1]),
+      );
+      return;
+    }
     // O sol cruza a tela abaixo do texto, da esquerda para a direita.
     final p = sky.dayProgress.clamp(0.0, 1.0);
     final sun = Offset(s.width * (0.12 + 0.76 * p), y * (1.02 - 0.40 * math.sin(math.pi * p)));
     paintSky(g, s, y, sky, body: sky.sunUp ? sun : null, weight: 0.46);
-    if (road && ready) return paintFront(g, s, sky, Place.road.image, y);
-    paintRange(g, s, y, sky);
-    paintField(g, s, y + 4, sky.look);
   }
 
   @override
-  bool shouldRepaint(DayPainter o) => o.horizon != horizon || o.road != road || o.ready != ready;
+  bool shouldRepaint(DayPainter o) => o.horizon != horizon || o.land != land || o.road != road;
 }

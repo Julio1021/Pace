@@ -75,10 +75,14 @@ LADO = dict(
     por=dict(exp=1.52, domo=(0.38, 0.36, 0.56), solE=(1.9, 0.92, 0.36)), anoitecer=dict(exp=2.1), noite=dict(exp=3.1), nublado=dict(exp=1.65),
 )
 FRENTE = dict(aurora=dict(exp=1.85), nascer=dict(exp=1.25), anoitecer=dict(exp=1.65), noite=dict(exp=2.35))
+# A alameda fecha o céu: com o sol baixo, o chão pede mais luz.
+PARQUE = dict(por=dict(exp=1.55, domo=(0.34, 0.33, 0.52)), nascer=dict(exp=1.42, domo=(0.34, 0.45, 0.64)), anoitecer=dict(exp=2.0), aurora=dict(exp=2.1))
 
 
 def ajuste(cena, hora):
-    return (LADO if cena.startswith(("trilha", "frente", "campo")) else FRENTE).get(hora)
+    if cena.startswith(("trilha", "frente", "campo")):
+        return LADO.get(hora)
+    return (PARQUE if cena == "parque" else {}).get(hora) or FRENTE.get(hora)
 
 
 # Cor do mar de nuvens no vale.
@@ -211,6 +215,8 @@ def exporta(origem, cena, saida, horas=HORAS):
                 k = np.clip((ult - np.arange(len(a))) / 26, 0, 1)[:, None]
                 a = np.where(d["agua"] > 0.5, a * k, a)
             img, a = img[:, 22:-22], a[:, 22:-22]
+        elif cena == "gramado":
+            img, a = foco(img, 1240)[440:1700], a[440:1700]
         elif cena not in ("campo", "fundo"):
             img = foco(img, 1240)
         img = enche(img, a)

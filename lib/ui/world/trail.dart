@@ -10,12 +10,10 @@ import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
 
-/// Serra e mata ao longe, com o horizonte em [yH]: para cenas sem a trilha. Sem
-/// a imagem, desenha a serra simples.
-void paintRange(Canvas g, Size s, double yH, SkyInfo sky, {double shift = 150}) {
-  if (sky.lights.every((l) => Scenery.instance['fundo_${l.$1}'] == null)) return paintSerra(g, s, yH, sky);
+/// Serra e mata ao longe, com o horizonte em [yH]: para cenas sem a trilha.
+void paintRange(Canvas g, Size s, double yH, SkyInfo sky) {
   final k = s.width / 360;
-  paintPlace(g, sky, 'fundo', Rect.fromLTWH(-shift * k, yH - 160 * k, 750 * k, 172.5 * k));
+  paintPlace(g, sky, 'fundo', Rect.fromLTWH(-150 * k, yH - 160 * k, 750 * k, 172.5 * k));
 }
 
 /// A trilha do lago vista de lado: placa da entrada, ipês, capivaras, a pontinha

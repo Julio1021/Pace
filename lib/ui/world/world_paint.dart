@@ -8,9 +8,8 @@ import 'noise.dart';
 import 'scenery.dart';
 import 'sky.dart';
 
-/// Peças do cenário do PACE: o céu da hora, as nuvens, as estrelas, a chuva e,
-/// para cenas pequenas, a serra e o campo desenhados. Cada função pinta uma
-/// camada. As paisagens ficam em trail.dart e place_scene.dart.
+/// O céu do PACE: as cores da hora, as nuvens, as estrelas, a lua e a chuva. Cada
+/// função pinta uma camada. As paisagens ficam em trail.dart e place_scene.dart.
 
 Color mixC(Color a, Color b, double t) => Color.lerp(a, b, t.clamp(0.0, 1.0))!;
 
@@ -145,76 +144,6 @@ void _moon(Canvas g, Offset c, double r, SkyInfo info, double alpha) {
     g.drawCircle(c + Offset(a * r, b * r), q * r, crater);
   }
   g.restore();
-}
-
-/// Serra em quatro camadas, com neblina no pé e luz do lado do sol.
-void paintSerra(Canvas g, Size s, double yH, SkyInfo info) {
-  final l = info.look;
-  final w = s.width;
-  const layers = [
-    (0.24, 0.245, 2.0, 3, -0.10),
-    (0.40, 0.185, 1.75, 8, -0.055),
-    (0.60, 0.125, 2.7, 21, -0.02),
-    (0.80, 0.075, 2.1, 33, 0.012),
-  ];
-  final night = l.night > 0.6;
-  for (final (i, (k, amp, fr, seed, dy)) in layers.indexed) {
-    final a = amp * yH, base = yH + dy * yH;
-    final p = Path()..moveTo(0, yH + 30);
-    for (double x = 0; x <= w + 2; x += 2) {
-      final u = x / w * fr;
-      final n = i < 2 ? ridged1(u + seed, seed, 6) : fbm1(u * 1.6 + seed, seed);
-      p.lineTo(x, base - a * n);
-    }
-    p
-      ..lineTo(w + 2, yH + 30)
-      ..close();
-    final col = mixC(l.low, l.ridge, k);
-    g.drawPath(
-      p,
-      Paint()..shader = _vertical(base - a * 0.9, base + yH * 0.06, [col, mixC(col, l.mist, night ? 0.22 : 0.46)]),
-    );
-    final glow = (l.night > 0.8 ? 0.10 : 0.30 * (1 - i * 0.18)) * (1 - info.overcast * 0.9);
-    if (glow > 0.02) {
-      final sx = info.bodyAt.x * w;
-      g.save();
-      g.clipPath(p);
-      g.drawRect(
-        Rect.fromLTWH(0, base - a * 1.2, w, a * 2),
-        Paint()..shader = _halo(Offset(sx, base - a), w * 0.55, [l.sun.withValues(alpha: glow), l.sun.withValues(alpha: 0)]),
-      );
-      g.restore();
-    }
-  }
-}
-
-/// Gramado até o pé da tela, com o arvoredo distante na linha do horizonte.
-void paintField(Canvas g, Size s, double yH, SkyLook l) {
-  final w = s.width, h = s.height;
-  final p = Path()..moveTo(0, h);
-  for (double x = 0; x <= w + 6; x += 6) {
-    p.lineTo(x, yH + 2 - 5 * fbm1(x / 90, 71, 3));
-  }
-  p
-    ..lineTo(w, h)
-    ..close();
-  g.drawPath(
-    p,
-    Paint()
-      ..shader = _vertical(yH - 2, h, [
-        mixC(l.grass, l.mist, l.night > 0.6 ? 0.18 : 0.42),
-        mixC(l.grass, l.mist, 0.06),
-        mixC(l.grass, const Color(0xFF06201A), 0.22 + 0.18 * l.night),
-      ], const [0, 0.2, 1]),
-  );
-  for (var i = 0; i < 46; i++) {
-    final x = hash01(i + 500) * w, r = (1.6 + hash01(i + 600) * 3.4) * w / 360;
-    if ((x / w - 0.5).abs() < 0.09 && hash01(i + 4) > 0.3) continue;
-    g.drawOval(
-      Rect.fromCenter(center: Offset(x, yH + 1 - r * 0.4), width: r * 2.3, height: r * 2),
-      Paint()..color = mixC(mixC(l.grass, l.ridge, 0.55), l.mist, 0.12 + 0.2 * hash01(i + 8)),
-    );
-  }
 }
 
 // ---------------------------------------------------------------------------
