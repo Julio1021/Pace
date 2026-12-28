@@ -35,7 +35,7 @@ jobs:
           todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
           pedidas = [x.strip() for x in (m.group(1) or "").split("|") if x.strip()] if m else []
           inc = []
-          for c in (pedidas or todas + ["mata_app@31i", "tela@34", "mata_tudo@34", "reinicia@34", "reinicia_sem_tempo_todo@34"]):
+          for c in (pedidas or todas + ["largada@31i", "tela@34", "mata_tudo@34", "reinicia@34", "reinicia_sem_tempo_todo@34"]):
               # "mata_app@34" roda no Android 14; "mata_app@31i", com o desenhista da versão publicada.
               nome, _, api = c.partition("@")
               inc.append({"cena": nome, "api": int(api.rstrip("i") or 31), "variante": "impeller" if api.endswith("i") else "comum"})

@@ -372,6 +372,7 @@ class Cena:
         self.foto("reaberto")
         s = self.situ(tries=5)
         self.ok("ao abrir, é o mesmo treino", s and str(s["pid"]) == self.p0 and s["estado"] == "running" and s["vida"] == "resumed", s and (s["pid"], s["estado"], s["vida"]))
+        self.ok("a tela veio nova, já no treino", s and s["mostraTreino"] and s["voltouSozinho"], s and (s["mostraTreino"], s["voltouSozinho"]))
         self.termina()
 
     def mata_app(self):
@@ -686,7 +687,7 @@ class Cena:
         time.sleep(3)
         self.foto("bateria")
         self.ok("abriu o pedido de bateria do Android", "background" in self.arvore().lower())
-        self.toca_parte("Allow")
+        self.toca("Allow")
         time.sleep(3)
         c = api("/celular", tries=5)
         self.ok("bateria liberada", c and c["Bateria sem restrição"], c)
@@ -694,7 +695,7 @@ class Cena:
         self.toca("Iniciar")
         m = self.ate(lambda: (self.situ() or {}).get("estado") == "running", 40)
         self.ok("a corrida começou", m is not None, f"em {m} s")
-        self.t0 = time.time() - 1
+        self.t0 = time.time() - (m and 0.5 or 0)
         self.espera(60)
         self.foto("correndo")
         self.termina(folga=20)
