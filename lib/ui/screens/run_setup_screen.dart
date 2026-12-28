@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -27,12 +28,27 @@ import '../widgets/settings.dart';
 import '../widgets/start_button.dart';
 import '../widgets/start_countdown.dart';
 import '../widgets/voice_every.dart';
+import '../world/brush.dart';
+import '../world/front.dart';
 import '../world/sky_now.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
 import 'live_run_screen.dart';
 
-/// Preparação do treino: você na linha de largada, com a reta à frente e o
+/// Cenário da largada: rua nos dias úteis, parque no fim de semana e estrada no
+/// pedal. [spot] é o trecho do bairro que aparece na contagem.
+enum _Place {
+  street(StartCountdown.street),
+  park(StartCountdown.park),
+  road(StartCountdown.avenue);
+
+  final double spot;
+  const _Place(this.spot);
+
+  static _Place of(Sport sport, DateTime now) => sport == Sport.bike ? road : (now.weekday >= DateTime.saturday ? park : street);
+}
+
+/// Preparação do treino: a rua (ou o parque, no fim de semana) à sua frente e o
 /// botão embaixo. Permissões, sinal de GPS e opções ficam à mão.
 class RunSetupScreen extends StatefulWidget {
   /// Se a aba está visível (liga a prévia do GPS só quando necessário).
@@ -671,7 +687,8 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       if (!go) return;
     }
     if (!mounted) return;
-    if (!await showStartCountdown(context, sky: skyNow(context.read<AppState>(), RunSetupScreen.clock()).sky)) return;
+    final app = context.read<AppState>(), at = RunSetupScreen.clock();
+    if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: _Place.of(app.sport, at).spot)) return;
     if (!mounted) return;
     setState(() => _starting = true);
     try {
@@ -751,32 +768,48 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       }
     }
 
-    final bike = app.sport == Sport.bike;
+    final place = _Place.of(app.sport, now);
+    final phrase = sportPhrase(sky.phrase, app.sport);
+    final day = _dayLine(Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label, sky.weather);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: systemBars(lightStatus: true, nav: Pal.of(context).card),
       child: Scaffold(
         backgroundColor: sky.look.grass,
         body: LayoutBuilder(builder: (context, c) {
           final horizon = (c.maxHeight * 0.455).clamp(210.0, 460.0);
+          // O sol e a lua ficam abaixo da frase, nunca atrás dela.
+          final scaler = MediaQuery.textScalerOf(context), wide = c.maxWidth - 40;
+          final said = MediaQuery.paddingOf(context).top + 14 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
+          final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
           return Stack(
             children: [
+              Positioned.fill(
+                child: StillScene(
+                  sceneKey: (skyKey(sky), horizon.round(), body.dy.round()),
+                  paint: (g, s) {
+                    paintSky(g, s, horizon, sky, body: body);
+                    paintSerra(g, s, horizon, sky);
+                    paintField(g, s, horizon, sky.look);
+                  },
+                ),
+              ),
+              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active, part: SkyPart.back)),
+              // Rua nos dias úteis, parque no fim de semana, estrada no pedal.
               Positioned.fill(
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
                   child: StillScene(
-                    key: ValueKey(bike),
-                    sceneKey: (skyKey(sky), bike, horizon.round()),
-                    paint: (g, s) {
-                      paintSky(g, s, horizon, sky);
-                      paintSerra(g, s, horizon, sky);
-                      paintField(g, s, horizon, sky.look);
-                      bike ? paintRoad(g, s, horizon, sky.look) : paintStraight(g, s, horizon, sky.look);
-                      paintPoles(g, s, horizon, sky.look);
+                    key: ValueKey(place),
+                    sceneKey: (skyKey(sky), place, horizon.round()),
+                    paint: (g, s) => switch (place) {
+                      _Place.street => paintStreetFront(g, s, horizon, Brush(g, sky.look)),
+                      _Place.park => paintParkFront(g, s, horizon, Brush(g, sky.look)),
+                      _Place.road => paintRoadFront(g, s, horizon, Brush(g, sky.look)),
                     },
                   ),
                 ),
               ),
-              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active)),
+              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active, part: SkyPart.front)),
               SafeArea(
                 bottom: false,
                 child: LayoutBuilder(
@@ -789,7 +822,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              _header(app, sky.weather, sportPhrase(sky.phrase, app.sport), Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label, c.maxWidth - 40),
+                              _header(app, phrase, day, wide),
                               const Spacer(),
                               const SizedBox(height: 24),
                               if (rec.isActive) _active(rec) else ..._ready(app, now),
@@ -808,19 +841,23 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     );
   }
 
-  Widget _header(AppState app, WeatherNow? w, String phrase, String day, String moment, double width) {
-    final title = wideStyle(27, color: Colors.white);
+  static const _dayStyle = TextStyle(fontFamily: kTextFont, fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white);
+  static final _phraseStyle = wideStyle(27, color: Colors.white);
+
+  /// "Sábado, 24°, ensolarado" ou, sem previsão, "Sábado, manhã".
+  static String _dayLine(String day, String moment, WeatherNow? w) {
     final wind = w != null && w.windy && !w.wet ? ', vento forte' : '';
+    return w == null ? '$day, $moment' : '$day, ${w.tempC.round()}°, ${w.label.toLowerCase()}$wind';
+  }
+
+  Widget _header(AppState app, String phrase, String day, double width) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
             Expanded(
-              child: Text(
-                w == null ? '$day, $moment' : '$day, ${w.tempC.round()}°, ${w.label.toLowerCase()}$wind',
-                style: const TextStyle(fontSize: 15, height: 1.3, fontWeight: FontWeight.w500, color: Colors.white),
-              ),
+              child: Text(day, style: _dayStyle),
             ),
             const SizedBox(width: 12),
             Opacity(
@@ -848,7 +885,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
         ),
         const SizedBox(height: 2),
         // Largura toda para a frase: nenhuma palavra quebra no meio nem fica sozinha.
-        Text(balanceLines(phrase, title, width, MediaQuery.textScalerOf(context)), style: title),
+        Text(balanceLines(phrase, _phraseStyle, width, MediaQuery.textScalerOf(context)), style: _phraseStyle),
       ],
     );
   }

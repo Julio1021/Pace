@@ -88,7 +88,7 @@ class PaperSheet extends StatelessWidget {
 /// Opção de um [LaneSwitch].
 typedef LaneOption<T> = ({T value, String label, IconData? icon});
 
-/// Seletor em forma de pista: a cápsula corre até a opção tocada.
+/// Seletor de opções: a cápsula corre até a que foi tocada.
 class LaneSwitch<T> extends StatelessWidget {
   final List<LaneOption<T>> options;
   final T value;
@@ -242,7 +242,7 @@ class Figure extends StatelessWidget {
   }
 }
 
-/// Fileira de números, separados por fios como as raias da pista.
+/// Fileira de números, separados por fios.
 class FigureRow extends StatelessWidget {
   final List<Widget> children;
   final double gap;
@@ -319,7 +319,7 @@ class CountUp extends StatelessWidget {
   }
 }
 
-/// Barra de progresso em forma de raia.
+/// Barra de progresso.
 class LaneBar extends StatelessWidget {
   final double progress; // 0..1
   final double height;
@@ -383,6 +383,14 @@ class _LaneBarPainter extends CustomPainter {
 
 /// Botão que leva a correr: laranja, como o "Iniciar".
 final ButtonStyle goStyle = FilledButton.styleFrom(backgroundColor: PaceColors.go, foregroundColor: PaceColors.onVivid);
+
+/// Altura que [text] ocupa em [width], para a paisagem saber onde o texto acaba.
+double textHeight(String text, TextStyle style, double width, TextScaler scaler) {
+  final t = TextPainter(text: TextSpan(text: text, style: style), textDirection: TextDirection.ltr, textScaler: scaler)..layout(maxWidth: math.max(0, width));
+  final h = t.height;
+  t.dispose();
+  return h;
+}
 
 /// Quebra um título que não cabe numa linha em duas de tamanho parecido, para
 /// nunca sobrar uma palavra sozinha. Se nem em duas couber, o texto quebra livre.

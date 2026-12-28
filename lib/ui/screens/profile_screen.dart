@@ -20,9 +20,9 @@ import '../widgets/race_bib.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
 import '../widgets/voice_every.dart';
+import '../world/hood.dart';
+import '../world/hood_scene.dart';
 import '../world/sky_now.dart';
-import '../world/world_paint.dart';
-import '../world/world_scene.dart';
 import 'achievements_screen.dart';
 import 'cloud_backup_screen.dart';
 import 'import_screen.dart';
@@ -123,7 +123,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       body: LayoutBuilder(builder: (context, c) {
         final top = MediaQuery.paddingOf(context).top;
         final bib = BibLayout(width: c.maxWidth, top: top + 24 + BibLayout.peek, k: k.clamp(1.0, 1.5));
-        final ground = bib.bottom + 20, horizon = bib.bottom - 34, sheetTop = ground + 18;
+        final ground = bib.bottom + 20, sheetTop = ground + 18;
+        final unit = c.maxWidth / 360 * 1.15, street = ground - Hood.feet * unit;
         return SceneScroll(
           sceneHeight: sheetTop + 46,
           sheetTop: sheetTop,
@@ -133,16 +134,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: StillScene(
-                    sceneKey: (skyKey(sky), horizon.round()),
-                    paint: (g, s) {
-                      paintSky(g, s, horizon, sky, body: Offset(s.width * 0.44, top + 62));
-                      paintSerra(g, s, horizon, sky);
-                      paintField(g, s, horizon, sky.look);
-                    },
+                  child: HoodScene(
+                    sky: sky,
+                    horizon: street - 26,
+                    ground: street,
+                    scale: unit,
+                    cam: () => Hood.square,
+                    body: Offset(0.44, (top + 62) / (street - 26)),
                   ),
                 ),
-                Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),
                 Positioned.fill(child: BibHolder(key: _holder, layout: bib, groundY: ground)),
               ],
             ),

@@ -10,10 +10,10 @@ import '../state/app_state.dart';
 import 'widgets/guara.dart';
 import 'widgets/pace_ui.dart';
 import 'widgets/scene_scroll.dart';
+import 'world/hood.dart';
+import 'world/hood_scene.dart';
 import 'world/sky.dart';
 import 'world/sky_now.dart';
-import 'world/world_paint.dart';
-import 'world/world_scene.dart';
 
 GuaraPose _pose(GuaraPoseHint h) => switch (h) {
       GuaraPoseHint.wave => GuaraPose.wave,
@@ -23,15 +23,18 @@ GuaraPose _pose(GuaraPoseHint h) => switch (h) {
     };
 
 /// Abertura: o Guará chega de um jeito diferente a cada vez (correndo, de
-/// paraquedas, vindo lá do horizonte, espiando por trás do papel) e dá o
-/// recado do momento sob o céu de agora. Fica o tempo de ler com calma (a
+/// paraquedas, aos pulos, espiando por trás do papel), cada vez num canto do
+/// bairro, e dá o recado do momento sob o céu de agora. Fica o tempo de ler com calma (a
 /// faixa mostra o tempo); um toque fecha e a paisagem já é a do Início.
 class IntroOverlay extends StatefulWidget {
   final VoidCallback onDone;
 
   /// Para prints/testes: usa este recado em vez de sortear.
   final IntroMessage? message;
-  const IntroOverlay({super.key, required this.onDone, this.message});
+
+  /// Ponto do bairro (null = sorteia um lugar).
+  final double? spot;
+  const IntroOverlay({super.key, required this.onDone, this.message, this.spot});
 
   @override
   State<IntroOverlay> createState() => _IntroOverlayState();
@@ -47,6 +50,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   bool _started = false;
   late IntroMessage _msg;
   late SkyInfo _sky;
+  late double _spot;
 
   static const _enterMs = {
     IntroEntrance.runIn: 1150,
@@ -65,6 +69,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
     final now = DateTime.now();
     _msg = widget.message ?? app.pickIntro(now);
     _sky = skyNow(app, now).sky;
+    _spot = widget.spot ?? Hood.spots[math.Random(now.millisecondsSinceEpoch).nextInt(Hood.spots.length)];
     _enter.duration = Duration(milliseconds: _enterMs[_msg.entrance]!);
     _words.duration = Duration(milliseconds: 260 + 55 * _msg.text.split(' ').length);
     _read.duration = _msg.readingTime;
@@ -106,7 +111,8 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   }
 
   GuaraPose get _movingPose => switch (_msg.entrance) {
-        IntroEntrance.runIn || IntroEntrance.runInRight || IntroEntrance.pop => GuaraPose.run,
+        IntroEntrance.runIn || IntroEntrance.runInRight => GuaraPose.run,
+        IntroEntrance.pop => GuaraPose.celebrate,
         IntroEntrance.drop => GuaraPose.idle,
         IntroEntrance.peek => _pose(_msg.pose),
       };
@@ -125,13 +131,14 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             color: _sky.look.top,
             child: LayoutBuilder(builder: (context, c) {
               final anchor = c.maxHeight - 150;
+              final under = _speechBottom(pad, c.maxWidth) - math.min(0, c.maxHeight - _sheetHeight(pad, c.maxWidth) - anchor);
               return Stack(
                 children: [
                   Positioned.fill(
                     child: CustomMultiChildLayout(
                       delegate: SceneOverSheet(anchor),
                       children: [
-                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225))),
+                        LayoutId(id: 'scene', child: _scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225), under)),
                         LayoutId(id: 'sheet', child: _sheet(pad)),
                       ],
                     ),
@@ -153,28 +160,29 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
 
   // ---------------- Cena ----------------
 
-  Widget _scene(double w, double anchor, double size) {
-    final track = anchor - 96, horizon = anchor - 150;
-    final feet = anchor - 38;
+  /// [under] é onde o recado termina, na altura da cena: o sol e a lua ficam
+  /// abaixo dele.
+  Widget _scene(double w, double anchor, double size, double under) {
+    // O bairro cresce junto com o Guará.
+    final unit = size / 99;
+    final ground = anchor - 54 * unit, horizon = ground - 40 * unit;
+    final feet = ground + Hood.feet * unit + size * 0.045;
     final home = Offset(w * 0.55, feet);
     return Stack(
       clipBehavior: Clip.none,
       children: [
         Positioned.fill(
-          child: StillScene(
-            sceneKey: (skyKey(_sky), anchor.round()),
-            paint: (g, s) {
-              paintSky(g, s, horizon, _sky, body: Offset(s.width * 0.84, horizon * 0.70), weight: 0.40);
-              paintSerra(g, s, horizon, _sky);
-              paintField(g, s, horizon, _sky.look);
-              g.save();
-              g.clipRect(Rect.fromLTRB(0, 0, s.width, anchor + 40));
-              paintSideTrack(g, Size(s.width, anchor + 40), track, _sky.look);
-              g.restore();
-            },
+          child: HoodScene(
+            sky: _sky,
+            horizon: horizon,
+            ground: ground,
+            scale: unit,
+            cam: () => _spot,
+            body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
+            weight: 0.46,
+            dashes: false,
           ),
         ),
-        Positioned.fill(child: LivingSky(info: _sky, horizon: horizon)),
         Positioned.fill(
           child: AnimatedBuilder(
             animation: _enter,
@@ -182,7 +190,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             builder: (context, child) {
               final v = _enter.value;
               var at = home;
-              var scale = 1.0, turn = 0.0, chute = 0.0;
+              var turn = 0.0, chute = 0.0;
               var flip = false;
               switch (_msg.entrance) {
                 case IntroEntrance.runIn:
@@ -200,12 +208,11 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                 case IntroEntrance.peek:
                   at = Offset(home.dx, feet + 96 + 150 * (1 - Curves.easeOutBack.transform(v)));
                 case IntroEntrance.pop:
-                  // Vem correndo lá do horizonte.
-                  final t = Curves.easeInOutSine.transform(v);
-                  final depth = 0.10 + 0.90 * t * t;
-                  at = Offset(w * 0.96 + (home.dx - w * 0.96) * t, horizon + 6 + (feet - horizon - 6) * t * t);
-                  scale = depth;
-                  flip = !_arrived;
+                  // Chega em três pulos, cada um mais baixo que o outro.
+                  final t = v;
+                  final arc = math.sin((t * 3 % 1) * math.pi) * (t < 1 ? 1 - 0.28 * (t * 3).floor() : 0);
+                  at = Offset(home.dx - (home.dx + size) * (1 - t), feet - size * 0.62 * arc);
+                  turn = _arrived ? 0 : 0.10 * math.cos((t * 3 % 1) * math.pi);
               }
               return CustomPaint(
                 painter: chute > 0 ? _ChutePainter(at, size, chute, turn) : null,
@@ -218,11 +225,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                       child: Transform.rotate(
                         angle: turn,
                         alignment: const Alignment(0, -1.6),
-                        child: Transform.scale(
-                          scale: scale,
-                          alignment: Alignment.bottomCenter,
-                          child: Transform.flip(flipX: flip, child: child),
-                        ),
+                        child: Transform.flip(flipX: flip, child: child),
                       ),
                     ),
                   ],
@@ -236,6 +239,24 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   }
 
   // ---------------- Recado ----------------
+
+  static const _title = 32.0;
+  TextStyle get _textStyle => TextStyle(fontFamily: kTextFont, fontSize: _msg.text.length > 95 ? 19 : 21, height: 1.38, fontWeight: FontWeight.w600);
+  static const _tipStyle = TextStyle(fontFamily: kTextFont, fontSize: 17, height: 1.42);
+  static const _hintStyle = TextStyle(fontFamily: kTextFont, fontSize: 13.5, height: 1.35);
+  static const _hint = 'Toque para continuar. Dá para desligar no Perfil.';
+
+  /// Onde o recado acaba, medido na tela.
+  double _speechBottom(EdgeInsets pad, double w) {
+    final k = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
+    return pad.top + 58 + textHeight('A', wideStyle(_title), w - 40, k) + 10 + textHeight(_msg.text, _textStyle, w - 40, k);
+  }
+
+  /// Altura do papel com a dica.
+  double _sheetHeight(EdgeInsets pad, double w) {
+    final k = MediaQuery.textScalerOf(context);
+    return 22 + textHeight('A', wideStyle(18), w - 40, k) + 6 + textHeight(_msg.tip, _tipStyle, w - 40, k) + 18 + 7 + 12 + textHeight(_hint, _hintStyle, w - 40, k) + 16 + pad.bottom;
+  }
 
   Widget _speech() {
     final words = _msg.text.split(' ');
@@ -253,11 +274,11 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                FittedBox(fit: BoxFit.scaleDown, child: Text(_msg.title, style: wideStyle(32, color: at(0)))),
+                FittedBox(fit: BoxFit.scaleDown, child: Text(_msg.title, style: wideStyle(_title, color: at(0)))),
                 const SizedBox(height: 10),
                 Text.rich(
                   TextSpan(children: [for (final (i, x) in words.indexed) TextSpan(text: i == 0 ? x : ' $x', style: TextStyle(color: at(i + 2)))]),
-                  style: TextStyle(fontSize: _msg.text.length > 95 ? 19 : 21, height: 1.38, fontWeight: FontWeight.w600),
+                  style: _textStyle,
                 ),
               ],
             );
@@ -277,7 +298,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
         children: [
           Text(_msg.tipIsAdvice ? 'Dica do Guará' : 'Para hoje', style: wideStyle(18, color: p.ink, weight: FontWeight.w600)),
           const SizedBox(height: 6),
-          Text(_msg.tip, style: TextStyle(fontSize: 17, height: 1.42, color: p.ink)),
+          Text(_msg.tip, style: _tipStyle.copyWith(color: p.ink)),
           const SizedBox(height: 18),
           // Quanto tempo falta para fechar sozinho.
           AnimatedBuilder(
@@ -285,7 +306,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             builder: (context, _) => LaneBar(progress: 1 - _read.value, height: 7, animate: false),
           ),
           const SizedBox(height: 12),
-          Text('Toque para continuar. Dá para desligar no Perfil.', style: TextStyle(fontSize: 13.5, height: 1.35, color: p.muted)),
+          Text(_hint, style: _hintStyle.copyWith(color: p.muted)),
         ],
       ),
     );

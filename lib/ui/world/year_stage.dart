@@ -6,7 +6,9 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../domain/year_review.dart';
 import '../../domain/year_story.dart';
+import 'front.dart';
 import 'guara_rig.dart';
+import 'brush.dart';
 import 'noise.dart';
 import 'sky.dart';
 import 'world_paint.dart';
@@ -219,10 +221,10 @@ class MonthArt extends YearArt {
   }
 }
 
-/// Corrida dos dias da semana: cada raia é um dia, e o que mais teve treino
-/// vai na frente.
-class LanesArt extends YearArt {
-  LanesArt(super.s, super.anim);
+/// Corrida dos dias da semana numa avenida: cada faixa é um dia, e o que mais
+/// teve treino vai na frente.
+class AvenueArt extends YearArt {
+  AvenueArt(super.s, super.anim);
 
   @override
   void paint(Canvas g, Size z) {
@@ -230,12 +232,16 @@ class LanesArt extends YearArt {
     final hi = math.max(1, v.reduce(math.max));
     final top = z.height * 0.56, lane = z.height * 0.385 / 7;
     final bed = Rect.fromLTWH(0, top, z.width, lane * 7);
-    g.drawRect(bed, Paint()..shader = ui.Gradient.linear(Offset(0, bed.top), Offset(0, bed.bottom), const [Color(0xFF0E9F73), Color(0xFF17BD8B)]));
+    // Avenida: meio-fio dos dois lados e faixas tracejadas entre os dias.
+    g.drawRect(bed.inflate(6), Paint()..color = const Color(0xFFF1ECDF));
+    g.drawRect(bed, Paint()..shader = ui.Gradient.linear(Offset(0, bed.top), Offset(0, bed.bottom), const [Color(0xFF55646C), Color(0xFF3F4D55)]));
     final race = Curves.easeInOutSine.transform(t.clamp(0.0, 1.0));
     const x0 = 62.0;
     final x1 = z.width - 74;
-    for (var i = 0; i <= 7; i++) {
-      g.drawRect(Rect.fromLTWH(0, top + lane * i - 1, z.width, 2), Paint()..color = Colors.white.withValues(alpha: 0.85));
+    for (var i = 1; i < 7; i++) {
+      for (var x = 6.0; x < z.width; x += 26) {
+        g.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, top + lane * i - 1, 14, 2), const Radius.circular(1)), Paint()..color = Colors.white.withValues(alpha: 0.42));
+      }
     }
     final win = s.review.favoriteWeekday;
     for (var i = 0; i < 7; i++) {
@@ -250,7 +256,7 @@ class LanesArt extends YearArt {
       if (w > 1) {
         g.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(x0, cy - lane * 0.24, w, lane * 0.48), Radius.circular(lane * 0.24)),
-          Paint()..color = i == win ? PaceColors.gold : Colors.white.withValues(alpha: 0.62),
+          Paint()..color = i == win ? PaceColors.gold : PaceColors.mintBright.withValues(alpha: 0.80),
         );
       }
       final count = TextPainter(
@@ -260,7 +266,7 @@ class LanesArt extends YearArt {
       if (i != win) count.paint(g, Offset(x0 + w + 9, cy - count.height / 2));
       count.dispose();
     }
-    // O líder corre na raia dele.
+    // O líder corre na faixa dele.
     final cy = top + lane * (win + 1);
     g.save();
     g.translate(x0 + (x1 - x0) * race + 14, cy - 3);
@@ -352,7 +358,7 @@ class DayPainter extends CustomPainter {
     paintSky(g, s, y, sky, body: sky.sunUp ? sun : null, weight: 0.46);
     paintSerra(g, s, y, sky);
     paintField(g, s, y, sky.look);
-    if (road) paintRoad(g, s, y, sky.look);
+    if (road) paintRoadFront(g, s, y, Brush(g, sky.look));
   }
 
   @override

@@ -5,7 +5,7 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import 'pace_ui.dart';
 
-/// Tempo em placas que viram, como nos placares de estádio.
+/// Tempo em placas que viram, como nos relógios de chegada das corridas de rua.
 class FlipText extends StatefulWidget {
   final String text;
   final double height;

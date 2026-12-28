@@ -620,7 +620,7 @@ class _Note extends StatelessWidget {
   }
 }
 
-/// Parciais como raias: quanto mais longa a faixa, mais rápido o trecho.
+/// Parciais em barras: quanto mais longa, mais rápido o trecho.
 class _Splits extends StatelessWidget {
   final List<Split> splits;
   final bool bike;

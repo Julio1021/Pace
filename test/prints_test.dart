@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -22,12 +23,14 @@ import 'package:pace/domain/intro_messages.dart';
 import 'package:pace/services/pcloud.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/state/app_state.dart';
+import 'package:pace/app.dart';
 import 'package:pace/ui/intro_overlay.dart';
 import 'package:pace/ui/screens/activity_detail_screen.dart';
 import 'package:pace/domain/achievements.dart';
 import 'package:pace/domain/plans.dart';
 import 'package:pace/ui/widgets/achievement_widgets.dart';
 import 'package:pace/ui/widgets/share_card.dart';
+import 'package:pace/ui/widgets/start_countdown.dart';
 import 'package:pace/services/weather.dart';
 import 'package:pace/ui/screens/evolution_screen.dart';
 import 'package:pace/ui/screens/home_screen.dart';
@@ -44,6 +47,8 @@ import 'package:pace/ui/screens/run_setup_screen.dart';
 import 'package:pace/ui/shell.dart';
 import 'package:pace/ui/widgets/medal_rack.dart';
 import 'package:pace/ui/widgets/route_widgets.dart';
+import 'package:pace/ui/world/hood.dart';
+import 'package:pace/ui/world/hood_scene.dart';
 import 'package:pace/ui/world/sky.dart';
 import 'package:provider/provider.dart';
 
@@ -269,13 +274,21 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('02b Guará do Início em cada humor', (tester) async {
-    final n = DateTime.now();
+    // O último sábado: a semana já tem corridas.
+    final today = DateTime.now();
+    final n = today.subtract(Duration(days: (today.weekday - DateTime.saturday) % 7));
     final day = DateTime(n.year, n.month, n.day, 10);
+    final sun = SunTimes.of(n, SkyInfo.defaultLat, SkyInfo.defaultLon);
     final cases = <String, (DateTime, double)>{
       'a-acenando': (day, 200),
       'b-comemorando': (day, 20),
       'c-chamando': (day.add(const Duration(days: 15)), 20),
       'd-dormindo': (DateTime(n.year, n.month, n.day, 23), 20),
+      'e-amanhecer': (sun.sunrise.add(const Duration(minutes: 15)), 90),
+      'f-entardecer': (sun.sunset.subtract(const Duration(minutes: 30)), 45),
+      'g-sem-meta': (sun.sunrise.add(const Duration(hours: 6)), 0),
+      'h-comeco': (sun.sunrise.add(const Duration(hours: 3)), 420),
+      'i-na-reta': (sun.sunrise.add(const Duration(hours: 9)), 31),
     };
     for (final e in cases.entries) {
       HomeScreen.clock = () => e.value.$1;
@@ -283,7 +296,7 @@ void main() {
       await tester.runAsync(() => env.app.saveProfile(env.app.profile.copyWith(weeklyGoalKm: e.value.$2)));
       await tester.pumpWidget(_wrap(env, const HomeShell()));
       await _settle(tester);
-      await _shot(tester, '02-inicio-${e.key}', height: 420);
+      await _shot(tester, '02-inicio-${e.key}', height: 844);
     }
     HomeScreen.clock = DateTime.now;
   }, skip: !_enabled);
@@ -311,7 +324,10 @@ void main() {
   }, skip: !_enabled);
 
   testWidgets('05b céu da tela Correr em cada momento', (tester) async {
-    final sun = SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon);
+    // Dia útil mostra a rua; sábado, o parque.
+    DateTime on(int weekday) => DateTime.now().add(Duration(days: (weekday - DateTime.now().weekday) % 7));
+    for (final (tag, day) in [('', on(DateTime.wednesday)), ('-parque', on(DateTime.saturday))]) {
+    final sun = SunTimes.of(day, SkyInfo.defaultLat, SkyInfo.defaultLon);
     final moments = <String, DateTime>{
       'a-aurora': sun.sunrise.subtract(const Duration(minutes: 30)),
       'b-nascer': sun.sunrise.add(const Duration(minutes: 25)),
@@ -326,7 +342,8 @@ void main() {
       await tester.pumpWidget(_wrap(env, const HomeShell()));
       await _settle(tester);
       await _tab(tester, 'Correr');
-      await _shot(tester, '05-correr-${e.key}', height: 900);
+      await _shot(tester, '05-correr-${e.key}$tag', height: 844);
+    }
     }
     RunSetupScreen.clock = DateTime.now;
   }, skip: !_enabled);
@@ -604,6 +621,7 @@ void main() {
       'abertura': (
         IntroOverlay(
           onDone: () {},
+          spot: Hood.bakery,
           message: const IntroMessage(
             title: 'Bom dia, Júlio!',
             text: 'Você está a 8,3 km da meta da semana e a 41 km de fechar o seu melhor mês do ano. Hoje pode ser o dia.',
@@ -695,6 +713,7 @@ void main() {
       'abertura',
       IntroOverlay(
         onDone: () {},
+        spot: Hood.palms,
         message: const IntroMessage(
           title: 'Bom dia, Júlio!',
           text: 'Faltam 8,3 km para a meta da semana. Você consegue!',
@@ -728,6 +747,7 @@ void main() {
 
     IntroOverlay intro(IntroEntrance e) => IntroOverlay(
           onDone: () {},
+          spot: switch (e) { IntroEntrance.drop => Hood.square, IntroEntrance.pop => Hood.bridge, _ => Hood.lookout },
           message: IntroMessage(title: 'Bom dia, Júlio!', text: 'Faltam 8,3 km para a meta da semana. Você consegue!', tip: 'Aqueça de 5 a 10 minutos antes de acelerar.', tipIsAdvice: true, pose: GuaraPoseHint.wave, entrance: e),
         );
     await open('drop', intro(IntroEntrance.drop));
@@ -741,6 +761,18 @@ void main() {
     await open('peek', intro(IntroEntrance.peek));
     await run(1500);
     await frame('abertura-espiando');
+
+    // O Início correndo pelo bairro até a chegada.
+    final today = DateTime.now();
+    final sat = today.subtract(Duration(days: (today.weekday - DateTime.saturday) % 7));
+    HomeScreen.clock = () => DateTime(sat.year, sat.month, sat.day, 15);
+    await tester.runAsync(() => env.app.saveProfile(env.app.profile.copyWith(weeklyGoalKm: 20)));
+    await open('home', const HomeShell());
+    for (final (i, ms) in const [500, 500, 500, 600, 700, 700, 400].indexed) {
+      await run(ms);
+      await frame('inicio-correndo-${i + 1}');
+    }
+    HomeScreen.clock = DateTime.now;
 
     await open('on', const OnboardingScreen());
     await run(600);
@@ -853,11 +885,51 @@ void main() {
       ),
     ];
     for (final (i, m) in msgs.indexed) {
-      await tester.pumpWidget(_wrap(env, IntroOverlay(key: ValueKey(i), onDone: () {}, message: m)));
+      await tester.pumpWidget(_wrap(env, IntroOverlay(key: ValueKey(i), onDone: () {}, spot: [Hood.home, Hood.lake, Hood.square][i % 3], message: m)));
       await _shot(tester, i == 0 ? '13-abertura' : '13-abertura-${i + 1}');
     }
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  testWidgets('14 carregando e contagem', (tester) async {
+    final env = await _makeEnv(tester, withData: false);
+    await tester.pumpWidget(_wrap(env, const SplashScreen()));
+    await _shot(tester, '14-carregando');
+    final sun = SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon);
+    final cases = <String, (DateTime, double)>{
+      'rua': (sun.sunrise.add(const Duration(hours: 2)), StartCountdown.street),
+      'parque': (sun.sunset.subtract(const Duration(minutes: 30)), StartCountdown.park),
+      'avenida': (sun.sunset.add(const Duration(hours: 2)), StartCountdown.avenue),
+    };
+    for (final e in cases.entries) {
+      await tester.pumpWidget(_wrap(env, StartCountdown(key: ValueKey(e.key), sky: SkyInfo.at(e.value.$1), spot: e.value.$2)));
+      await _shot(tester, '14-contagem-${e.key}');
+    }
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !_enabled);
+
+  testWidgets('90 custo do bairro', (tester) async {
+    final look = SkyInfo.at(SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon).sunset.add(const Duration(minutes: 40))).look;
+    const size = Size(360, 424);
+    await tester.runAsync(() async {
+      for (final cam in const [0.0, 300.0, 560.0, 900.0, 1180.0, 1534.0]) {
+        final w = Stopwatch()..start();
+        late ui.Picture pic;
+        for (var i = 0; i < 60; i++) {
+          final r = ui.PictureRecorder();
+          paintHoodStretch(Canvas(r), size, look, ground: 236, scale: 1, cam: cam + i, arch: 'META', dashes: false);
+          pic = r.endRecording();
+        }
+        final record = w.elapsedMicroseconds / 60000;
+        w.reset();
+        for (var i = 0; i < 5; i++) {
+          (await pic.toImage(1080, 1272)).dispose();
+        }
+        // ignore: avoid_print
+        print('CUSTO $cam: grava ${record.toStringAsFixed(2)} ms, ${pic.approximateBytesUsed ~/ 1024} KB, imagem ${(w.elapsedMicroseconds / 5000).toStringAsFixed(1)} ms');
+      }
+    });
   }, skip: !_enabled);
 
   testWidgets('11 importar', (tester) async {

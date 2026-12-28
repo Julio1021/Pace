@@ -1,5 +1,3 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
@@ -11,9 +9,9 @@ import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
 import 'ui/widgets/guara.dart';
+import 'ui/world/hood.dart';
+import 'ui/world/hood_scene.dart';
 import 'ui/world/sky.dart';
-import 'ui/world/world_paint.dart';
-import 'ui/world/world_scene.dart';
 
 class PaceApp extends StatelessWidget {
   const PaceApp({super.key});
@@ -93,7 +91,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   }
 }
 
-/// Abertura enquanto o app carrega: o céu de agora e o Guará já correndo.
+/// Abertura enquanto o app carrega: a rua de casa sob o céu de agora e o Guará
+/// já correndo.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -103,23 +102,19 @@ class SplashScreen extends StatelessWidget {
     return Scaffold(
       backgroundColor: sky.look.top,
       body: LayoutBuilder(builder: (context, c) {
-        final horizon = c.maxHeight * 0.60;
-        const guara = 168.0;
+        const guara = 168.0, unit = guara / 99;
+        final ground = c.maxHeight * 0.74 - 20;
         return Stack(
           children: [
             Positioned.fill(
-              child: StillScene(
-                sceneKey: (skyKey(sky), 'abertura'),
-                paint: (g, s) {
-                  paintSky(g, s, horizon, sky);
-                  paintSerra(g, s, horizon, sky);
-                  paintField(g, s, horizon, sky.look);
-                  paintSideTrack(g, s, horizon + 34, sky.look);
-                  g.drawRect(
-                    Rect.fromLTWH(0, 0, s.width, horizon),
-                    Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, horizon), [const Color(0x59041510), const Color(0x00041510)]),
-                  );
-                },
+              child: HoodScene(
+                sky: sky,
+                horizon: ground - 40 * unit,
+                ground: ground,
+                scale: unit,
+                cam: () => Hood.home - 30,
+                body: const Offset(0.84, 0.17),
+                weight: 0.46,
               ),
             ),
             Positioned(
@@ -137,7 +132,7 @@ class SplashScreen extends StatelessWidget {
             Positioned(
               left: 0,
               right: 0,
-              top: horizon + (c.maxHeight - horizon - 34) * 0.46 + 34 - guara * 170 / 160,
+              top: ground + Hood.feet * unit + guara * 0.045 - guara * 170 / 160,
               child: const Center(child: Guara(pose: GuaraPose.run, size: guara, semanticLabel: 'Carregando')),
             ),
           ],
