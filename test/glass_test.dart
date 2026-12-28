@@ -1,9 +1,13 @@
+import 'dart:math' as math;
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:pace/core/format.dart';
 import 'package:pace/core/theme.dart';
+import 'package:pace/ui/glass/backdrop.dart';
 import 'package:pace/ui/glass/menu.dart';
 import 'package:pace/ui/widgets/pickers.dart';
 import 'package:pace/ui/widgets/settings.dart';
@@ -133,6 +137,30 @@ void main() {
     expect(tester.getRect(find.text('Informar')).right, moreOrLessEquals(edge, epsilon: 0.6));
     expect(tester.getRect(find.byType(CheckGem)).right, moreOrLessEquals(edge, epsilon: 0.6));
     expect(tester.getRect(find.byType(GlassSwitch)).right - 2, moreOrLessEquals(edge, epsilon: 0.6));
+  });
+
+  test('o texto lê bem sobre as folhas, seja qual for a paisagem', () {
+    const w = 64, h = 96;
+    final r = math.Random(7);
+    // Cores ao acaso, das apagadas às mais vivas, e as extremas.
+    final src = Uint8List.fromList([
+      for (var i = 0; i < w * h; i++) ...[for (var c = 0; c < 3; c++) i < 27 ? (i ~/ math.pow(3, c)) % 3 * 127 : r.nextInt(256), 255],
+    ]);
+    final out = milky(src, w, h);
+    expect(out.length, w * 2 * h * 4);
+    const pal = Pal(false);
+    final inks = [pal.muted, pal.mintText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
+    var least = 99.0;
+    for (var y = 0; y < h; y++) {
+      for (var x = w; x < 2 * w; x++) {
+        final i = (y * 2 * w + x) * 4;
+        final bg = Color.fromARGB(255, out[i], out[i + 1], out[i + 2]).computeLuminance();
+        for (final ink in inks) {
+          least = math.min(least, (bg + 0.05) / (ink + 0.05));
+        }
+      }
+    }
+    expect(least, greaterThan(4.45));
   });
 
   test('a última palavra não fica sozinha', () {

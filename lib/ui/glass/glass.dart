@@ -100,7 +100,7 @@ class Glass {
       spec.kind.index.toDouble(), spec.power, spec.night ? (spec.smoked ? 2.0 : 1.0) : 0.0, spec.cover,
       c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, c?.a ?? 0,
       view.dx, view.dy, land.area.width, land.area.height,
-      land.edge.r, land.edge.g, land.edge.b, 1,
+      land.edge.r, land.edge.g, land.edge.b, 1.0,
       land.sun.r, land.sun.g, land.sun.b, land.side,
     ];
     for (var i = 0; i < v.length; i++) {
