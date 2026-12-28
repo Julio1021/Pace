@@ -196,7 +196,8 @@ class DarkResult {
 
   /// O que foi medido, em pares de nome e valor, para mostrar e para enviar.
   List<(String, String)> get facts => [
-        if (everyMs > 0) ('Ritmo do GPS', everyMs < 1300 ? 'uma posição por segundo' : 'uma a cada $everySec s'),
+        // Com meia dúzia de posições não há ritmo a mostrar.
+        if (everyMs > 0 && sat >= 60) ('Ritmo do GPS', everyMs < 1300 ? 'uma posição por segundo' : 'uma a cada $everySec s'),
         if (seen > 0) ('Satélites em uso', '$used de $seen'),
         if (full case final f?) ('Força total', f ? 'o celular aceitou' : 'o celular não aceitou'),
       ];

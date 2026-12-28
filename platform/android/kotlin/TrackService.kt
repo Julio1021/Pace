@@ -222,6 +222,13 @@ class TrackService : Service() {
 
     private lateinit var thread: HandlerThread
     private lateinit var h: Handler
+
+    /**
+     * Para os pedidos que passam direto ao chip e podem travar lá dentro do Android
+     * (já aconteceu no Android 14 emulado): se travarem, a gravação nem percebe.
+     */
+    private lateinit var aside: HandlerThread
+    private lateinit var x: Handler
     private val lm by lazy { getSystemService(Context.LOCATION_SERVICE) as LocationManager }
     private val pm by lazy { getSystemService(Context.POWER_SERVICE) as PowerManager }
     private var wake: PowerManager.WakeLock? = null
@@ -260,7 +267,8 @@ class TrackService : Service() {
     private val chipPace = Pace(WINDOW)
     private val words = Nmea()
     private var fullOn = false
-    private var fullFails = 0
+    private var fullAt = 0L
+    private var fullDrops = 0
     private var raws = 0
     private var naps = 0
     private var napCount = -1
@@ -279,6 +287,7 @@ class TrackService : Service() {
     /** Só no teste do emulador (tool/emulador/roda.py): finge que o Android entrega uma posição em cada [hold]. */
     private var hold = 0
     private var held = 0
+    private var samples = 0
 
     // Modo bolso.
     private var near: PowerManager.WakeLock? = null
@@ -300,6 +309,8 @@ class TrackService : Service() {
         super.onCreate()
         thread = HandlerThread("pace-gps", Process.THREAD_PRIORITY_FOREGROUND).apply { start() }
         h = Handler(thread.looper)
+        aside = HandlerThread("pace-chip").apply { start() }
+        x = Handler(aside.looper)
     }
 
     // Só mexidos na thread principal.
@@ -381,7 +392,7 @@ class TrackService : Service() {
         good = null
         pace.clear()
         chipPace.clear()
-        fullFails = 0
+        fullDrops = 0
         raws = 0
         naps = 0
         clearSince = 0
@@ -405,6 +416,7 @@ class TrackService : Service() {
         checkSaver(first = true)
         checkLocated(first = true)
         request(null)
+        full(true)
         h.removeCallbacks(tick)
         h.postDelayed(tick, TICK)
         // Sem primeiro plano o Android pode calar o GPS: tenta de novo já.
@@ -464,7 +476,7 @@ class TrackService : Service() {
      * calado; [soft] só troca o pedido, sem mexer no que está funcionando.
      */
     @SuppressLint("MissingPermission")
-    private fun request(why: String?, every: Long = 1000L, soft: Boolean = false, strong: Boolean = true) {
+    private fun request(why: String?, every: Long = 1000L, soft: Boolean = false) {
         lastKick = SystemClock.elapsedRealtime()
         if (why != null) event("pedido", "GPS pedido de novo ($why)")
         if (!soft) {
@@ -484,7 +496,6 @@ class TrackService : Service() {
         } catch (e: Throwable) {
             event("erro", "GPS negado (${e.javaClass.simpleName})")
         }
-        full(strong)
         if (!listening) {
             listening = true
             try {
@@ -530,8 +541,6 @@ class TrackService : Service() {
                 event("gps_volta", "GPS de volta depois de ${quiet / 1000} s")
             }
             if (from == "gps") {
-                // Voltou num pedido sem a força total: talvez seja ela que atrapalha neste aparelho.
-                if (quiet >= 12_000 && !fullOn && kicks > 0) fullFails++
                 if (quiet >= 12_000 || gpsSince == 0L) gpsSince = now
                 lastGps = now
                 gpsTime = l.time
@@ -659,11 +668,11 @@ class TrackService : Service() {
         val wait = if (searching(now)) 120_000L else min(12_000L * (1 + kicks), 60_000L)
         if (mute >= 12_000 && now - lastKick >= wait) {
             kicks++
-            // De três em três vezes vai sem a força total, para o caso de ser ela que atrapalha.
-            request("${mute / 1000} s sem posição", strong = kicks % 3 != 2)
+            request("${mute / 1000} s sem posição")
         }
         if (mute < 5_000) kicks = 0
         if (silent < 5_000) buzzed = false
+        keepStrong(now, mute)
         keepPace(now)
         keepLit(now, mute)
         // Religado sem a permissão "o tempo todo", o Android liga o gravador mas não
@@ -734,21 +743,38 @@ class TrackService : Service() {
     /** Liga o rastreio completo (Android 12+). Num aparelho sem ele, nada muda. */
     @SuppressLint("MissingPermission", "NewApi")
     private fun full(on: Boolean) {
-        if (Build.VERSION.SDK_INT < 31) return
-        try {
-            if (fullOn) lm.unregisterGnssMeasurementsCallback(raw)
-        } catch (_: Throwable) {
-        }
-        fullOn = false
+        if (Build.VERSION.SDK_INT < 31 || on == fullOn) return
+        fullOn = on
+        fullAt = SystemClock.elapsedRealtime()
         napCount = -1
-        if (!on) return
-        try {
-            val r = GnssMeasurementRequest.Builder().setFullTracking(true)
-            if (Build.VERSION.SDK_INT >= 33) r.setIntervalMillis(1000)
-            fullOn = lm.registerGnssMeasurementsCallback(r.build(), Executor { h.post(it) }, raw)
-        } catch (e: Throwable) {
-            fullFails = 2
-            event("erro", "Força total negada (${e.javaClass.simpleName})")
+        x.post {
+            try {
+                if (on) {
+                    val r = GnssMeasurementRequest.Builder().setFullTracking(true)
+                    if (Build.VERSION.SDK_INT >= 33) r.setIntervalMillis(1000)
+                    lm.registerGnssMeasurementsCallback(r.build(), Executor { h.post(it) }, raw)
+                } else {
+                    lm.unregisterGnssMeasurementsCallback(raw)
+                }
+            } catch (e: Throwable) {
+                h.post { event("erro", "Força total negada (${e.javaClass.simpleName})") }
+            }
+        }
+    }
+
+    /**
+     * Quatro minutos procurando sem achar posição nenhuma: tenta sem a força total,
+     * para o caso de ser ela que atrapalha neste aparelho. Com o GPS de volta ao
+     * ritmo ela retorna; na segunda vez, fica de fora até o fim.
+     */
+    private fun keepStrong(now: Long, mute: Long) {
+        if (fullOn) {
+            if (fullDrops < 2 && mute >= 240_000 && now - fullAt >= 240_000 && searching(now)) {
+                fullDrops++
+                full(false)
+            }
+        } else if (fullDrops < 2 && now - fullAt > 60_000 && pace.count(now) >= 12) {
+            full(true)
         }
     }
 
@@ -768,12 +794,12 @@ class TrackService : Service() {
             }
             // O Android voltou a entregar tudo: não precisa mais ler o chip.
             if (chipOn && force == 0 && now - chipAt > 60_000) chip(false)
-            if (!fullOn && fullFails < 2 && now - lastKick > 60_000) full(true)
             return
         }
-        // Há céu quando satélites de sobra estão em uso, ou quando a precisão é boa (sem eles ela não seria).
-        val inUse = now - lastSat < 8_000 && clearSince > 0 && now - clearSince >= 20_000
-        val sharp = gpsSince > 0 && now - gpsSince >= 20_000 && now - lastGps < 12_000 && gpsAccuracy > 0 && gpsAccuracy <= 15
+        // Há céu quando satélites de sobra estão em uso, ou quando as posições, mesmo
+        // espaçadas, seguem chegando precisas. Se pararam de vez, o caso é outro.
+        val inUse = searching(now) && clearSince > 0 && now - clearSince >= 20_000
+        val sharp = gpsSince > 0 && now - gpsSince >= 20_000 && now - lastGps < 7_000 && gpsAccuracy > 0 && gpsAccuracy <= 15
         slow = if ((inUse || sharp) && got < 9) slow + 1 else 0
         if (slow < 2 || now - forceAt < 20_000) return
         // A leitura direta já dá conta: não mexe em mais nada.
@@ -793,6 +819,8 @@ class TrackService : Service() {
 
     /** O texto que o chip escreve a cada segundo. Serve quando o Android segura as posições. */
     private val nmea = OnNmeaMessageListener { line, _ ->
+        // No teste do emulador, guarda uma amostra do texto.
+        if (hold > 1 && samples++ < 6) event("nmea", line.trim())
         val f = try {
             words.read(line)
         } catch (_: Throwable) {
@@ -817,12 +845,14 @@ class TrackService : Service() {
     @SuppressLint("MissingPermission")
     private fun chip(on: Boolean) {
         if (on == chipOn) return
-        try {
-            if (on) lm.addNmeaListener(nmea, h) else lm.removeNmeaListener(nmea)
-            chipOn = on
-            chipAt = SystemClock.elapsedRealtime()
-            event("chip", if (on) "Lendo o GPS direto do chip" else "Leitura direta do chip desligada")
-        } catch (_: Throwable) {
+        chipOn = on
+        chipAt = SystemClock.elapsedRealtime()
+        event("chip", if (on) "Lendo o GPS direto do chip" else "Leitura direta do chip desligada")
+        x.post {
+            try {
+                if (on) lm.addNmeaListener(nmea, h) else lm.removeNmeaListener(nmea)
+            } catch (_: Throwable) {
+            }
         }
     }
 
@@ -1067,15 +1097,9 @@ class TrackService : Service() {
         }
         fusedOn = false
         full(false)
+        chip(false)
         pocketWorks = false
         pocket(false)
-        if (chipOn) {
-            chipOn = false
-            try {
-                lm.removeNmeaListener(nmea)
-            } catch (_: Throwable) {
-            }
-        }
         if (hearing) {
             hearing = false
             try {
@@ -1112,7 +1136,10 @@ class TrackService : Service() {
 
     override fun onDestroy() {
         // Com um treino valendo, o alarme de segurança continua armado e religa o gravador.
-        h.post { letGo("derrubado", "O Android desligou o gravador") }
+        h.post {
+            letGo("derrubado", "O Android desligou o gravador")
+            aside.quitSafely()
+        }
         thread.quitSafely()
         super.onDestroy()
     }

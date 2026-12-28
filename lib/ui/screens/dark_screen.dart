@@ -284,12 +284,12 @@ class _TestCard extends StatelessWidget {
         'O GPS ficou ligado o tempo todo e perdeu os satélites em parte do teste: a maior falha durou ${_span(r.longestSec)}. Refaça em um lugar aberto.',
       ),
     DarkVerdict.slow => (
-        'O celular deixou o GPS lento',
+        'O celular deixou o\u00A0GPS\u00A0lento',
         'Havia sinal bom e mesmo assim chegou uma posição a cada ${r.everySec} segundos. '
             '${before ? 'Este teste é de antes da força total do GPS: refaça ao ar livre para ver a diferença.' : 'O PACE insistiu e não adiantou. Seus treinos são gravados, com a distância um pouco menor nas curvas.'}',
       ),
     DarkVerdict.gpsCut => (
-        'O celular desligou o GPS',
+        'O celular desligou o\u00A0GPS',
         'Com a tela apagada ele ficou ${_span(r.offSec)} desligado${r.other > 0 ? ', e só o Wi-Fi mandou posições' : ''}. '
             '${r.saver ? 'É a economia de bateria que faz isso: deixe ela desligada nos treinos.' : before ? 'O PACE agora reage a isso: refaça o teste.' : redo}',
       ),
@@ -387,7 +387,9 @@ class _Legend extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final good = r.satSlices.where((s) => s >= 0.8).length * 2 >= r.satSlices.length;
+    // A cor que a maioria das barras do satélite tem.
+    final some = r.satSlices.where((s) => s > 0);
+    final good = some.where((s) => s >= 0.8).length * 2 >= some.length;
     Widget item(Color c, String text) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [

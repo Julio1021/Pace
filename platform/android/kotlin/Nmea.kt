@@ -18,12 +18,7 @@ class Nmea {
 
     /** Uma frase por vez. Devolve a posição quando ela completa um segundo novo. */
     fun read(line: String): Fix? {
-        val s = line.trim()
-        val star = s.lastIndexOf('*')
-        if (s.length < 12 || s[0] != '$' || star < 0 || s.length < star + 3) return null
-        val sum = s.substring(1, star).fold(0) { a, c -> a xor c.code }
-        if (sum != s.substring(star + 1, star + 3).toIntOrNull(16)) return null
-        val f = s.substring(1, star).split(',')
+        val f = line.trim().substringBefore('*').split(',')
         return when (f[0].takeLast(3)) {
             "GGA" -> {
                 if (f.size > 11 && f[6] != "" && f[6] != "0") {

@@ -639,6 +639,7 @@ class Cena:
         self.mede("ritmo_lendo_o_chip", r)
         self.ok("de volta a uma posição por segundo", r >= 0.8, r)
         chip = [l for l in self.caixa() if ",chip," in l]
+        log("texto do chip:", [l for l in self.caixa() if ",nmea," in l])
         self.ok("posições vindas do chip", len(chip) > 10, chip[-1:])
         sh(f"echo '{antes}' > {e}")
         self.espera(100)

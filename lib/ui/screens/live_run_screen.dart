@@ -465,7 +465,7 @@ class _Slot extends StatelessWidget {
       child = const _Capsule(
         key: ValueKey('bolso'),
         leading: Icon(Icons.brightness_low_rounded, color: PaceColors.mintBright),
-        child: Text('Este celular corta o GPS com a tela apagada, então o PACE deixa ela acesa, bem fraca.', style: _slotText),
+        child: Text('O celular corta o GPS com a tela apagada. Ela fica acesa, bem fraca.', style: _slotText),
       );
     } else {
       child = const SizedBox(key: ValueKey('vazio'), width: double.infinity);
