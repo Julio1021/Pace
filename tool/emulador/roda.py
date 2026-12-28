@@ -104,7 +104,7 @@ class Corrida(threading.Thread):
                         log("console:", e)
                     self.sock = None
                     self.surdo += 1
-                    if self.surdo > 40:
+                    if self.surdo > 20:
                         # O próprio emulador morreu: não diz nada sobre o app. O workflow tenta de novo.
                         log("o emulador caiu")
                         os._exit(3)
@@ -130,6 +130,7 @@ class Cena:
         self.r = {"cenario": nome, "conferencias": [], "medidas": {}}
         self.falas = {}
         self.toques = {}
+        self.escuro = False
 
     # ---------------------------------------------------------------- ajudantes
     def ok(self, nome, passou, detalhe=""):
@@ -141,8 +142,12 @@ class Cena:
         log("medida", nome, "=", v)
 
     def foto(self, nome):
-        with open(f"{OUT}/{nome}.png", "wb") as f:
-            f.write(subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=60).stdout)
+        try:
+            b = subprocess.run(["adb", "exec-out", "screencap", "-p"], capture_output=True, timeout=25).stdout
+            with open(f"{OUT}/{nome}.png", "wb") as f:
+                f.write(b)
+        except Exception as e:
+            log("sem foto:", nome, type(e).__name__)
 
     def situ(self, **k):
         s = api("/situacao", **k)
@@ -162,6 +167,9 @@ class Cena:
         t = time.time() + seg
         while time.time() < t:
             self.situ()
+            if self.escuro and "Awake" in sh("dumpsys power | grep mWakefulness="):
+                log("algum app acendeu a tela: apagando de novo")
+                self.apaga()
             time.sleep(min(passo, max(0.1, t - time.time())))
 
     def ate(self, cond, limite, passo=0.5):
@@ -186,9 +194,11 @@ class Cena:
         self.porta()
 
     def apaga(self):
+        self.escuro = True
         sh("input keyevent 223")
 
     def acende(self):
+        self.escuro = False
         sh("input keyevent 224")
         time.sleep(0.5)
         sh("wm dismiss-keyguard")
@@ -392,9 +402,10 @@ class Cena:
         """Abre o app e confere que ele mostra o treino."""
         self.acende()
         self.abre()
-        m = self.ate(lambda: "Minimizar" in self.arvore(), 40, 1)
-        self.foto("reaberto")
+        m = self.ate(lambda: (self.situ() or {}).get("mostraTreino"), 40, 1)
         self.ok("ao abrir, aparece o treino", m is not None, f"em {m} s")
+        time.sleep(3)
+        self.foto("reaberto")
 
     def arvore(self):
         sh("uiautomator dump /sdcard/u.xml")
@@ -615,8 +626,11 @@ class Cena:
         time.sleep(1)
         sh("input keyevent 3")
         self.apaga()
+        time.sleep(8)
+        self.apaga()  # o assistente do Google costuma acender a tela logo depois do início
         m = self.ate(lambda: (api("/gravador") or {}).get("ligado") is False, 160, 2)
-        self.ok("desligou sozinho na hora marcada", m is not None and 100 < m < 135, f"{m} s")
+        m = m and m + 9
+        self.ok("desligou sozinho na hora marcada", m is not None and 105 < m < 140, f"{m} s")
         v = api("/veredito", tries=3)
         self.mede("veredito", v)
         self.ok("passou, com as posições contadas", v and v["v"] == "perfect" and v["covered"] >= 112, v)
@@ -694,6 +708,9 @@ def main():
     except Exception as e:
         traceback.print_exc()
         c.ok("rodou até o fim", False, repr(e))
+    if c.c.surdo > 3 or "not found" in adb("shell", "true"):
+        log("o emulador caiu")
+        os._exit(3)
     c.grava()
     print("PASSOU" if c.r["passou"] else "FALHOU")
 

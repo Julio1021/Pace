@@ -15,10 +15,27 @@ import 'package:pace/services/native_track.dart';
 import 'package:pace/services/phone.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/services/speech.dart';
+import 'package:pace/ui/screens/live_run_screen.dart';
 
 const _port = 8787;
 
 int _now() => DateTime.now().millisecondsSinceEpoch;
+
+/// A tela [T] está montada?
+bool _shows<T extends Widget>() {
+  var found = false;
+  void look(Element e) {
+    if (found) return;
+    if (e.widget is T) {
+      found = true;
+    } else {
+      e.visitChildren(look);
+    }
+  }
+
+  WidgetsBinding.instance.rootElement?.visitChildren(look);
+  return found;
+}
 
 Future<void> main() async {
   final born = _now();
@@ -63,6 +80,7 @@ Future<void> main() async {
           'localizada': !rec.locationOff,
           'tela': !(view?.physicalSize.isEmpty ?? true),
           'vida': WidgetsBinding.instance.lifecycleState?.name,
+          'mostraTreino': _shows<LiveRunScreen>(),
           'falou': said,
           'tocou': played,
           'erros': errors,

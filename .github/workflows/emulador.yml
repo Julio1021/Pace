@@ -55,6 +55,9 @@ jobs:
         run: |
           flutter create --org br.com.julio --project-name pace --platforms=android .
           python3 tool/setup_platforms.py
+          # O desenhista novo do Flutter (Impeller) derruba o emulador sem placa de vídeo.
+          sed -i 's#<meta-data android:name="flutterEmbedding"#<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n        &#' android/app/src/main/AndroidManifest.xml
+          grep -n "EnableImpeller" android/app/src/main/AndroidManifest.xml
           flutter pub get
 
       - name: APK de teste
