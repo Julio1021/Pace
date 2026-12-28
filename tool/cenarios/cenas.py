@@ -449,6 +449,43 @@ def lago(det=1.0):
     return E.luzes()
 
 
+def gramado(det=1.0):
+    """Gramado aberto à beira do lago, sem trilha: o chão da retrospectiva e do
+    backup, onde o app desenha por cima."""
+    g = np.random.default_rng(81)
+    cel = 0.09
+    x, y = np.arange(-60, 60, cel), np.arange(-3, 62, cel)
+    X, Y = np.meshgrid(x, y)
+    px = [-60, -40, -22, -10, 0, 9, 20, 34, 48, 60]
+    py = [26, 25, 27.5, 30.5, 32.5, 31.5, 28.0, 29, 34, 40]
+    m = R.margem(Y < np.interp(X, px, py) + 1.2 * R.fbm(X / 7, Y / 7, 4, 4) + 0.35 * R.fbm(X / 1.3, Y / 1.3, 5, 3), cel)
+    solo = np.where(m > 0, 0.26 * (1 - np.exp(-np.maximum(m, 0) / 0.55)) + 0.026 * np.minimum(np.maximum(m, 0), 32), 0.42 * m)
+    ond = 0.11 * R.fbm(X / 5, Y / 5, 21, 4) + 0.02 * R.fbm(X / 0.7, Y / 0.7, 22, 3)
+    c = Terreno(x, y, solo + ond * np.clip(m / 1.5, 0, 1), m, R.curva([(400, -4), (400, 40), (400, 90)], 12), [(0, 0.5), (90, 0.5)])
+    _agua_plano(c.mar)
+    f = _flora(det)
+    c.gramado(g, f, det * 1.25, perto=(0.5, 19), longe=(5, 60), alto=0, flores=(("branca", 0.36), ("amarela", 0.38), ("lilas", 0.40)))
+    a = (g.random(9000) * 2 - 1) * 40
+    b = 22 + 22 * g.random(9000)
+    n = R.fbm(a / 3.0, b / 3.0, 61, 3)
+    k = (np.abs(c.mar(a, b) + 0.12) < 0.42) & (n > 0.06) & (np.abs(a) > 3.5)
+    E.espalha("taboa", f["taboa"], np.stack([a, b, np.maximum(c.alt(a, b), -0.12)], 1)[k], 0.86, 9, tomba=0.05)
+    w = _bosque(det)
+    for q, i, a, b, t, r in (("amarelo", 0, -12.6, 26.0, 0.95, 0.4), ("grande", 1, -17.2, 25.0, 0.92, 2.2), ("rosa", 0, 12.4, 26.6, 0.95, 1.1), ("grande", 0, 16.8, 25.6, 0.92, 3.0), ("palma", 0, -21, 25.5, 0.8, 1.0)):
+        c.um(w[q][i], a, b, t, r)
+    mm = P.Malha()
+    garca(mm, (-6.2, 32.4, -0.10), 0.5, 1.05)
+    garca(mm, (5.4, 33.2, -0.12), 2.6, 1.0, pesca=True)
+    garca(mm, (7.0, 33.6, -0.12), 0.2, 1.0)
+    E.objeto("bichos", E.malha("bichos", mm.pronta(), suave=True))
+    _outra_margem(g, d=det)
+    _serras()
+    olho = c.alt(0.0, 0.0) + 1.62
+    E.nevoa((0, 0, olho), 60, 9000)
+    E.camera((0.0, 0.0, olho))
+    return E.luzes()
+
+
 def banco(m, pos, giro=0.0, larg=1.55):
     """Banco de praça em madeira, sem ferragem à mostra."""
     g = np.random.default_rng(8)
@@ -1108,7 +1145,7 @@ def so_serra(det=1.0):
     return E.luzes()
 
 
-CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, campo=campo, fundo=fundo, so_serra=so_serra)
+CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, gramado=gramado, campo=campo, fundo=fundo, so_serra=so_serra)
 for _i in range(5):
     CENAS[f"trilha{_i}"] = lambda det=1.0, i=_i: trilha(det, i)
     CENAS[f"frente{_i}"] = lambda det=1.0, i=_i: trilha(det, i, True)
