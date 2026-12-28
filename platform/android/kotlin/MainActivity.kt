@@ -18,10 +18,7 @@ class MainActivity : FlutterActivity() {
         Bridge.keep(intent)
     }
 
-    override fun provideFlutterEngine(context: Context): FlutterEngine {
-        Engine.enter(this)
-        return Engine.get(context)
-    }
+    override fun provideFlutterEngine(context: Context): FlutterEngine = Engine.forScreen(this)
 
     // Quem decide se o app acaba junto com a tela é o Engine.
     override fun shouldDestroyEngineWithHost(): Boolean = false

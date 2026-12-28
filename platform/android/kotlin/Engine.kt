@@ -17,11 +17,18 @@ import io.flutter.embedding.engine.dart.DartExecutor
  * fica vivo mesmo com o app fechado na lista de recentes e, se o Android
  * encerrar o processo, o gravador o traz de volta, sem tela nenhuma.
  *
+ * Abrir o app de novo sempre começa do zero, também no meio de um treino: o que
+ * vinha trabalhando sem tela dá lugar a um novo, que continua dos dados salvos.
+ * Assim uma tela que tenha travado nunca volta travada.
+ *
  * Tudo aqui roda na thread principal.
  */
 object Engine {
     private var engine: FlutterEngine? = null
     private var owner: MainActivity? = null
+
+    /** A tela está só sendo refeita pelo Android (idioma, tamanho da fonte). */
+    private var remaking = false
 
     /** O gravador está segurando o app (há um treino valendo). */
     var held = false
@@ -38,20 +45,28 @@ object Engine {
         return e
     }
 
-    fun enter(a: MainActivity) {
+    /** O motor para a tela [a], que está nascendo. */
+    fun forScreen(a: MainActivity): FlutterEngine {
+        if (owner == null && !remaking) end()
         owner = a
+        remaking = false
+        return get(a)
     }
 
     /** A tela [a] foi destruída. */
     fun leave(a: MainActivity, coming: Boolean) {
         if (owner !== a) return
         owner = null
+        remaking = coming
         if (!coming) release()
     }
 
     /** Sem tela e sem treino não há por que continuar. */
     fun release() {
-        if (owner != null || held) return
+        if (owner == null && !held && !remaking) end()
+    }
+
+    private fun end() {
         engine?.destroy()
         engine = null
         Bridge.channel = null

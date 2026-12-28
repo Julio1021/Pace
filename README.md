@@ -42,7 +42,7 @@ Também dá para rodar manualmente em **Actions › Compilar app › Run workflo
 
 - **Gravador separado.** `TrackService` roda num processo próprio (`:gps`) e escreve cada posição na hora em `files/gps/<treino>.log` (linhas `F` posição, `B` batida a cada 10 s, `E` acontecimento). `estado.json` diz se há um treino valendo.
 - **App com situação salva.** A cada 2 s os pontos e a situação completa do treino vão para o banco na mesma transação, com a posição já lida do arquivo. Ao voltar, `Recorder.wake()` parte daí e relê o resto: o resultado é igual ao de quem nunca caiu.
-- **Um segura o outro.** O gravador se prende ao `EngineService`, que mantém o app vivo mesmo fechado nos recentes e faz o Android recriá-lo. Se o gravador cair, voltam a ligá-lo o próprio Android (`START_STICKY`), o app e um alarme de segurança (70 s). Depois de reiniciar o celular, o `BootReceiver`.
+- **Um segura o outro.** O gravador se prende ao `EngineService`, que mantém o app vivo mesmo fechado nos recentes e faz o Android recriá-lo. Ao abrir o app, a tela sempre ganha um motor Flutter novo, que continua dos dados salvos. Se o gravador cair, voltam a ligá-lo o próprio Android (`START_STICKY`), o app e um alarme de segurança (70 s). Depois de reiniciar o celular, o `BootReceiver`.
 - **Limites.** Buraco de até 3 min conta tempo e distância em linha reta; maior que isso, o trecho fica de fora. Parado por mais de 10 min, o app pergunta em vez de voltar a gravar.
 - **Teste.** `[emulador]` na mensagem de um commit na branch `design` roda `tool/emulador/roda.py` num Android 12 e num 14 emulados, encerrando os processos de propósito; o resultado vai para a branch `saida-emulador`.
 
