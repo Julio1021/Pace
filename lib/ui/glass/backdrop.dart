@@ -36,10 +36,9 @@ class Backdrop extends ChangeNotifier {
   Size area = const Size(360, 1200);
   Offset at(RenderObject? host) => Offset.zero;
 
-  ui.Image get image => _image ?? _blank;
+  /// Enquanto a desta tela não chega, a da hora; sem nenhuma, vidro branco.
+  ui.Image get image => _image ?? (identical(this, hour) ? _blank : hour.image);
   ui.Image? _image;
-
-  /// Enquanto nada chegou, vidro branco.
   static final ui.Image _blank = () {
     final rec = ui.PictureRecorder();
     Canvas(rec).drawColor(const Color(0xFFFFFFFF), BlendMode.src);
@@ -47,7 +46,7 @@ class Backdrop extends ChangeNotifier {
   }();
 
   Uint8List? _now, _goal;
-  int _rows = 0;
+  int _rows = 0, _asked = 0, _got = 0;
   Timer? _walk;
   bool _gone = false;
   Future<void> _sent = Future.value();
@@ -90,12 +89,13 @@ class Backdrop extends ChangeNotifier {
   }
 
   void _send() {
-    final done = Completer<void>();
+    final done = Completer<void>(), n = ++_asked;
     _sent = done.future;
     ui.decodeImageFromPixels(milky(_now!, cols, _rows), cols * 2, _rows, ui.PixelFormat.rgba8888, (im) {
-      if (_gone) {
-        im.dispose();
+      if (_gone || n < _got) {
+        im.dispose(); // uma mais nova já chegou
       } else {
+        _got = n;
         final old = _image;
         _image = im;
         // O quadro que está sendo montado ainda pode usar a antiga.
@@ -312,6 +312,19 @@ class _SceneBackdrop extends Backdrop {
   final GlobalKey scene;
   _SceneBackdrop(this.scene);
 
+  /// Quantas linhas tem a imagem que vai do alto do cenário até o pé da tela com
+  /// tudo rolado.
+  static int rows(double scene, Size screen, double wide) => math.max(8, (math.max(scene * 1.02, screen.height * 1.45) * Backdrop.cols / wide).round());
+
+  /// Antes da primeira foto, as cores da hora: o vidro já nasce no tom certo, sem
+  /// aparecer branco e mudar depois.
+  void seed(SkyInfo sky, Size screen) {
+    if (_now != null || screen.isEmpty) return;
+    final n = rows(0, screen, screen.width);
+    area = Size(screen.width, n * screen.width / Backdrop.cols);
+    _show(hourScene(sky, n), n);
+  }
+
   RenderRepaintBoundary? get box {
     final o = scene.currentContext?.findRenderObject();
     return o is RenderRepaintBoundary && o.attached && o.hasSize && !o.size.isEmpty ? o : null;
@@ -365,6 +378,7 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
     _shown = on;
     if (on) {
       Backdrop._front = _back;
+      _back.seed(widget.sky, MediaQuery.sizeOf(context));
       _soon();
     } else {
       if (identical(Backdrop._front, _back)) Backdrop._front = null;
@@ -416,9 +430,7 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
       shot.dispose();
       if (data == null || !mounted) return;
       final src = data.buffer.asUint8List();
-      // Do alto do cenário até o pé da tela com tudo rolado.
-      final tall = math.max(size.height * 1.02, screen.height * 1.45);
-      final rows = math.max(8, (tall * w / size.width).round());
+      final rows = _SceneBackdrop.rows(size.height, screen, size.width);
       final base = hourScene(sky, rows), rgba = Uint8List(w * rows * 4);
       for (var y = 0; y < rows; y++) {
         final m = y % (2 * sh), from = m < sh ? m : 2 * sh - 1 - m;
