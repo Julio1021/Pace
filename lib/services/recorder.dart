@@ -783,8 +783,9 @@ class Recorder extends ChangeNotifier {
     }
   }
 
-  /// Limites de precisão (mais folgados no modo resgate).
-  double get _maxInputAcc => _rescue ? 65 : GpsFilter.maxInputAccuracyM;
+  /// Limites de precisão (mais folgados no modo resgate). A fonte reserva usa também
+  /// Wi-Fi e torres: fora do resgate só vale quando é tão boa quanto o GPS.
+  double _maxInputAcc(BoxFix p) => _rescue ? 65 : (p.backup ? GpsFilter.maxAccuracyM : GpsFilter.maxInputAccuracyM);
   double get _maxAcc => _rescue ? 50 : GpsFilter.maxAccuracyM;
 
   Future<void> _beginDiag(String first) async {
@@ -921,7 +922,7 @@ class Recorder extends ChangeNotifier {
       _lastBadAt = now;
       return;
     }
-    if (p.accuracy > _maxInputAcc) {
+    if (p.accuracy > _maxInputAcc(p)) {
       diag.badAccuracy++;
       _lastBadAt = now;
       return;
@@ -937,7 +938,7 @@ class Recorder extends ChangeNotifier {
       lastAccepted: _segmentBreak ? null : last,
       maxSpeed: config.sport.maxSpeedMps,
       maxAccuracy: _maxAcc,
-      maxInputAccuracy: _maxInputAcc,
+      maxInputAccuracy: _maxInputAcc(p),
     );
     if (verdict != GpsVerdict.accept) {
       switch (verdict) {

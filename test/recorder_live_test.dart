@@ -260,6 +260,23 @@ void main() {
     expect(s.track.starts, 2);
   });
 
+  test('fonte reserva imprecisa não inventa distância', () async {
+    final s = await Stage.open();
+    final r = s.app();
+    await r.start(_cfg);
+    await s.pass(60, r);
+    final d = r.distance;
+    s.gps = false;
+    for (var i = 0; i < 15; i++) {
+      // Wi-Fi: 26 m de precisão, pulando de um lado para o outro da rua.
+      final ms = s.now.millisecondsSinceEpoch;
+      s.track.write(s.now, 'F,$ms,$ms,${-22.8 + (s.x + (i.isEven ? 25 : -25)) / 111195},-45.2,26.0,,,,,,reserva,0');
+      await s.pass(1, r);
+    }
+    expect(r.distance, d);
+    expect(r.diag.badAccuracy, 15);
+  });
+
   test('economia de bateria cortando o GPS: diz a causa', () async {
     final s = await Stage.open();
     final r = s.app();
