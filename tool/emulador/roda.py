@@ -404,8 +404,11 @@ class Cena:
         self.abre()
         m = self.ate(lambda: (self.situ() or {}).get("mostraTreino"), 40, 1)
         self.ok("ao abrir, aparece o treino", m is not None, f"em {m} s")
-        time.sleep(3)
-        self.foto("reaberto")
+        # Várias fotos: por software, o emulador leva segundos para desenhar uma tela nova.
+        for i, s in enumerate((3, 6, 8)):
+            time.sleep(s)
+            self.situ()
+            self.foto(f"reaberto-{i + 1}")
 
     def arvore(self):
         sh("uiautomator dump /sdcard/u.xml")
