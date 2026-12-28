@@ -319,6 +319,15 @@ class Terreno:
         self.alt, self.dtr = R.Campo(x, y, H), R.Campo(x, y, dt / self.larg)
         self.mar = R.Campo(x, y, m if m is not None else np.full_like(H, 99.0))
 
+    clareiras = ()
+
+    def livre(self, a, b):
+        """Fora das clareiras, onde o capim fica baixo para os bichos aparecerem."""
+        k = np.ones(len(a), bool)
+        for x, y, r in self.clareiras:
+            k &= (a - x) ** 2 + (b - y) ** 2 > r * r
+        return k
+
     def no(self, px, py, dz=0.0):
         return np.stack([px, py, self.alt(px, py) + dz], 1)
 
@@ -328,10 +337,10 @@ class Terreno:
     def gramado(self, g, f, det=1.0, perto=(0.7, 17), longe=(10, 80), x=45, alto=0.62, flores=(), franja=34, livre=2.2):
         """Grama miúda perto, maior ao longe, franja caindo na trilha, capim alto e flores."""
         a, b = _nuvem(g, int(34000 * det), -x, x, *perto)
-        k = (self.mar(a, b) > 0.35) & (self.dtr(a, b) > 0.92 + 0.26 * g.random(len(a)))
+        k = (self.mar(a, b) > 0.35) & (self.dtr(a, b) > 0.92 + 0.26 * g.random(len(a))) & (self.livre(a, b) | (g.random(len(a)) < 0.25))
         E.espalha("grama", f["capim"], self.no(a[k], b[k], -0.012), 1.0, 1, tomba=0.12)
         a, b = _nuvem(g, int(30000 * det), -x, x, *longe)
-        k = (self.mar(a, b) > 0.4) & (self.dtr(a, b) > 1.06 + 0.3 * g.random(len(a)))
+        k = (self.mar(a, b) > 0.4) & (self.dtr(a, b) > 1.06 + 0.3 * g.random(len(a))) & self.livre(a, b)
         E.espalha("relva", f["relva"], self.no(a[k], b[k], -0.02), 1.0 + b[k] / 90, 2, tomba=0.12)
         tr = self.tr
         q = np.repeat(np.arange(len(tr)), franja)
@@ -343,12 +352,12 @@ class Terreno:
         if alto:
             a, b = _nuvem(g, 5200, -x, x, 1.6, 60)
             n = R.fbm(a / 2.2, b / 2.2, 41, 3)
-            k = (self.mar(a, b) > 0.5) & (self.dtr(a, b) > 1.5) & (n > 0.10 + 0.25 * (np.abs(a) < livre))
+            k = (self.mar(a, b) > 0.5) & (self.dtr(a, b) > 1.5) & (n > 0.10 + 0.25 * (np.abs(a) < livre)) & self.livre(a, b)
             E.espalha("alto", f["alto"], self.no(a[k], b[k], -0.03), alto, 3, tomba=0.08)
         for i, (nome, lim) in enumerate(flores):
             a, b = _nuvem(g, 5200, -30, 30, 1.3, 34)
             n = R.fbm(a / 1.5 + 9 * i, b / 1.5, 51 + i, 3)
-            k = (self.mar(a, b) > 0.8) & (self.dtr(a, b) > 1.12) & (n > lim)
+            k = (self.mar(a, b) > 0.8) & (self.dtr(a, b) > 1.12) & (n > lim) & self.livre(a, b)
             E.espalha(nome, f[nome], self.no(a[k], b[k]), 1.0 + b[k] / 40, 4 + i, tomba=0.1)
 
     def caminho(self, g, f, petala=None, chance=0.16, seixos=6500, ate=28):
@@ -389,6 +398,8 @@ def lago(det=1.0):
     _agua_plano(mar)
 
     f = _flora(det)
+    bichos = ((-2.45, 9.0), (-4.35, 10.0), (-1.45, 8.55))
+    c.clareiras = [(a + dx, b - 0.25, 0.75) for a, b in bichos for dx in (-0.4, 0.4)]
     c.gramado(g, f, det, flores=(("branca", 0.30), ("amarela", 0.32), ("lilas", 0.30), ("rosa", 0.42)))
     c.caminho(g, f, petala=[(4.6, 14.8, 5.5)])
     # Taboas na margem, em moitas.
@@ -424,9 +435,8 @@ def lago(det=1.0):
     mm = P.Malha()
     pier(mm, (-2.15, 18.2), (-3.35, 29.5), larg=1.45)
     canoa(mm, (-1.55, 25.6, 0.0), giro=1.42, comp=3.7)
-    capivara(mm, (-2.55, 14.6, alt(-2.55, 14.6)), 0.35, 1.0, pasta=True)
-    capivara(mm, (-3.9, 15.9, alt(-3.9, 15.9)), 2.9, 0.95, pasta=False)
-    capivara(mm, (-1.65, 14.0, alt(-1.65, 14.0)), 0.1, 0.50, pasta=True)
+    for (a, b), gi, t, ps in zip(bichos, (0.10, 2.95, 0.05), (1.0, 0.95, 0.50), (False, True, True)):
+        capivara(mm, (a, b, alt(a, b) + 0.02), gi, t, ps)
     garca(mm, (-6.8, 21.2, -0.10), 0.5, 1.05)
     garca(mm, (0.9, 23.2, -0.12), 2.6, 1.0, pesca=True)
     E.objeto("bichos", E.malha("bichos", mm.pronta(), suave=True))
@@ -511,9 +521,9 @@ def parque(det=1.0):
     mm = P.Malha()
     banco(mm, (-2.35, 12.7, alt(-2.35, 12.7)), giro=1.42)
     banco(mm, (-2.0, 25.2, alt(-2.0, 25.2)), giro=1.5)
-    capivara(mm, (6.9, 25.6, alt(6.9, 25.6)), 0.4, 1.0, pasta=True)
-    capivara(mm, (7.6, 23.6, alt(7.6, 23.6)), 2.6, 0.95, pasta=False)
-    capivara(mm, (6.2, 24.8, alt(6.2, 24.8)), 0.2, 0.50, pasta=True)
+    capivara(mm, (3.15, 13.9, alt(3.15, 13.9)), 2.75, 1.0, pasta=True)
+    capivara(mm, (4.75, 14.6, alt(4.75, 14.6)), 0.35, 0.95, pasta=False)
+    capivara(mm, (2.55, 12.9, alt(2.55, 12.9)), 0.3, 0.48, pasta=True)
     garca(mm, (11.2, 29.2, -0.10), 2.8, 1.05)
     garca(mm, (14.0, 33.0, -0.10), 2.2, 1.0, pesca=True)
     E.objeto("bichos", E.malha("bichos", mm.pronta(), suave=True))
@@ -701,6 +711,11 @@ def estrada(det=1.0):
         garca(mm, (a, b, -0.1), gi, 1.1, pesca=ps)
     E.objeto("bichos", E.malha("bichos", mm.pronta(), suave=True))
     _pastos(g, 116, det)
+    # Arvoredo baixo na divisa, onde o terreno encontra o pasto.
+    q = 260
+    a, b = (g.random(q) * 2 - 1) * 74, 113 + 7 * g.random(q)
+    k = (np.abs(a - np.interp(b, tr[:, 1], tr[:, 0])) > 6) & (R.fbm(a / 11, a * 0 + 3.3, 91, 3) > -0.12)
+    E.espalha("divisa", [E.malha(f"divisa{i}", P.arbusto(20 + i, 2.4, 2.0, ("mata", "claro", "escuro")[i], comp=0.17, n=1500)) for i in range(3)], np.stack([a[k], b[k], np.full(k.sum(), 0.6)], 1), 1.0, 92)
     x, y, H, cc = R.morros(-3200, 3200, 1500, 4200, 260, 27, nx=1700, ny=300, copa=17, ipes=0.0)
     E.objeto("morro", E.malha("morro", E.grade(x, y, H, cc), ["chao"], suave=True))
     _serras(seed=7)
