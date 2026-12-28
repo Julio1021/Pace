@@ -89,7 +89,7 @@ jobs:
             curl -fsSL -o apks/publicada.apk https://github.com/${{ github.repository }}/releases/download/ultima/pace.apk
             flutter build apk --release --target-platform android-x64 --build-number=9999 2>&1 | tee -a compila.txt
             cp build/app/outputs/flutter-apk/app-release.apk apks/nova.apk
-            for a in publicada nova; do keytool -printcert -jarfile apks/$a.apk | grep SHA256: ; done ;;
+            for a in publicada nova; do "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)" verify --print-certs apks/$a.apk | grep "SHA-256"; done ;;
           esac
 
       - uses: actions/upload-artifact@v4
