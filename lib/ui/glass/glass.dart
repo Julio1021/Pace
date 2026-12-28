@@ -107,14 +107,14 @@ class Glass {
       sh.setFloat(i, v[i]);
     }
     sh.setImageSampler(0, land.image, filterQuality: FilterQuality.low);
-    // Folga em volta para a sombra e a luz que cai embaixo.
+    // Folga em volta para a sombra e a luz que cai embaixo: só até onde elas chegam.
     final area = switch (spec.kind) {
       GlassKind.page || GlassKind.mist => Offset.zero & s,
       GlassKind.well => (Offset.zero & s).inflate(1),
-      GlassKind.gem => Rect.fromLTRB(-20, -10, s.width + 20, s.height + 30 + spec.thick),
-      GlassKind.blade => Rect.fromLTRB(-18, -10, s.width + 18, s.height + 28 + spec.thick),
-      GlassKind.sheet => Rect.fromLTRB(0, -28, s.width, s.height),
-      _ => Rect.fromLTRB(-30, -14, s.width + 30, s.height + 52 + spec.thick),
+      GlassKind.gem => Rect.fromLTRB(-12, -4, s.width + 12, s.height + 19 + spec.thick),
+      GlassKind.blade => Rect.fromLTRB(-12, -5, s.width + 12, s.height + 21 + spec.thick),
+      GlassKind.sheet => Rect.fromLTRB(0, -25, s.width, s.height),
+      _ => Rect.fromLTRB(-23, -7, s.width + 23, s.height + 39 + spec.thick),
     };
     g.drawRect(area, Paint()..shader = sh);
   }
