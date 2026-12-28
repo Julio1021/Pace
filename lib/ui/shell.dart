@@ -77,9 +77,9 @@ class HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     super.didChangeDependencies();
     if (!_checkedRecovery) {
       _checkedRecovery = true;
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        _checkLaunchAction();
-        _checkInterrupted();
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        await _checkLaunchAction();
+        if (mounted) await _checkInterrupted();
       });
     }
   }

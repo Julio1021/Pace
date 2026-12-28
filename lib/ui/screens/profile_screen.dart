@@ -11,12 +11,12 @@ import '../../core/theme.dart';
 import '../../data/exporters.dart';
 import '../../domain/coach.dart';
 import '../../services/pcloud.dart';
-import '../../services/rec_diag.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
 import '../widgets/goals_card.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/race_bib.dart';
+import '../widgets/rec_diag_sheet.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
 import '../widgets/voice_every.dart';
@@ -25,6 +25,7 @@ import '../world/hood_scene.dart';
 import '../world/sky_now.dart';
 import 'achievements_screen.dart';
 import 'cloud_backup_screen.dart';
+import 'dark_screen.dart';
 import 'import_screen.dart';
 import 'plans_screen.dart';
 import 'profile_edit_screen.dart';
@@ -62,33 +63,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
     } finally {
       if (mounted) setState(() => _busy = false);
     }
-  }
-
-  Future<void> _showDiag() async {
-    final app = context.read<AppState>();
-    final d = RecDiag.fromJsonString(await app.db.getKv('rec_diag'));
-    if (!mounted) return;
-    final text = d?.report() ?? 'Ainda não há gravação com diagnóstico. Ele aparece aqui depois do próximo treino gravado.';
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      builder: (ctx) {
-        final p = Pal.of(ctx);
-        return SheetBody(
-          title: 'Diagnóstico da gravação',
-          subtitle: d?.explain(),
-          footer: d == null
-              ? null
-              : FilledButton(
-                  onPressed: () => SharePlus.instance.share(ShareParams(text: text, subject: 'Diagnóstico da gravação (PACE)')),
-                  child: const Text('Compartilhar'),
-                ),
-          child: d == null
-              ? Text(text, style: TextStyle(fontSize: 15.5, height: 1.45, color: p.ink))
-              : Panel(child: SelectableText(text, style: TextStyle(fontSize: 13, height: 1.5, color: p.ink))),
-        );
-      },
-    );
   }
 
   Future<void> _restore() async {
@@ -230,6 +204,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               options: [for (final st in CoachStyle.values) (value: st, label: st.label, hint: st.hint)],
               onChanged: app.setCoachStyle,
             ),
+            SettingRow(title: 'Gravação com a tela apagada', subtitle: 'Ajustes do celular e teste de 10 minutos', opens: true, onTap: () => _open(const DarkScreen())),
           ],
         ),
         const SectionTitle('Aplicativo'),
@@ -255,7 +230,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
             SettingRow(title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip de outros apps', opens: true, onTap: () => _open(const ImportScreen())),
             SettingRow(title: 'Exportar backup', subtitle: 'Todos os treinos e o perfil num arquivo .zip', onTap: _busy ? null : _backup),
             SettingRow(title: 'Restaurar backup', subtitle: 'De um arquivo .zip, sem duplicar treinos', onTap: _busy ? null : _restore),
-            SettingRow(title: 'Diagnóstico da gravação', subtitle: 'O que o GPS registrou no último treino', opens: true, onTap: _showDiag),
+            SettingRow(title: 'Diagnóstico da gravação', subtitle: 'O que o GPS registrou no último treino', opens: true, onTap: () => showRecDiag(context)),
           ],
         ),
         const SizedBox(height: 26),

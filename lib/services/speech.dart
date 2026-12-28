@@ -60,7 +60,7 @@ class Speech {
 /// ou o usuário escolher uma voz do celular, usa o leitor do aparelho.
 class Speaker {
   // A sessão de áudio é ativada/desativada por nós, em volta de cada fala.
-  final _player = AudioPlayer(handleAudioSessionActivation: false, handleInterruptions: false);
+  late final _player = AudioPlayer(handleAudioSessionActivation: false, handleInterruptions: false);
 
   /// Fala como um GPS: pede para a música "abaixar" (sem pausar) e devolve o volume no fim.
   static const _attrs = AndroidAudioAttributes(

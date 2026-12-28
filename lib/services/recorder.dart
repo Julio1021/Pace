@@ -120,12 +120,16 @@ class Recorder extends ChangeNotifier {
   final TrackSource track;
   final DateTime Function() _now;
 
+  /// Falso nos testes, que chamam [tick] à mão.
+  final bool autoTick;
+
   Recorder({
     required PaceDatabase Function() db,
     required double Function() weightKg,
     CoachStyle Function()? coachStyle,
     this.track = const NativeTrack(),
     DateTime Function()? clock,
+    this.autoTick = true,
   })  : _db = db,
         _weightKg = weightKg,
         _defaultStyle = coachStyle ?? (() => CoachStyle.energetic),
@@ -579,7 +583,7 @@ class Recorder extends ChangeNotifier {
       _subscribe();
     }
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
+    if (autoTick) _ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
   }
 
   /// Uma volta do relógio: lê o que chegou, conta o tempo e guarda.

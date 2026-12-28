@@ -166,16 +166,6 @@ class PaceDatabase {
     });
   }
 
-  Future<void> appendPoints(int activityId, int firstIdx, List<TrackPoint> pts) async {
-    if (pts.isEmpty) return;
-    final batch = db.batch();
-    for (var i = 0; i < pts.length; i++) {
-      batch.insert('points', pts[i].toMap(activityId, firstIdx + i),
-          conflictAlgorithm: ConflictAlgorithm.replace);
-    }
-    await batch.commit(noResult: true);
-  }
-
   /// Guarda os pontos novos e a situação do treino juntos, na mesma transação:
   /// ou entram os dois, ou nenhum.
   Future<void> saveProgress(int activityId, int firstIdx, List<TrackPoint> pts, {required String liveKey, required String live}) async {
