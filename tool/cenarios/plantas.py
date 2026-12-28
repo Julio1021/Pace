@@ -1,0 +1,612 @@
+"""Plantas do PACE: árvores, palmeiras, capim, flores e pedras, geradas por código.
+
+Cada função devolve uma Malha (vértices, faces, material e cor por vértice), em
+metros, com o pé em (0, 0, 0) e o alto em +z. Nada aqui depende do Blender.
+"""
+import numpy as np
+from numba import njit
+
+CASCA, FOLHA, FLOR, PEDRA, MADEIRA, PENA = 0, 1, 2, 3, 4, 5
+
+
+class Malha:
+    """Junta pedaços de geometria: triângulos e quadriláteros."""
+
+    def __init__(self):
+        self.v, self.c, self.t, self.q, self.mt, self.mq, self.n = [], [], [], [], [], [], 0
+
+    def junta(self, v, cor, tri=None, quad=None, mat=FOLHA):
+        v = np.asarray(v, np.float32)
+        cor = np.broadcast_to(np.asarray(cor, np.float32), (len(v), 3))
+        self.v.append(v)
+        self.c.append(cor)
+        if tri is not None and len(tri):
+            self.t.append(np.asarray(tri, np.int32) + self.n)
+            self.mt.append(np.full(len(tri), mat, np.int32))
+        if quad is not None and len(quad):
+            self.q.append(np.asarray(quad, np.int32) + self.n)
+            self.mq.append(np.full(len(quad), mat, np.int32))
+        self.n += len(v)
+        return self
+
+    def pronta(self):
+        z3, z4 = np.zeros((0, 3), np.int32), np.zeros((0, 4), np.int32)
+        return dict(
+            v=np.concatenate(self.v) if self.v else np.zeros((0, 3), np.float32),
+            c=np.concatenate(self.c) if self.c else np.zeros((0, 3), np.float32),
+            t=np.concatenate(self.t) if self.t else z3,
+            q=np.concatenate(self.q) if self.q else z4,
+            mt=np.concatenate(self.mt) if self.mt else np.zeros(0, np.int32),
+            mq=np.concatenate(self.mq) if self.mq else np.zeros(0, np.int32),
+        )
+
+
+def _une(a):
+    n = np.linalg.norm(a, axis=-1, keepdims=True)
+    return a / np.maximum(n, 1e-9)
+
+
+# --------------------------------------------------------------------------- galhos
+
+
+@njit(cache=True)
+def _cresce(A, tronco, D, di, dk, sobe, seed, maxn):
+    """Colonização do espaço: os galhos crescem para onde há copa a preencher."""
+    np.random.seed(seed)
+    na = len(A)
+    P = np.empty((maxn, 3), np.float64)
+    pai = np.full(maxn, -1, np.int64)
+    n = len(tronco)
+    P[:n] = tronco
+    for i in range(1, n):
+        pai[i] = i - 1
+    vivo = np.ones(na, np.bool_)
+    perto = np.full(na, -1, np.int64)
+    dist = np.full(na, 1e18)
+    novo0 = 0
+    acum = np.zeros((maxn, 3))
+    conta = np.zeros(maxn, np.int64)
+    for _ in range(600):
+        for a in range(na):
+            if not vivo[a]:
+                continue
+            for j in range(novo0, n):
+                d = (P[j, 0] - A[a, 0]) ** 2 + (P[j, 1] - A[a, 1]) ** 2 + (P[j, 2] - A[a, 2]) ** 2
+                if d < dist[a]:
+                    dist[a] = d
+                    perto[a] = j
+            if dist[a] < dk * dk:
+                vivo[a] = False
+        acum[:n] = 0
+        conta[:n] = 0
+        algum = False
+        for a in range(na):
+            if vivo[a] and dist[a] < di * di:
+                j = perto[a]
+                d = np.sqrt(dist[a])
+                for c in range(3):
+                    acum[j, c] += (A[a, c] - P[j, c]) / d
+                conta[j] += 1
+                algum = True
+        if not algum:
+            break
+        novo0 = n
+        fim = n
+        for j in range(fim):
+            if conta[j] == 0 or n >= maxn:
+                continue
+            v = acum[j] / conta[j]
+            v = v + (np.random.rand(3) - 0.5) * 0.42
+            v[2] += sobe
+            m = np.sqrt((v * v).sum())
+            if m < 1e-6:
+                continue
+            q = P[j] + v / m * D
+            # Não refaz um galho que já saiu daqui para o mesmo lado.
+            rep = False
+            for k in range(max(0, novo0 - 1), n):
+                if pai[k] == j and ((P[k] - q) ** 2).sum() < (0.35 * D) ** 2:
+                    rep = True
+                    break
+            if rep:
+                continue
+            P[n] = q
+            pai[n] = j
+            n += 1
+        if n == novo0 or n >= maxn:
+            break
+    return P[:n].copy(), pai[:n].copy()
+
+
+@njit(cache=True)
+def _raios(pai, ponta, exp):
+    n = len(pai)
+    r = np.zeros(n)
+    filhos = np.zeros(n, np.int64)
+    for i in range(n - 1, 0, -1):
+        if filhos[i] == 0:
+            r[i] = ponta**exp
+        r[pai[i]] += r[i]
+        filhos[pai[i]] += 1
+    if filhos[0] == 0:
+        r[0] = ponta**exp
+    return r ** (1 / exp), filhos
+
+
+def _principal(pai, r):
+    """Filho mais grosso de cada nó (-1 = ponta)."""
+    n = len(pai)
+    prin = np.full(n, -1, np.int64)
+    for i in np.argsort(r[1:]) + 1:
+        prin[pai[i]] = i
+    return prin
+
+
+def tubo(m, P, R, lados, cor, mat=CASCA, ruga=0.0, seed=0):
+    """Tubo que passa por P com raios R; fecha na ponta."""
+    P, R = np.asarray(P, float), np.asarray(R, float)
+    k = len(P)
+    if k < 2:
+        return
+    T = _une(np.gradient(P, axis=0))
+    ref = np.array([1.0, 0, 0]) if abs(T[0, 0]) < 0.8 else np.array([0, 1.0, 0])
+    N = np.zeros_like(P)
+    N[0] = _une(np.cross(T[0], ref))
+    for i in range(1, k):
+        v = N[i - 1] - T[i] * (N[i - 1] @ T[i])
+        N[i] = v / max(np.linalg.norm(v), 1e-9)
+    B = np.cross(T, N)
+    a = np.linspace(0, 2 * np.pi, lados, endpoint=False)
+    rr = R[:, None]
+    if ruga:
+        g = np.random.default_rng(seed)
+        rr = rr * (1 + ruga * np.sin(a[None, :] * 3 + g.random() * 6) + ruga * (g.random((k, lados)) - 0.5))
+    V = P[:, None] + rr[..., None] * (np.cos(a)[None, :, None] * N[:, None] + np.sin(a)[None, :, None] * B[:, None])
+    V = V.reshape(-1, 3)
+    i, j = np.meshgrid(np.arange(k - 1), np.arange(lados), indexing="ij")
+    j2 = (j + 1) % lados
+    q = np.stack([i * lados + j, i * lados + j2, (i + 1) * lados + j2, (i + 1) * lados + j], -1).reshape(-1, 4)
+    m.junta(V, cor, quad=q, mat=mat)
+
+
+def _lenho(m, P, pai, r, prin, minimo, cor, seed, base=1.0):
+    """Tronco e galhos, cadeia por cadeia."""
+    n = len(P)
+    # Suaviza os cotovelos.
+    S = P.copy()
+    for _ in range(2):
+        ok = (pai >= 0) & (prin >= 0)
+        S[ok] = 0.5 * S[ok] + 0.25 * (S[pai[ok]] + S[prin[ok]])
+    inicio = [0] + [i for i in range(1, n) if prin[pai[i]] != i]
+    g = np.random.default_rng(seed)
+    for i in inicio:
+        if r[i] < minimo:
+            continue
+        c = [] if i == 0 else [pai[i]]
+        j = i
+        while j >= 0 and r[j] >= minimo * 0.6:
+            c.append(j)
+            j = prin[j]
+        if len(c) < 2:
+            continue
+        R = r[c].copy()
+        if i != 0:
+            R[0] = min(R[0], R[1] * 1.25)
+        else:
+            z = S[c][:, 2]
+            R = R * (1 + 0.55 * base * np.exp(-z / 0.45))  # sapopema no pé
+        lados = int(np.clip(4 + R[0] * 60, 4, 14))
+        tubo(m, S[c], R, lados, cor * (0.9 + 0.2 * g.random()), ruga=0.10 if R[0] > 0.05 else 0, seed=seed + int(i))
+    return S
+
+
+# --------------------------------------------------------------------------- folhas
+
+
+def folhas(m, base, eixo, normal, comp, larg, cor, mat=FOLHA, dobra=0.22, curva=0.25):
+    """Folhas de verdade: duas metades dobradas na nervura, com a ponta caída."""
+    n = len(base)
+    if n == 0:
+        return
+    eixo = _une(eixo)
+    lado = _une(np.cross(eixo, normal))
+    nor = np.cross(lado, eixo)
+    c, l = np.broadcast_to(comp, n)[:, None], np.broadcast_to(larg, n)[:, None]
+    a = base + eixo * c * 0.38
+    b = base + eixo * c * 0.74 - nor * c * curva * 0.35
+    t = base + eixo * c - nor * c * curva
+    ab = nor * l * dobra
+    V = np.stack([base, a - lado * l * 0.5 + ab, b - lado * l * 0.36 + ab, t, b + lado * l * 0.36 + ab, a + lado * l * 0.5 + ab], 1).reshape(-1, 3)
+    i = np.arange(n)[:, None] * 6
+    q = np.concatenate([i + np.array([[0, 1, 2, 3]]), i + np.array([[0, 3, 4, 5]])])
+    m.junta(V, np.repeat(np.broadcast_to(cor, (n, 3)), 6, 0), quad=q, mat=mat)
+
+
+def _mistura(g, n, paleta, pesos=None):
+    paleta = np.asarray(paleta, float)
+    i = g.choice(len(paleta), n, p=pesos)
+    j = g.choice(len(paleta), n, p=pesos)
+    t = g.random((n, 1))
+    return paleta[i] * (1 - t) + paleta[j] * t
+
+
+# Cores em luz linear (refletância).
+VERDES = dict(
+    mata=[(0.046, 0.088, 0.017), (0.068, 0.122, 0.022), (0.098, 0.160, 0.030)],
+    claro=[(0.110, 0.178, 0.030), (0.150, 0.225, 0.040), (0.195, 0.270, 0.055)],
+    escuro=[(0.027, 0.056, 0.014), (0.040, 0.076, 0.018), (0.056, 0.098, 0.024)],
+    oliva=[(0.085, 0.112, 0.030), (0.112, 0.142, 0.040), (0.145, 0.172, 0.055)],
+)
+AMARELO = [(0.80, 0.44, 0.012), (0.88, 0.55, 0.020), (0.92, 0.66, 0.050)]
+ROSA = [(0.66, 0.16, 0.34), (0.78, 0.28, 0.46), (0.86, 0.46, 0.60)]
+ROXO = [(0.24, 0.05, 0.34), (0.34, 0.09, 0.44), (0.46, 0.18, 0.54)]
+BRANCO = [(0.80, 0.78, 0.72), (0.86, 0.84, 0.80)]
+
+
+def arvore(seed, alto=9.0, tronco=2.6, copa=None, folha="mata", comp=0.13, densa=1.0, pontos=2600, D=0.24, flor=None, cobre=0.0, galho=0.016, casca=(0.16, 0.115, 0.080), inclina=0.0, por_no=9, flat=0.0):
+    """Árvore de copa. [copa]: lista de (cx, cy, cz, rx, ry, rz) em frações da altura."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    copa = copa or [(0, 0, 0.66, 0.40, 0.40, 0.30), (0.18, 0.08, 0.56, 0.26, 0.26, 0.20), (-0.20, -0.06, 0.58, 0.26, 0.26, 0.20)]
+    copa = np.array(copa, float) * alto
+    vol = copa[:, 3] * copa[:, 4] * copa[:, 5]
+    qual = g.choice(len(copa), pontos, p=vol / vol.sum())
+    u = _une(g.normal(size=(pontos, 3))) * (g.random((pontos, 1)) ** (1 / 4.2))  # mais perto da casca da copa
+    if flat:
+        u[:, 2] = np.where(u[:, 2] < 0, u[:, 2] * (1 - flat), u[:, 2])
+    A = copa[qual, :3] + u * copa[qual, 3:]
+    A = A[A[:, 2] > tronco * 0.86]
+    # Tronco com uma leve curva.
+    k = max(int(tronco / D), 3)
+    t = np.linspace(0, 1, k)
+    jeito = g.normal(size=2) * 0.05 * tronco
+    T = np.stack([jeito[0] * np.sin(t * 2.4) + inclina * tronco * t**1.5, jeito[1] * np.sin(t * 3.1), t * tronco], 1)
+    P, pai = _cresce(A, T, D, max(D * 9, alto * 0.34), D * 1.9, 0.10, seed, 16000)
+    # A ponta fina cresce com a árvore.
+    r, filhos = _raios(pai, galho, 2.35)
+    prin = _principal(pai, r)
+    S = _lenho(m, P, pai, r, prin, galho * 1.12, np.array(casca), seed)
+    # Folhas nas pontas e nos galhos finos.
+    fino = np.where((r < galho * 2.7) & (np.arange(len(P)) > len(T)))[0]
+    centro = (copa[:, :3] * vol[:, None]).sum(0) / vol.sum()
+    nf = max(1, int(por_no * densa))
+    i = np.repeat(fino, nf)
+    n = len(i)
+    ori = S[pai[i]] + (S[i] - S[pai[i]]) * g.random((n, 1))
+    fora = _une(ori - centro)
+    rumo = _une(_une(S[i] - S[pai[i]]) * 0.5 + fora * 0.6 + g.normal(size=(n, 3)) * 0.75)
+    pos = ori + rumo * comp * (0.3 + 1.1 * g.random((n, 1)))
+    normal = _une(np.array([0, 0, 1.0]) * 0.9 + fora * 0.55 + g.normal(size=(n, 3)) * 0.55)
+    rumo[:, 2] -= 0.22
+    com = comp * (0.72 + 0.56 * g.random(n))
+    # Tons por ramo, e mais claro na casca da copa.
+    ramo = g.random(len(P))[i, None]
+    casca_copa = np.clip(np.linalg.norm((pos - centro) / (copa[:, 3:].max(0)), axis=1), 0, 1.2)[:, None]
+    cor = _mistura(g, n, VERDES[folha]) * (0.72 + 0.34 * ramo) * (0.70 + 0.42 * casca_copa)
+    if flor is None or cobre < 1:
+        some = np.ones(n, bool) if flor is None else g.random(n) > cobre * 0.92
+        folhas(m, pos[some], rumo[some], normal[some], com[some], com[some] * 0.46, cor[some])
+    if flor is not None:
+        # Cachos de flor nas pontas, uma bola de pétalas em cada.
+        cachos = fino[g.random(len(fino)) < 0.25 + 0.75 * cobre]
+        q = int(20 * densa)
+        i = np.repeat(cachos, q)
+        n = len(i)
+        d = _une(g.normal(size=(n, 3)))
+        pos = S[i] + d * (comp * 1.25) * (0.40 + 0.65 * g.random((n, 1))) + np.array([0, 0, comp * 0.3])
+        tom = g.random(len(P))[i, None]
+        cor = _mistura(g, n, flor) * (0.82 + 0.26 * tom)
+        folhas(m, pos, d + g.normal(size=(n, 3)) * 0.4, d + np.array([0, 0, 0.6]), comp * 0.62, comp * 0.60, cor, mat=FLOR, dobra=0.1, curva=0.35)
+    return m.pronta()
+
+
+def ipe(seed, cor=AMARELO, alto=7.5, cobre=0.97, **k):
+    g = np.random.default_rng(seed + 5)
+    j = lambda a, b: a + (b - a) * g.random()
+    copa = [(0, 0, 0.70, j(0.30, 0.36), j(0.30, 0.36), 0.25)]
+    for i in range(5):  # nuvens de flor em volta do miolo
+        az = i * 1.2566 + g.random()
+        copa.append((0.27 * np.cos(az), 0.27 * np.sin(az), j(0.53, 0.66), j(0.17, 0.23), j(0.17, 0.23), j(0.12, 0.17)))
+    a = dict(tronco=alto * 0.27, copa=copa, comp=0.12, pontos=3600, D=alto * 0.027, flor=cor, cobre=cobre, por_no=4, folha="claro", galho=0.0125, casca=(0.20, 0.155, 0.115))
+    a.update(k)
+    return arvore(seed, alto=alto, **a)
+
+
+def araucaria(seed, alto=15.0):
+    """Pinheiro-do-paraná: tronco reto e copa em taça, a marca da Mantiqueira."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    z = np.linspace(0, alto, 26)
+    x = 0.10 * np.sin(z / alto * 3 + g.random() * 6)
+    r = np.interp(z, [0, alto * 0.08, alto * 0.8, alto], [0.40, 0.31, 0.20, 0.06]) * alto / 15
+    tubo(m, np.stack([x, x * 0.4, z], 1), r, 10, np.array([0.13, 0.095, 0.070]), ruga=0.08, seed=seed)
+    andares = 9
+    for a in range(andares):
+        f = a / (andares - 1)
+        h = alto * (0.56 + 0.43 * f)
+        # Galhos ralos embaixo, a taça larga no alto.
+        comp = alto * 0.40 * np.interp(f, [0, 0.12, 0.30, 0.62, 1], [0.34, 0.52, 1.0, 0.86, 0.30])
+        n = (3 if a == 0 else 5 if a == 1 else 9) + int(3 * g.random())
+        for i in range(n):
+            az = 2 * np.pi * (i + 0.6 * g.random()) / n + a * 0.7
+            c = comp * (0.82 + 0.3 * g.random())
+            t = np.linspace(0, 1, 9)
+            cai = -0.10 + 0.05 * f
+            dx, dz = c * t, c * (cai * np.sin(t * np.pi * 0.7) + (0.34 + 0.25 * f) * t**3)
+            P = np.stack([np.cos(az) * dx, np.sin(az) * dx, h + dz], 1)
+            tubo(m, P, 0.045 * (1 - 0.6 * t) * alto / 15, 5, np.array([0.12, 0.085, 0.060]))
+            # Tufos de grimpa na metade de fora, como escovas.
+            for k in range(20):
+                u = 0.52 + 0.48 * (k / 19) ** 0.7
+                p = np.array([np.interp(u, t, P[:, q]) for q in range(3)])
+                nb = 15
+                d = _une(g.normal(size=(nb, 3)) + np.array([np.cos(az), np.sin(az), 0.9]) * 0.7)
+                L = 0.50 * (0.6 + 0.6 * g.random(nb)) * alto / 15
+                folhas(m, np.repeat(p[None], nb, 0) + d * 0.03, d, _une(g.normal(size=(nb, 3)) + np.array([0, 0, 1])), L, L * 0.17,
+                       _mistura(g, nb, VERDES["escuro"]) * (0.8 + 0.5 * u), dobra=0.3, curva=-0.12)
+    return m.pronta()
+
+
+def palmeira(seed, alto=11.0, folhas_n=17, comp=3.0, grossa=0.17, verde="mata", anel=True):
+    """Palmeira: estipe com anéis, palmito verde e folhas em pluma."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    z = np.linspace(0, alto, 40)
+    curva = 0.25 * (z / alto) ** 2 * (g.random() - 0.3)
+    r = grossa * np.interp(z / alto, [0, 0.05, 0.35, 0.6, 1], [1.45, 1.12, 1.12, 0.96, 0.72]) * (1 + (0.035 * np.sin(z * 14) if anel else 0))
+    tubo(m, np.stack([curva, curva * 0.3, z], 1), r, 14, np.array([0.36, 0.32, 0.27]))
+    top = np.array([curva[-1], curva[-1] * 0.3, alto])
+    t = np.linspace(0, 1, 8)
+    tubo(m, top + np.outer(t * 1.05, [0, 0, 1]), grossa * np.interp(t, [0, 0.2, 1], [0.80, 0.86, 0.30]), 10, np.array([0.14, 0.27, 0.07]), mat=FOLHA)
+    top = top + np.array([0, 0, 0.95])
+    for i in range(folhas_n):
+        az = 2.399963 * i + 0.3 * g.random()
+        e = np.interp(i / (folhas_n - 1), [0, 1], [-0.35, 1.35]) + 0.12 * g.normal()
+        c = comp * (0.85 + 0.25 * g.random())
+        t = np.linspace(0, 1, 22)
+        ang = e - 1.45 * t**1.35 * (0.75 + 0.4 * g.random())
+        ds = c / 21
+        dr = np.concatenate([[0], np.cumsum(np.cos(ang[:-1]) * ds)])
+        dz = np.concatenate([[0], np.cumsum(np.sin(ang[:-1]) * ds)])
+        R = np.array([np.cos(az), np.sin(az), 0])
+        P = top + dr[:, None] * R + dz[:, None] * np.array([0, 0, 1])
+        tubo(m, P, 0.030 * (1 - 0.8 * t), 4, np.array([0.16, 0.25, 0.07]), mat=FOLHA)
+        nl = 58
+        u = np.linspace(0.07, 0.995, nl)
+        B = np.stack([np.interp(u, t, P[:, k]) for k in range(3)], 1)
+        Tg = _une(np.stack([np.interp(u, t, np.gradient(P[:, k])) for k in range(3)], 1))
+        lado = np.array([-np.sin(az), np.cos(az), 0])
+        tom = _mistura(g, 1, VERDES[verde])[0] * (1.1 + 0.3 * g.random())
+        for s in (-1, 1):
+            q = u + g.normal(size=nl) * 0.004
+            L = c * 0.27 * np.sin(np.clip(q, 0, 1) * np.pi * 0.93 + 0.18) ** 0.6 * (0.9 + 0.2 * g.random(nl))
+            eixo = _une(s * lado[None] * 1.0 + Tg * 0.62 + np.array([0, 0, 0.18]) + g.normal(size=(nl, 3)) * 0.05)
+            folhas(m, B, eixo, _une(np.cross(eixo, Tg) * -s + np.array([0, 0, 0.3])), L, 0.050 * c / 3, tom * (0.85 + 0.3 * g.random((nl, 1))), dobra=0.35, curva=0.34)
+    return m.pronta()
+
+
+def arbusto(seed, larg=0.8, alto=0.7, folha="mata", flor=None, cobre=0.25, comp=0.075, n=2600):
+    """Moita arredondada, com ou sem flor."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    bolhas = [(g.normal() * larg * 0.30, g.normal() * larg * 0.30, alto * (0.35 + 0.25 * g.random()), larg * (0.32 + 0.2 * g.random())) for _ in range(7)]
+    b = np.array(bolhas)
+    q = g.integers(0, len(b), n)
+    d = _une(g.normal(size=(n, 3)) + np.array([0, 0, 0.35]))
+    pos = b[q, :3] + d * b[q, 3:] * np.array([1, 1, 0.8]) * (0.75 + 0.35 * g.random((n, 1)))
+    pos[:, 2] = np.abs(pos[:, 2])
+    cor = _mistura(g, n, VERDES[folha]) * (0.62 + 0.5 * np.clip(pos[:, 2:] / alto, 0, 1.2))
+    folhas(m, pos, d + g.normal(size=(n, 3)) * 0.6, d + np.array([0, 0, 0.8]) + g.normal(size=(n, 3)) * 0.4, comp * (0.7 + 0.6 * g.random(n)), comp * 0.45, cor)
+    if flor is not None:
+        k = int(n * cobre)
+        i = g.integers(0, n, k)
+        nf = 6
+        i = np.repeat(i, nf)
+        dd = _une(d[i] + g.normal(size=(len(i), 3)) * 0.9)
+        folhas(m, pos[i] + d[i] * comp * 0.5, dd, d[i] + dd * 0.2, comp * 0.52, comp * 0.42, _mistura(g, len(i), flor), mat=FLOR, dobra=0.05, curva=0.2)
+    for i in range(6):
+        a = g.random() * 6.28
+        P = np.stack([np.linspace(0, np.cos(a) * larg * 0.3, 5), np.linspace(0, np.sin(a) * larg * 0.3, 5), np.linspace(0, alto * 0.6, 5)], 1)
+        tubo(m, P, np.linspace(0.02, 0.008, 5), 5, np.array([0.14, 0.10, 0.07]))
+    return m.pronta()
+
+
+def _laminas(m, g, pe, az, alto, larg, curva, cor, seg=4, ponta=None, mat=FOLHA):
+    """Lâminas de capim que vergam para [az]."""
+    n = len(pe)
+    t = np.linspace(0, 1, seg + 1)
+    d = np.stack([np.cos(az), np.sin(az), np.zeros(n)], 1)
+    lado = np.stack([-np.sin(az), np.cos(az), np.zeros(n)], 1)
+    V, C = [], []
+    for k, u in enumerate(t):
+        c = pe + d * (curva * alto * u**2)[:, None]
+        c[:, 2] += alto * u * (1 - 0.30 * curva * u)
+        w = larg * (1 - u**1.6) if k < seg else np.zeros(n)
+        cc = cor * (0.52 + 0.58 * u)
+        if ponta is not None:
+            cc = cc * (1 - u**2 * 0.6) + np.asarray(ponta) * u**2 * 0.6
+        V += [c - lado * w[:, None] / 2, c + lado * w[:, None] / 2]
+        C += [cc, cc]
+    V, C = np.stack(V, 1).reshape(-1, 3), np.stack(C, 1).reshape(-1, 3)
+    i = np.arange(n)[:, None] * (2 * (seg + 1))
+    q = np.concatenate([i + np.array([[2 * k, 2 * k + 1, 2 * k + 3, 2 * k + 2]]) for k in range(seg)])
+    m.junta(V, C, quad=q, mat=mat)
+
+
+CAPIM = [(0.075, 0.150, 0.026), (0.100, 0.185, 0.032), (0.135, 0.210, 0.044), (0.060, 0.125, 0.024)]
+
+
+def capim(seed, raio=0.16, alto=0.14, n=70, seco=0.12, larg=0.006, curva=0.55):
+    """Touceira de grama."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    a, r = g.random(n) * 6.283, raio * np.sqrt(g.random(n))
+    pe = np.stack([np.cos(a) * r, np.sin(a) * r, np.zeros(n)], 1)
+    h = alto * (0.45 + 0.75 * g.random(n)) * (1 - 0.35 * r / raio)
+    cor = _mistura(g, n, CAPIM)
+    s = g.random(n) < seco
+    cor[s] = _mistura(g, s.sum(), [(0.32, 0.27, 0.10), (0.24, 0.23, 0.08)])
+    _laminas(m, g, pe, a + g.normal(size=n) * 0.9, h, larg * (0.7 + 0.7 * g.random(n)), curva * (0.4 + 0.9 * g.random(n)), cor)
+    return m.pronta()
+
+
+def capim_alto(seed, alto=0.9, n=60, espiga=True):
+    """Capim de beira de trilha, com pendão."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    a, r = g.random(n) * 6.283, 0.13 * np.sqrt(g.random(n))
+    pe = np.stack([np.cos(a) * r, np.sin(a) * r, np.zeros(n)], 1)
+    _laminas(m, g, pe, a + g.normal(size=n) * 0.6, alto * (0.5 + 0.6 * g.random(n)), np.full(n, 0.011), 0.35 + 0.5 * g.random(n), _mistura(g, n, CAPIM), seg=6, ponta=(0.30, 0.27, 0.10))
+    if espiga:
+        for i in range(9):
+            az, h = g.random() * 6.28, alto * (1.05 + 0.35 * g.random())
+            t = np.linspace(0, 1, 7)
+            c = 0.22 * h * t**2.2
+            P = np.stack([np.cos(az) * c, np.sin(az) * c, h * t * (1 - 0.06 * t)], 1)
+            tubo(m, P, np.full(7, 0.0022), 3, np.array([0.30, 0.27, 0.11]), mat=FOLHA)
+            k = 26
+            u = 0.76 + 0.24 * g.random(k)
+            B = np.stack([np.interp(u, t, P[:, q]) for q in range(3)], 1)
+            d = _une(g.normal(size=(k, 3)) * 0.7 + np.array([np.cos(az) * 0.4, np.sin(az) * 0.4, 1.0]))
+            folhas(m, B, d, _une(g.normal(size=(k, 3))), 0.045, 0.010, np.array([0.46, 0.36, 0.18]) * (0.8 + 0.5 * g.random((k, 1))))
+    return m.pronta()
+
+
+def taboa(seed, alto=1.5, n=26):
+    """Taboa da beira do lago, com a espiga marrom."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    a, r = g.random(n) * 6.283, 0.17 * np.sqrt(g.random(n))
+    pe = np.stack([np.cos(a) * r, np.sin(a) * r, np.zeros(n)], 1)
+    _laminas(m, g, pe, a, alto * (0.6 + 0.5 * g.random(n)), np.full(n, 0.019), 0.12 + 0.35 * g.random(n), _mistura(g, n, [(0.060, 0.125, 0.030), (0.090, 0.165, 0.040)]), seg=7)
+    for i in range(5):
+        x, y, h = g.normal() * 0.11, g.normal() * 0.11, alto * (0.92 + 0.22 * g.random())
+        v = np.array([g.normal() * 0.05, g.normal() * 0.05, 1])
+        P = np.array([x, y, 0]) + np.outer(np.linspace(0, h, 6), v)
+        tubo(m, P, np.full(6, 0.0055), 4, np.array([0.12, 0.20, 0.06]), mat=FOLHA)
+        t = np.linspace(0, 1, 7)
+        Q = np.array([x, y, 0]) + v * (h * 0.80) + np.outer(t * 0.20, v)
+        tubo(m, Q, 0.0165 * np.array([0.3, 0.9, 1, 1, 1, 0.9, 0.3]), 8, np.array([0.13, 0.055, 0.024]))
+    return m.pronta()
+
+
+def florzinhas(seed, cor=BRANCO, alto=0.24, raio=0.16, n=13):
+    """Flores do campo: hastes finas, cinco ou seis pétalas."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    for i in range(n):
+        a, r = g.random() * 6.28, raio * np.sqrt(g.random())
+        p, h = np.array([np.cos(a) * r, np.sin(a) * r, 0]), alto * (0.6 + 0.6 * g.random())
+        q = p + np.array([g.normal() * 0.03, g.normal() * 0.03, h])
+        tubo(m, np.stack([p, (p + q) / 2 + g.normal(size=3) * 0.006, q]), np.full(3, 0.0018), 3, np.array([0.09, 0.16, 0.04]), mat=FOLHA)
+        k = 6
+        az = np.arange(k) / k * 6.283 + g.random()
+        d = np.stack([np.cos(az), np.sin(az), np.full(k, 0.25)], 1)
+        tam = 0.021 * (0.8 + 0.5 * g.random())
+        folhas(m, np.repeat(q[None], k, 0), d, np.array([0, 0, 1.0]) + d * 0, tam, tam * 0.75, _mistura(g, k, cor), mat=FLOR, dobra=0.05, curva=0.12)
+        folhas(m, np.repeat(q[None] + np.array([[0, 0, 0.003]]), 4, 0), np.stack([np.cos(az[:4] * 1.5), np.sin(az[:4] * 1.5), np.full(4, 0.6)], 1), np.array([0, 0, 1.0]) + d[:4] * 0, tam * 0.35, tam * 0.35, np.array([0.80, 0.50, 0.03]), mat=FLOR)
+    return m.pronta()
+
+
+def caida(seed, cor, n=5):
+    """Pétalas ou folhas caídas no chão, um punhado espalhado."""
+    g = np.random.default_rng(seed)
+    m = Malha()
+    a, r = g.random(n) * 6.283, 0.16 * np.sqrt(g.random(n))
+    pe = np.stack([np.cos(a) * r, np.sin(a) * r, 0.004 + 0.006 * g.random(n)], 1)
+    d = np.stack([np.cos(a * 3.7), np.sin(a * 3.7), 0.25 * g.random(n)], 1)
+    folhas(m, pe, d, np.array([0, 0, 1.0]) + g.normal(size=(n, 3)) * 0.3, 0.030 + 0.022 * g.random(n), 0.024, _mistura(g, n, cor), mat=FLOR, dobra=0.2, curva=0.2)
+    return m.pronta()
+
+
+# --------------------------------------------------------------------------- pedra
+
+
+def _esfera(sub):
+    import itertools
+
+    f = (1 + 5**0.5) / 2
+    v = np.array([(-1, f, 0), (1, f, 0), (-1, -f, 0), (1, -f, 0), (0, -1, f), (0, 1, f), (0, -1, -f), (0, 1, -f), (f, 0, -1), (f, 0, 1), (-f, 0, -1), (-f, 0, 1)], float)
+    t = np.array([(0, 11, 5), (0, 5, 1), (0, 1, 7), (0, 7, 10), (0, 10, 11), (1, 5, 9), (5, 11, 4), (11, 10, 2), (10, 7, 6), (7, 1, 8), (3, 9, 4), (3, 4, 2), (3, 2, 6), (3, 6, 8), (3, 8, 9), (4, 9, 5), (2, 4, 11), (6, 2, 10), (8, 6, 7), (9, 8, 1)])
+    v = _une(v)
+    for _ in range(sub):
+        e, nt, vv = {}, [], list(v)
+
+        def meio(a, b):
+            k = (min(a, b), max(a, b))
+            if k not in e:
+                p = vv[a] + vv[b]
+                e[k] = len(vv)
+                vv.append(p / np.linalg.norm(p))
+            return e[k]
+
+        for a, b, c in t:
+            x, y, z = meio(a, b), meio(b, c), meio(c, a)
+            nt += [(a, x, z), (b, y, x), (c, z, y), (x, y, z)]
+        v, t = np.array(vv), np.array(nt)
+    return v, t
+
+
+@njit(cache=True)
+def _h3(i, j, k, s):
+    n = (i * 374761393 + j * 668265263 + k * 2147483647 + s * 1274126177) & 0xFFFFFFFF
+    n = ((n ^ (n >> 13)) * 1103515245) & 0xFFFFFFFF
+    return ((n ^ (n >> 16)) & 0xFFFF) / 65535.0
+
+
+@njit(cache=True)
+def ruido3(P, s):
+    """Ruído de valor suave, de 0 a 1."""
+    out = np.empty(len(P))
+    for q in range(len(P)):
+        x, y, z = P[q, 0], P[q, 1], P[q, 2]
+        i, j, k = int(np.floor(x)), int(np.floor(y)), int(np.floor(z))
+        a, b, c = x - i, y - j, z - k
+        a, b, c = a * a * a * (a * (a * 6 - 15) + 10), b * b * b * (b * (b * 6 - 15) + 10), c * c * c * (c * (c * 6 - 15) + 10)
+        r = 0.0
+        for di in range(2):
+            for dj in range(2):
+                for dk in range(2):
+                    w = (a if di else 1 - a) * (b if dj else 1 - b) * (c if dk else 1 - c)
+                    r += w * _h3(i + di, j + dj, k + dk, s)
+        out[q] = r
+    return out
+
+
+def fbm3(P, s, oit=5, lac=2.03, gan=0.5):
+    P = np.asarray(P, float)
+    r, a, tot = np.zeros(len(P)), 1.0, 0.0
+    for o in range(oit):
+        r += a * ruido3(P * lac**o + o * 17.3, s + o)
+        tot += a
+        a *= gan
+    return r / tot
+
+
+def pedra(seed, tam=0.5, chata=0.62, sub=4, cor=(0.215, 0.195, 0.170)):
+    g = np.random.default_rng(seed)
+    v, t = _esfera(sub)
+    # Planos de corte dão faces de rocha; o ruído quebra as quinas.
+    for _ in range(9):
+        n = _une(g.normal(size=3))
+        d = v @ n
+        lim = 0.62 + 0.25 * g.random()
+        v = v - np.outer(np.maximum(d - lim, 0) * 0.92, n)
+    v = v * (0.80 + 0.40 * fbm3(v * 1.6 + 9, seed, 4)[:, None]) * (0.955 + 0.09 * fbm3(v * 9 + 3, seed + 7, 3)[:, None])
+    v = v * np.array([1.0 + 0.4 * g.random(), 0.8 + 0.3 * g.random(), chata]) * tam
+    v[:, 2] += tam * chata * 0.42
+    musgo = np.clip(fbm3(v * 5 / tam, seed + 3, 4) * 2.2 - 1.0, 0, 1)[:, None] * np.clip(v[:, 2:] / tam, 0, 1)
+    c = np.array(cor) * (0.72 + 0.56 * fbm3(v * 7 / tam, seed + 11, 4)[:, None])
+    c = c * (1 - 0.7 * musgo) + np.array([0.085, 0.125, 0.035]) * 0.7 * musgo
+    m = Malha()
+    m.junta(v, c, tri=t, mat=PEDRA)
+    return m.pronta()
+
+
+if __name__ == "__main__":
+    import time
+
+    for nome, f in dict(arvore=lambda: arvore(3), ipe=lambda: ipe(2), araucaria=lambda: araucaria(1), palmeira=lambda: palmeira(1), arbusto=lambda: arbusto(1), capim=lambda: capim(1), alto=lambda: capim_alto(1), taboa=lambda: taboa(1), flor=lambda: florzinhas(1), pedra=lambda: pedra(1)).items():
+        t = time.time()
+        m = f()
+        print(f"{nome:10s} {len(m['v']):7d} vértices {len(m['q']):7d} quads {len(m['t']):6d} tri  {time.time() - t:5.1f} s  alto {m['v'][:, 2].max():.2f}")

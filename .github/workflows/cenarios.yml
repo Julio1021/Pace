@@ -1,0 +1,91 @@
+# Rende os cenários do app (tool/cenarios) em paralelo, uma luz por máquina.
+# Roda só na branch "cenarios"; a mensagem do commit diz o que fazer:
+#   [cena: lago|parque] [escala: 1] [amostras: 96]
+# O resultado vai para a branch "saida-cenarios", uma pasta por cena.
+name: Cenários
+on:
+  push:
+    branches: [cenarios]
+
+permissions:
+  contents: write
+
+jobs:
+  lista:
+    runs-on: ubuntu-latest
+    outputs:
+      cenas: ${{ steps.m.outputs.cenas }}
+      luzes: ${{ steps.m.outputs.luzes }}
+      escala: ${{ steps.m.outputs.escala }}
+      amostras: ${{ steps.m.outputs.amostras }}
+    steps:
+      - id: m
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          m = os.environ["MSG"]
+          def p(n, padrao):
+              r = re.search(r"\[" + n + r": ([^\]]+)\]", m)
+              return r.group(1) if r else padrao
+          print("cenas=" + json.dumps(p("cena", "").split("|")))
+          print("luzes=" + json.dumps(p("luz", "domo|faixa|brilhoD|brilhoE|solD|solA|solE|lua|nevoa").split("|")))
+          print("escala=" + p("escala", "1"))
+          print("amostras=" + p("amostras", "96"))
+          PY
+
+  rende:
+    needs: lista
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        cena: ${{ fromJson(needs.lista.outputs.cenas) }}
+        luz: ${{ fromJson(needs.lista.outputs.luzes) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Blender como módulo
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libxxf86vm1 libxfixes3 libxi6 libxkbcommon0 libgl1 libegl1 libsm6 libxrender1 >/dev/null
+          pip install -q bpy==5.3.1 numba scipy OpenEXR
+      - name: Render
+        working-directory: tool/cenarios
+        run: python gera.py '${{ matrix.cena }}' --luz ${{ matrix.luz }} --escala ${{ needs.lista.outputs.escala }} --amostras ${{ needs.lista.outputs.amostras }} --saida "$RUNNER_TEMP/exr"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exr-${{ matrix.cena }}-${{ matrix.luz }}
+          path: ${{ runner.temp }}/exr
+          retention-days: 3
+
+  junta:
+    needs: [lista, rende]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: exr-*
+          path: exr
+          merge-multiple: true
+      - name: Guardar na branch saida-cenarios
+        env:
+          TOKEN: ${{ github.token }}
+        run: |
+          URL="https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git"
+          for i in 1 2 3 4 5; do
+            rm -rf out
+            git clone -q --depth 1 -b saida-cenarios "$URL" out 2>/dev/null || { mkdir out; git -C out init -q; git -C out remote add origin "$URL"; }
+            for c in exr/*/; do n=$(basename "$c"); mkdir -p "out/$n"; cp "$c"* "out/$n/"; done
+            cd out
+            git config user.name "github-actions"; git config user.email "actions@github.com"
+            git checkout -q --orphan nova; git add -A; git commit -qm "Cenários em camadas de luz"
+            if git push -q -f origin nova:saida-cenarios; then exit 0; fi
+            cd ..; sleep $((RANDOM % 20 + 5))
+          done
+          exit 1
