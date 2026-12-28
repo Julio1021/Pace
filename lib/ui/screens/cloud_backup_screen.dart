@@ -8,6 +8,7 @@ import '../../state/app_state.dart';
 import '../glass/menu.dart';
 import '../widgets/cloud_scene.dart';
 import '../widgets/common.dart';
+import '../widgets/pace_ui.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
 import '../world/sky_now.dart';
@@ -197,7 +198,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                   },
             child: Text(app.cloudBusy ? 'Enviando' : 'Fazer backup agora'),
           ),
-          if (app.cloudBusy) const Padding(padding: EdgeInsets.only(top: 12), child: LinearProgressIndicator(minHeight: 5)),
+          if (app.cloudBusy) const Padding(padding: EdgeInsets.only(top: 16), child: LaneBusy()),
           const SizedBox(height: 22),
           SettingGroup(
             indent: SettingGroup.gems,

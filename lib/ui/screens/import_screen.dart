@@ -101,7 +101,7 @@ class _ImportScreenState extends State<ImportScreen> {
                   const SizedBox(height: 10),
                 ],
                 _total == 0
-                    ? ClipRRect(borderRadius: BorderRadius.circular(7), child: const LinearProgressIndicator(minHeight: 14))
+                    ? const LaneBusy(height: 14)
                     : LaneBar(progress: _done / _total, animate: false),
               ],
             ),

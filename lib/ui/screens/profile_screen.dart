@@ -238,10 +238,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ],
         ),
         const SectionTitle('Seus dados'),
+        if (_busy) const Padding(padding: EdgeInsets.only(bottom: 14), child: LaneBusy()),
         SettingGroup(
           indent: SettingGroup.gems,
           children: [
-            if (_busy) const LinearProgressIndicator(minHeight: 4),
             SettingRow(leading: const GemIcon(Icons.cloud_rounded, Bloom.hydrangea), title: 'Backup no pCloud', subtitle: cloud, opens: true, onTap: () => _open(const CloudBackupScreen())),
             SettingRow(leading: const GemIcon(Icons.file_download_rounded, Bloom.leaf), title: 'Importar histórico', subtitle: 'Arquivos .tcx, .gpx ou .zip', opens: true, onTap: () => _open(const ImportScreen())),
             SettingRow(leading: const GemIcon(Icons.file_upload_rounded, Bloom.lake), title: 'Exportar backup', subtitle: 'Todos os treinos e o perfil num arquivo .zip', onTap: _busy ? null : _backup),

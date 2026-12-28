@@ -636,6 +636,10 @@ void main() {
       ..lastCloudSize = 31000000;
     await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('on'))));
     await _shot(tester, '34-backup', height: 1300);
+    env.app.cloudBusy = true;
+    await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('envio'))));
+    await _shot(tester, '34-backup-enviando', height: 844);
+    env.app.cloudBusy = false;
   }, skip: !_enabled);
 
   testWidgets('33 tela apagada', (tester) async {

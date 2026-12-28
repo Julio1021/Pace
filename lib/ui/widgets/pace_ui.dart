@@ -372,6 +372,60 @@ class _LaneBarPainter extends CustomPainter {
   bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.pacer != pacer || o.p.dark != p.dark;
 }
 
+/// Trabalhando, sem saber quanto falta: o gel vai e volta na canaleta.
+class LaneBusy extends StatefulWidget {
+  final double height;
+  const LaneBusy({super.key, this.height = 8});
+
+  @override
+  State<LaneBusy> createState() => _LaneBusyState();
+}
+
+class _LaneBusyState extends State<LaneBusy> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1300));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (motionOn(context)) {
+      if (!_c.isAnimating) _c.repeat(reverse: true);
+    } else {
+      _c
+        ..stop()
+        ..value = 0.5;
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        label: 'Em andamento',
+        child: CustomPaint(size: Size.fromHeight(widget.height), painter: _LaneBusyPainter(_c, Pal.of(context))),
+      );
+}
+
+class _LaneBusyPainter extends CustomPainter {
+  final Animation<double> at;
+  final Pal p;
+  _LaneBusyPainter(this.at, this.p) : super(repaint: Listenable.merge([Glass.ready, at]));
+
+  @override
+  void paint(Canvas g, Size s) {
+    Glass.paint(g, s, GlassSpec.well(night: p.dark));
+    final gap = s.height >= 10 ? 1.5 : 1.0, h = s.height - gap * 2, w = math.max(h, s.width * 0.34);
+    final x = gap + (s.width - gap * 2 - w) * Curves.easeInOut.transform(at.value);
+    paintGel(g, Rect.fromLTWH(x, gap, w, h), p.mint, radius: h / 2, night: p.dark);
+  }
+
+  @override
+  bool shouldRepaint(_LaneBusyPainter o) => o.at != at || o.p.dark != p.dark;
+}
+
 /// Barra de gráfico ou de progresso: gel colorido, com volume e sem grossura.
 void paintGel(Canvas g, Rect r, Color color, {double radius = Radii.small, bool night = false}) {
   g.save();

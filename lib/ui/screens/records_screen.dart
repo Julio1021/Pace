@@ -119,8 +119,8 @@ class _RecordsScreenState extends State<RecordsScreen> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (app.effortsBusy) ...[
-          const LinearProgressIndicator(minHeight: 4),
-          const SizedBox(height: 8),
+          const LaneBusy(),
+          const SizedBox(height: 10),
           Text('Procurando seus melhores trechos no histórico…', style: TextStyle(fontSize: 14.5, color: p.muted)),
           const SizedBox(height: 18),
         ],

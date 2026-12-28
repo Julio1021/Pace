@@ -738,7 +738,7 @@ class _Highlights extends StatelessWidget {
     final app = context.watch<AppState>();
     if (!app.efforts.containsKey(activityId)) {
       return fresh && app.effortsBusy
-          ? const Padding(padding: EdgeInsets.only(bottom: 18), child: LinearProgressIndicator(minHeight: 3))
+          ? const Padding(padding: EdgeInsets.only(bottom: 18), child: LaneBusy())
           : const SizedBox.shrink();
     }
     final p = Pal.of(context);
