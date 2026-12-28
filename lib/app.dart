@@ -51,6 +51,9 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Num app que voltou sozinho, as telas nascem depois do aviso de "app na frente".
+    final rec = context.read<Recorder>();
+    WidgetsBinding.instance.addPostFrameCallback((_) => rec.onForeground());
   }
 
   @override

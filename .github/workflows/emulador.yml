@@ -1,0 +1,202 @@
+# Teste do gravador num Android de verdade, emulado: corre, derruba o app de
+# propósito e confere o que ficou salvo. Roda só quando pedido na mensagem:
+#   [emulador]                      todos os cenários no Android 12
+#   [emulador: tela|mata_tudo]      só os escolhidos
+#   [emulador: atualiza]            instala o app de verdade por cima do publicado
+name: Teste no emulador
+
+on:
+  push:
+    branches: [design]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: emulador
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    if: contains(github.event.head_commit.message, '[emulador')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    outputs:
+      cenas: ${{ steps.c.outputs.cenas }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: c
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          m = re.search(r"\[emulador(?:: *([^\]]*))?\]", os.environ["MSG"])
+          todas = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
+          pedidas = [x.strip() for x in (m.group(1) or "").split("|") if x.strip()] if m else []
+          inc = []
+          for c in (pedidas or todas + ["largada@31i", "tela@34", "mata_tudo@34", "reinicia@34", "reinicia_sem_tempo_todo@34"]):
+              # "mata_app@34" roda no Android 14; "mata_app@31i", com o desenhista da versão publicada.
+              nome, _, api = c.partition("@")
+              inc.append({"cena": nome, "api": int(api.rstrip("i") or 31), "variante": "impeller" if api.endswith("i") else "comum"})
+          print("cenas=" + json.dumps({"include": inc}))
+          PY
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      # Só para o cenário "atualiza": o Android recusa atualizar com outra assinatura.
+      - name: Chave de assinatura (Secrets)
+        if: contains(steps.c.outputs.cenas, 'atualiza')
+        env:
+          KS: ${{ secrets.PACE_KEYSTORE_B64 }}
+        run: |
+          echo "$KS" | tr -d ' \r\n' | base64 -d > "$RUNNER_TEMP/pace-release.jks"
+          echo "PACE_KEYSTORE_PATH=$RUNNER_TEMP/pace-release.jks" >> "$GITHUB_ENV"
+
+      - name: Gerar pastas nativas
+        env:
+          PACE_KEYSTORE_PASSWORD: ${{ secrets.PACE_KEYSTORE_PASSWORD }}
+        run: |
+          flutter create --org br.com.julio --project-name pace --platforms=android .
+          python3 tool/setup_platforms.py
+          # O desenhista novo do Flutter (Impeller) derruba o emulador sem placa de vídeo.
+          sed -i 's#<meta-data android:name="flutterEmbedding"#<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n        &#' android/app/src/main/AndroidManifest.xml
+          grep -n "EnableImpeller" android/app/src/main/AndroidManifest.xml
+          flutter pub get
+
+      - name: APK de teste
+        env:
+          PACE_KEYSTORE_PASSWORD: ${{ secrets.PACE_KEYSTORE_PASSWORD }}
+        run: |
+          set -o pipefail
+          faz() { flutter build apk --release -t tool/emulador/main.dart --target-platform android-x64 --build-number=9999 2>&1 | tee -a compila.txt; }
+          mkdir apks
+          faz && cp build/app/outputs/flutter-apk/app-release.apk apks/comum.apk
+          case '${{ steps.c.outputs.cenas }}' in *impeller*)
+            sed -i '/EnableImpeller/d' android/app/src/main/AndroidManifest.xml
+            faz && cp build/app/outputs/flutter-apk/app-release.apk apks/impeller.apk ;;
+          esac
+          case '${{ steps.c.outputs.cenas }}' in *atualiza*)
+            curl -fsSL -o apks/publicada.apk https://github.com/${{ github.repository }}/releases/download/ultima/pace.apk
+            flutter build apk --release --target-platform android-x64 --build-number=9999 2>&1 | tee -a compila.txt
+            cp build/app/outputs/flutter-apk/app-release.apk apks/nova.apk
+            for a in publicada nova; do "$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)" verify --print-certs apks/$a.apk | grep "SHA-256"; done ;;
+          esac
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: apk-teste
+          path: |
+            apks
+            compila.txt
+
+  cena:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.apk.outputs.cenas) }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk-teste
+
+      - name: Liberar o acelerador do emulador
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # O emulador às vezes morre sozinho (saída 3): aí tenta de novo, até três vezes.
+      - name: Correr e derrubar
+        id: um
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SAIDA: /tmp/saida
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: APK=$(find . -name ${{ matrix.variante }}.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }}
+
+      - name: Segunda tentativa
+        id: dois
+        if: steps.um.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SAIDA: /tmp/saida
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: APK=$(find . -name ${{ matrix.variante }}.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }}
+
+      - name: Terceira tentativa
+        if: steps.um.outcome == 'failure' && steps.dois.outcome == 'failure'
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        env:
+          SAIDA: /tmp/saida
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_4
+          cores: 4
+          ram-size: 4096M
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: APK=$(find . -name ${{ matrix.variante }}.apk | head -1) python3 -u tool/emulador/roda.py ${{ matrix.cena }}
+
+      - name: Juntar
+        if: always()
+        run: mkdir -p /tmp/saida && ls -la /tmp/saida
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cena-${{ matrix.cena }}-${{ matrix.api }}-${{ matrix.variante }}
+          path: /tmp/saida
+
+  resumo:
+    needs: [apk, cena]
+    if: always() && contains(github.event.head_commit.message, '[emulador')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: /tmp/tudo
+
+      - name: Guardar na branch "saida-emulador"
+        run: |
+          cd /tmp/tudo
+          find . -name "*.apk" -delete
+          git init -q -b saida-emulador
+          git -c user.name="github-actions" -c user.email="actions@github.com" add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Emulador ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" saida-emulador

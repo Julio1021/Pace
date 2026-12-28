@@ -9,22 +9,38 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
-import io.flutter.plugin.common.MethodChannel
+import android.os.Bundle
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /** Notificação ao vivo da corrida (barra de notificações e tela de bloqueio). */
 object RunNotification {
-    const val CHANNEL = "pace/run_notification"
     const val ACTION_TOGGLE = "br.com.julio.pace.action.TOGGLE"
     const val ID = 7301
 
-    /** Últimos dados mostrados (o serviço de GPS usa ao ligar). */
-    @Volatile var lastArgs: Map<String, Any?> = emptyMap()
+    /** Últimos dados mostrados: o gravador usa ao ligar, para a notificação não piscar. */
+    @Volatile private var lastArgs: Map<String, Any?> = emptyMap()
+
+    fun bundle(): Bundle? {
+        val a = lastArgs
+        if (a.isEmpty()) return null
+        return Bundle().apply {
+            for ((k, v) in a) when (v) {
+                is String -> putString(k, v)
+                is Boolean -> putBoolean(k, v)
+                is Number -> putLong(k, v.toLong())
+            }
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    fun args(b: Bundle): Map<String, Any?> = b.keySet().associateWith { b.get(it) }
+
     // Canal novo com importância padrão: canais "silenciosos" não aparecem na
     // tela de bloqueio na maioria dos celulares. Som e vibração seguem desligados.
     private const val CHANNEL_ID = "pace_run_live_v2"
     private const val OLD_CHANNEL_ID = "pace_run_live"
-
-    var channel: MethodChannel? = null
 
     private fun manager(ctx: Context) = ctx.getSystemService(NotificationManager::class.java)
 
@@ -44,15 +60,53 @@ object RunNotification {
 
     fun show(ctx: Context, a: Map<String, Any?>) {
         lastArgs = a
+        post(ctx, build(ctx, a))
+    }
+
+    fun post(ctx: Context, n: Notification) {
         try {
-            manager(ctx).notify(ID, build(ctx, a))
+            manager(ctx).notify(ID, n)
         } catch (_: Throwable) {
         }
     }
 
-    /** Monta a notificação da corrida (também usada pelo serviço de GPS). */
-    fun build(ctx: Context, a: Map<String, Any?>): Notification {
+    private fun open(ctx: Context): PendingIntent {
+        val i = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
+            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+        }
+        return PendingIntent.getActivity(ctx, 0, i, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+    }
+
+    private fun base(ctx: Context): Notification.Builder {
         ensureChannel(ctx)
+        val b = Notification.Builder(ctx, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_stat_pace)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setCategory("workout")
+            .setColor(0xFF14B887.toInt())
+            .setContentIntent(open(ctx))
+        if (Build.VERSION.SDK_INT >= 31) b.setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        return b
+    }
+
+    /** Notificação do próprio gravador, enquanto o app não está no ar para fazer a dele. */
+    fun recorder(ctx: Context, title: String, until: Long, meters: Double?): Notification {
+        val text = when {
+            until > 0 -> "Apague a tela e guarde o celular até " + SimpleDateFormat("HH:mm", Locale("pt", "BR")).format(Date(until)) + "."
+            meters != null && meters >= 50 -> "Cerca de " + String.format(Locale("pt", "BR"), "%.1f", meters / 1000) + " km neste trecho. O GPS continua ligado."
+            else -> "O GPS está ligado e o percurso está sendo salvo."
+        }
+        return base(ctx)
+            .setContentTitle(title.ifEmpty { "Gravando seu treino" })
+            .setContentText(text)
+            .setStyle(Notification.BigTextStyle().bigText(text))
+            .build()
+    }
+
+    /** Monta a notificação da corrida. */
+    fun build(ctx: Context, a: Map<String, Any?>): Notification {
         val title = a["title"] as? String ?: "Corrida em andamento"
         val text = a["text"] as? String ?: ""
         val chip = a["chip"] as? String ?: ""
@@ -60,13 +114,9 @@ object RunNotification {
         val movingMs = (a["movingMs"] as? Number)?.toLong() ?: 0L
         val progress = (a["progress"] as? Number)?.toInt() ?: -1
 
-        val open = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)?.apply {
-            addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
-        }
-        val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val contentPi = PendingIntent.getActivity(ctx, 0, open, flags)
         val togglePi = PendingIntent.getBroadcast(
-            ctx, 1, Intent(ctx, RunActionReceiver::class.java).setAction(ACTION_TOGGLE), flags
+            ctx, 1, Intent(ctx, RunActionReceiver::class.java).setAction(ACTION_TOGGLE),
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
         val action = Notification.Action.Builder(
             Icon.createWithResource(ctx, if (paused) R.drawable.ic_stat_play else R.drawable.ic_stat_pause),
@@ -74,17 +124,10 @@ object RunNotification {
             togglePi
         ).build()
 
-        val b = Notification.Builder(ctx, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_pace)
+        val b = base(ctx)
             .setContentTitle(title)
             .setContentText(text.substringBefore('\n'))
             .setStyle(Notification.BigTextStyle().bigText(text))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setVisibility(Notification.VISIBILITY_PUBLIC)
-            .setCategory("workout")
-            .setColor(0xFF14B887.toInt())
-            .setContentIntent(contentPi)
             .addAction(action)
         if (paused) {
             b.setShowWhen(false)
@@ -131,9 +174,11 @@ object RunNotification {
         }
     }
 
+    /** Tira a notificação (com o gravador ligado o Android ignora: ela é dele). */
     fun cancel(ctx: Context) {
+        lastArgs = emptyMap()
         try {
-            if (!TrackService.running) manager(ctx).cancel(ID)
+            manager(ctx).cancel(ID)
         } catch (_: Throwable) {
         }
     }
@@ -142,8 +187,6 @@ object RunNotification {
 /** Recebe o toque em "Pausar/Retomar" e repassa para o app. */
 class RunActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        if (intent.action == RunNotification.ACTION_TOGGLE) {
-            RunNotification.channel?.invokeMethod("action", "toggle")
-        }
+        if (intent.action == RunNotification.ACTION_TOGGLE) Bridge.action("toggle")
     }
 }

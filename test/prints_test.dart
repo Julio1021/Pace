@@ -13,6 +13,8 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:pace/domain/coach.dart';
+import 'package:pace/domain/dark_test.dart';
 import 'package:pace/domain/ghost.dart';
 import 'package:pace/ui/screens/year_review_screen.dart';
 import 'package:pace/core/theme.dart';
@@ -21,8 +23,10 @@ import 'package:pace/data/importers.dart';
 import 'package:pace/domain/models.dart';
 import 'package:pace/domain/intro_messages.dart';
 import 'package:pace/services/pcloud.dart';
+import 'package:pace/services/phone.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/state/app_state.dart';
+import 'package:pace/state/dark_controller.dart';
 import 'package:pace/app.dart';
 import 'package:pace/ui/intro_overlay.dart';
 import 'package:pace/ui/screens/activity_detail_screen.dart';
@@ -37,6 +41,7 @@ import 'package:pace/ui/screens/home_screen.dart';
 import 'package:pace/ui/screens/reminders_screen.dart';
 import 'package:pace/ui/screens/records_screen.dart';
 import 'package:pace/ui/screens/cloud_backup_screen.dart';
+import 'package:pace/ui/screens/dark_screen.dart';
 import 'package:pace/ui/screens/plans_screen.dart';
 import 'package:pace/ui/screens/profile_edit_screen.dart';
 import 'package:pace/ui/screens/achievements_screen.dart';
@@ -52,6 +57,7 @@ import 'package:pace/ui/world/hood_scene.dart';
 import 'package:pace/ui/world/sky.dart';
 import 'package:provider/provider.dart';
 
+import 'fake_track.dart';
 import 'helpers.dart';
 
 const _enabled = bool.fromEnvironment('PRINTS');
@@ -471,6 +477,32 @@ void main() {
       ..state = RecState.idle;
   }, skip: !_enabled);
 
+  testWidgets('10c corrida com o GPS impedido', (tester) async {
+    final env = await _makeEnv(tester);
+    Future<void> show(String name, void Function(Stage s) block, int seconds) async {
+      late Recorder rec;
+      await tester.runAsync(() async {
+        final s = Stage(env.app.db);
+        rec = s.app();
+        await rec.start(const RunConfig(coachStyle: CoachStyle.off));
+        await s.pass(420, rec);
+        s.gps = false;
+        block(s);
+        await s.pass(seconds, rec);
+      });
+      await tester.pumpWidget(_wrap(_Env(env.app, rec), LiveRunScreen(key: ValueKey(name))));
+      await _shot(tester, name);
+      await tester.runAsync(rec.discard);
+    }
+
+    await show('10c-localizacao-desligada', (s) {
+      s.located = false;
+      s.event('localizacao', 'Localização do celular desligada');
+    }, 14);
+    await show('10d-economia', (s) => s.saver = 11, 24);
+    await tester.pumpWidget(const SizedBox());
+  }, skip: !_enabled);
+
   testWidgets('32 retrospectiva', (tester) async {
     final env = await _makeEnv(tester, years: true);
     // Um ano cheio (2021) e, para a maquete da mais longa, o atual.
@@ -551,6 +583,53 @@ void main() {
       ..lastCloudSize = 31000000;
     await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('on'))));
     await _shot(tester, '34-backup', height: 1300);
+  }, skip: !_enabled);
+
+  testWidgets('33 tela apagada', (tester) async {
+    final env = await _makeEnv(tester);
+    Future<void> show(String name, DarkTest? t, PhoneStatus phone, {double height = 1130}) async {
+      await tester.runAsync(() => env.app.db.setKv(DarkController.key, t == null ? '' : jsonEncode(t.toJson())));
+      await tester.pumpWidget(_wrap(env, DarkScreen(key: ValueKey(name), status: phone)));
+      // Ler o arquivo do teste em andamento são vários passos de disco.
+      for (var i = 0; i < 4; i++) {
+        await _settle(tester);
+      }
+      await _shot(tester, '33-$name', height: height);
+    }
+
+    DarkTest ended(DarkResult r) {
+      final from = DateTime(2026, 12, 28, 6, 12);
+      return DarkTest(session: 'teste-1', path: '/nada', from: from, to: from.add(DarkTest.length), result: r);
+    }
+
+    await show('a-antes', null, const PhoneStatus(always: false, unrestricted: false, duraSpeed: true));
+    // Em andamento há 4 min: o GPS demorou 20 s e falhou um pouco no meio.
+    final from = DateTime.now().subtract(const Duration(seconds: 252));
+    final file = File('${Directory.systemTemp.createTempSync('teste').path}/teste-2.log');
+    file.writeAsStringSync([
+      for (var i = 0; i <= 251; i++)
+        if (i > 20 && !(i > 130 && i < 147 && i.isEven))
+          'F,${from.add(Duration(seconds: i)).millisecondsSinceEpoch},1,-22.8,-45.2,4.0,,,3.0,,,gps,0\n',
+    ].join());
+    await show('b-durante', DarkTest(session: 'teste-2', path: file.path, from: from, to: from.add(DarkTest.length)), const PhoneStatus());
+    await show(
+      'c-passou',
+      ended(DarkResult(verdict: DarkVerdict.perfect, covered: 588, expected: 600, slices: [0.2, 0.9, for (var i = 0; i < 58; i++) i == 31 ? 0.7 : 1.0])),
+      const PhoneStatus(),
+    );
+    await show(
+      'd-voltou',
+      ended(DarkResult(
+        verdict: DarkVerdict.revived,
+        covered: 531,
+        expected: 600,
+        restarts: 1,
+        downSec: 66,
+        slices: [for (var i = 0; i < 60; i++) i >= 24 && i < 30 ? 0.0 : i == 30 ? 0.4 : 1.0],
+      )),
+      const PhoneStatus(always: false, duraSpeed: true, saver: true, saverCuts: true),
+    );
+    await tester.pumpWidget(const SizedBox());
   }, skip: !_enabled);
 
   testWidgets('29 todas as medalhas', (tester) async {

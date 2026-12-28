@@ -16,6 +16,7 @@ import '../../domain/ghost.dart';
 import '../../domain/home_widget_data.dart';
 import '../../domain/models.dart';
 import '../../domain/stats.dart';
+import '../../services/phone.dart';
 import '../../services/recorder.dart';
 import '../../services/weather.dart';
 import '../../state/app_state.dart';
@@ -23,6 +24,7 @@ import '../widgets/common.dart';
 import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
+import '../widgets/phone_checks.dart';
 import '../widgets/route_widgets.dart';
 import '../widgets/settings.dart';
 import '../widgets/start_button.dart';
@@ -519,129 +521,42 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     await _refreshStatus();
   }
 
-  /// Confere o que costuma fazer uma corrida "não gravar" e ajuda a corrigir:
-  /// localização precisa, bateria sem restrição e notificação permitida.
+  /// Confere o que costuma fazer um treino "não gravar" e ajuda a corrigir. Só
+  /// aparece se faltar algo importante; o que é apenas recomendado, uma vez.
   Future<bool> _priorityCheck() async {
-    Future<List<_Check>> run() async {
-      var precise = true;
-      try {
-        precise = await Geolocator.getLocationAccuracy() != LocationAccuracyStatus.reduced;
-      } catch (_) {}
-      var battery = true;
-      try {
-        battery = await ph.Permission.ignoreBatteryOptimizations.isGranted;
-      } catch (_) {}
-      var notif = true;
-      try {
-        notif = await ph.Permission.notification.isGranted;
-      } catch (_) {}
-      var always = false;
-      try {
-        always = await Geolocator.checkPermission() == LocationPermission.always;
-      } catch (_) {}
-      return [
-        _Check(
-          'Localização precisa',
-          precise ? 'Ativada' : 'Está como "aproximada": o GPS não consegue medir a distância',
-          precise,
-          critical: true,
-          fix: () async {
-            await Geolocator.openAppSettings();
-          },
-          fixLabel: 'Abrir ajustes',
-        ),
-        _Check(
-          'Bateria sem restrição',
-          battery ? 'O celular não vai fechar o PACE no meio do treino' : 'A economia de bateria pode fechar o PACE com a tela bloqueada',
-          battery,
-          critical: true,
-          fix: () async {
-            try {
-              await ph.Permission.ignoreBatteryOptimizations.request();
-            } catch (_) {
-              await ph.openAppSettings();
-            }
-          },
-          fixLabel: 'Permitir',
-        ),
-        _Check(
-          'Notificação do treino',
-          notif ? 'Mantém a gravação ativa com a tela bloqueada' : 'Sem ela o Android pode parar o GPS em segundo plano',
-          notif,
-          critical: true,
-          fix: () async {
-            final r = await ph.Permission.notification.request();
-            if (r.isPermanentlyDenied) await ph.openAppSettings();
-          },
-          fixLabel: 'Permitir',
-        ),
-        _Check(
-          'Localização "o tempo todo"',
-          always ? 'Ativada' : 'Recomendado: em alguns celulares evita a pausa do GPS (Ajustes › Permissões › Localização)',
-          always,
-          critical: false,
-          fix: () async {
-            await Geolocator.openAppSettings();
-          },
-          fixLabel: 'Abrir ajustes',
-        ),
-      ];
-    }
-
-    var checks = await run();
-    if (checks.every((c) => c.ok || !c.critical)) return true;
+    final db = context.read<AppState>().db;
+    var checks = (await PhoneStatus.read()).checks;
+    final asked = await db.getKv('dark_asked') != null;
+    if (checks.every((c) => c.ok || (!c.critical && asked))) return true;
+    await db.setKv('dark_asked', '1');
     if (!mounted) return false;
     final go = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
       builder: (ctx) => StatefulBuilder(builder: (ctx, set) {
-        final p = Pal.of(ctx);
-        final pending = checks.where((c) => !c.ok && c.critical).length;
+        Future<void> again() async {
+          final now = (await PhoneStatus.read()).checks;
+          if (ctx.mounted) set(() => checks = now);
+        }
+
+        final must = checks.where((c) => !c.ok && c.critical).length;
+        final tips = checks.where((c) => !c.ok && !c.critical).length;
         return SheetBody(
           title: 'Para gravar até o fim',
-          subtitle: pending == 0
-              ? 'Tudo pronto. O treino não vai se perder no meio.'
-              : 'Falta ajustar ${pending == 1 ? 'um item' : '$pending itens'} no celular.',
+          subtitle: must > 0
+              ? 'Falta ajustar ${must == 1 ? 'um item' : '$must itens'} no celular.'
+              : tips > 0
+                  ? 'Já dá para gravar. Este ajuste é a última garantia.'
+                  : 'Tudo pronto. O treino não vai se perder no meio.',
           footer: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              FilledButton(style: goStyle, onPressed: () => Navigator.pop(ctx, true), child: Text(pending == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
-              TextButton(
-                onPressed: () async {
-                  final again = await run();
-                  set(() => checks = again);
-                },
-                child: const Text('Conferir de novo'),
-              ),
+              FilledButton(style: goStyle, onPressed: () => Navigator.pop(ctx, true), child: Text(must == 0 ? 'Iniciar' : 'Iniciar mesmo assim')),
+              TextButton(onPressed: again, child: const Text('Conferir de novo')),
             ],
           ),
-          child: SettingGroup(
-            children: [
-              for (final c in checks)
-                SettingRow(
-                  leading: Icon(
-                    c.ok ? Icons.check_circle_rounded : (c.critical ? Icons.error_rounded : Icons.info_rounded),
-                    size: 28,
-                    color: c.ok ? p.mintBar : (c.critical ? p.you : p.muted),
-                  ),
-                  title: c.title,
-                  subtitle: c.detail,
-                  trailing: c.ok
-                      ? null
-                      : TextButton(
-                          onPressed: () async {
-                            await c.fix();
-                            // Volta dos ajustes do sistema: confere de novo.
-                            await Future<void>.delayed(const Duration(milliseconds: 400));
-                            final again = await run();
-                            set(() => checks = again);
-                          },
-                          child: Text(c.fixLabel),
-                        ),
-                ),
-            ],
-          ),
+          child: PhoneCheckList(checks: checks, onChanged: again),
         );
       }),
     );
@@ -691,11 +606,12 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: _Place.of(app.sport, at).spot)) return;
     if (!mounted) return;
     setState(() => _starting = true);
+    final warm = _preview;
+    _preview = null;
     try {
       try {
         await ph.Permission.notification.request();
       } catch (_) {}
-      _stopPreview();
       final ghost = await _buildGhost();
       if (!mounted) return;
       final cfg = RunConfig(
@@ -719,13 +635,24 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       );
       context.read<AppState>().clearPreset();
       _applied = null;
-      await rec.start(cfg);
+      await rec.start(cfg, freeGps: warm?.cancel);
+      if (warm != null) unawaited(_handOver(rec, warm));
       if (!mounted) return;
       await Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen()));
     } finally {
+      if (!rec.isActive) warm?.cancel();
       if (mounted) setState(() => _starting = false);
       _syncPreview();
     }
+  }
+
+  /// A prévia segue ligada até o gravador receber a primeira posição. Desligar e
+  /// ligar o GPS na largada custa segundos sem sinal, bem nos primeiros metros.
+  static Future<void> _handOver(Recorder rec, StreamSubscription<Position> warm) async {
+    for (var i = 0; i < 60 && rec.isActive && rec.diag.raw == 0; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+    }
+    await warm.cancel();
   }
 
   @override
@@ -1213,17 +1140,6 @@ class _PaceStep extends StatelessWidget {
       icon: Icon(icon, size: 28),
     );
   }
-}
-
-/// Um item da conferência do modo prioridade.
-class _Check {
-  final String title;
-  final String detail;
-  final bool ok;
-  final bool critical;
-  final Future<void> Function() fix;
-  final String fixLabel;
-  const _Check(this.title, this.detail, this.ok, {required this.critical, required this.fix, required this.fixLabel});
 }
 
 /// Treino na lista de escolha do fantasma.

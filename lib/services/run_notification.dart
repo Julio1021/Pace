@@ -17,6 +17,16 @@ class RunNotification {
     });
   }
 
+  /// O app já pode receber os toques em Pausar/Retomar. Um toque dado enquanto ele
+  /// estava voltando sozinho é atendido agora.
+  static Future<void> ready() async {
+    _init();
+    try {
+      final a = await _ch.invokeMethod<String>('takeAction');
+      if (a != null) onAction?.call(a);
+    } catch (_) {}
+  }
+
   static Future<void> show({
     required String title,
     required String text,

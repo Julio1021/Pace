@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import '../domain/black_box.dart';
+
 /// Diagnóstico de uma gravação: quantos pontos de GPS chegaram, quantos entraram
 /// e por que os outros ficaram de fora. Fica salvo para explicar uma corrida
 /// que "não gravou" e mostrar em Perfil › Diagnóstico da gravação.
@@ -7,7 +9,7 @@ class RecDiag {
   DateTime? startedAt;
   String sport = '';
   String precise = '?'; // localização precisa / aproximada
-  String battery = '?'; // otimização de bateria
+  String phone = ''; // aparelho e permissões, no início do treino
   int raw = 0;
   int accepted = 0;
   int badAccuracy = 0;
@@ -26,14 +28,33 @@ class RecDiag {
   bool rescue = false;
   double distanceM = 0;
   double movingSec = 0;
+
+  /// Tempo com o treino valendo (sem a pausa manual) e posições que chegaram
+  /// nele, a uma por segundo (ver [FixCount]).
+  double runSec = 0;
+  int covered = 0;
+  FixCount _count = FixCount();
+
+  /// Maior tempo sem nenhuma posição (s).
+  double longestGap = 0;
+
+  /// Vezes em que o app foi reaberto no meio do treino e em que o gravador foi religado.
+  int recoveries = 0;
+  int revived = 0;
   final List<String> events = [];
+
+  /// Parte do tempo em que o GPS estava mandando posições (0 a 1).
+  double? get coverage => runSec < 30 ? null : (covered / runSec).clamp(0.0, 1.0);
 
   void reset() {
     startedAt = DateTime.now();
     sport = '';
     precise = '?';
-    battery = '?';
+    phone = '';
     raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = 0;
+    covered = recoveries = revived = 0;
+    runSec = longestGap = 0;
+    _count = FixCount();
     bestAccuracy = null;
     firstRaw = firstFix = lastRaw = lastAccepted = null;
     rescue = false;
@@ -42,8 +63,8 @@ class RecDiag {
     events.clear();
   }
 
-  void log(String e) {
-    final t = DateTime.now();
+  void log(String e, {DateTime? at}) {
+    final t = at ?? DateTime.now();
     String two(int v) => v.toString().padLeft(2, '0');
     events.add('${two(t.hour)}:${two(t.minute)}:${two(t.second)}  $e');
     // Guarda o começo (onde costuma estar a causa) e o fim; corta o meio.
@@ -56,22 +77,28 @@ class RecDiag {
     }
   }
 
-  void onRaw(double accuracy) {
-    final now = DateTime.now();
+  void onRaw(double accuracy, [DateTime? at]) {
+    final now = at ?? DateTime.now();
     raw++;
     firstRaw ??= now;
+    final last = lastRaw;
+    if (_count.add(now)) covered++;
+    if (last != null) {
+      final gap = now.difference(last).inMilliseconds / 1000;
+      if (gap > longestGap) longestGap = gap;
+    }
     lastRaw = now;
     final b = bestAccuracy;
     if (b == null || accuracy < b) bestAccuracy = accuracy;
   }
 
-  void onAccepted() {
-    final now = DateTime.now();
+  void onAccepted([DateTime? at]) {
+    final now = at ?? DateTime.now();
     accepted++;
     if (firstFix == null) {
       firstFix = now;
       final s = startedAt;
-      log('Primeiro ponto válido${s == null ? '' : ' após ${now.difference(s).inSeconds} s'}');
+      log('Primeiro ponto válido${s == null ? '' : ' após ${now.difference(s).inSeconds} s'}', at: at);
     }
     lastAccepted = now;
   }
@@ -94,13 +121,27 @@ class RecDiag {
           'O GPS ficou sem sinal bom durante quase todo o treino.';
     }
     // O GPS manda ~1 posição por segundo; bem menos que isso = ficou mudo boa parte do tempo.
-    if (movingSec > 120 && raw < movingSec * 0.3) {
+    final c = coverage;
+    if (c != null && runSec > 120 && c < 0.85) {
+      return 'O GPS ficou mudo em parte do treino: chegou posição em ${(c * 100).round()}% do tempo '
+          'e a maior falha durou ${_span(longestGap)}. Os avisos abaixo mostram o motivo.';
+    }
+    if (c == null && movingSec > 120 && raw < movingSec * 0.3) {
       final pct = (raw / movingSec * 100).round();
       return 'O GPS ficou mudo durante boa parte do treino: chegaram $raw posições, '
           'cerca de $pct% do esperado. Quase sempre é o Android cortando a localização '
           'com a tela apagada ou o app em segundo plano.';
     }
+    if (c != null) {
+      return 'Gravação completa: chegou posição em ${(c * 100).round()}% do tempo'
+          '${longestGap >= 5 ? ', e a maior falha durou ${_span(longestGap)}' : ', sem falhas'}.';
+    }
     return 'Gravação normal: $raw posições recebidas, $accepted aproveitadas.';
+  }
+
+  static String _span(double sec) {
+    final s = sec.round();
+    return s < 90 ? '$s segundos' : '${(s / 60).round()} minutos';
   }
 
   String report() {
@@ -108,11 +149,13 @@ class RecDiag {
     return [
       'Diagnóstico da gravação (PACE)',
       'Início: ${startedAt?.toString().substring(0, 19) ?? '—'} · $sport',
-      'Localização: $precise · Bateria: $battery',
+      phone.isEmpty ? 'Localização: $precise' : phone,
       'Distância: ${(distanceM / 1000).toStringAsFixed(2)} km · Tempo: ${(movingSec / 60).toStringAsFixed(1)} min',
       'Posições recebidas: $raw · aproveitadas: $accepted',
       'Descartadas: imprecisas $badAccuracy · saltos $jumps · paradas $tooClose · antigas $old · simuladas $mocked',
       'Melhor precisão: ${bestAccuracy?.round() ?? '—'} m · 1ª posição ${t(firstRaw)} · 1º ponto válido ${t(firstFix)}',
+      if (coverage case final c?) 'Posição em ${(c * 100).round()}% do tempo · maior falha: ${_span(longestGap)}',
+      'App reaberto no meio: $recoveries× · gravador religado: $revived×',
       'Erros do GPS: $errors · reconexões: $restarts · modo resgate: ${rescue ? 'sim' : 'não'} · app em 2º plano: $backgrounds×',
       '',
       explain(),
@@ -122,11 +165,77 @@ class RecDiag {
     ].join('\n');
   }
 
+  /// Os números, para guardar junto com os pontos: assim continuam exatos se o app
+  /// for reaberto (o registro completo é salvo com menos frequência).
+  Map<String, num> get counters => {
+        'raw': raw,
+        'accepted': accepted,
+        'badAccuracy': badAccuracy,
+        'jumps': jumps,
+        'tooClose': tooClose,
+        'old': old,
+        'covered': covered,
+        'runSec': runSec,
+        'longestGap': longestGap,
+        'revived': revived,
+        'recoveries': recoveries,
+        if (lastRaw != null) 'lastRaw': lastRaw!.millisecondsSinceEpoch,
+      };
+
+  set counters(Map<String, num> c) {
+    int n(String k, int now) => c[k]?.toInt() ?? now;
+    raw = n('raw', raw);
+    accepted = n('accepted', accepted);
+    badAccuracy = n('badAccuracy', badAccuracy);
+    jumps = n('jumps', jumps);
+    tooClose = n('tooClose', tooClose);
+    old = n('old', old);
+    covered = n('covered', covered);
+    runSec = c['runSec']?.toDouble() ?? runSec;
+    longestGap = c['longestGap']?.toDouble() ?? longestGap;
+    revived = n('revived', revived);
+    recoveries = n('recoveries', recoveries);
+    final t = c['lastRaw']?.toInt();
+    lastRaw = t == null ? null : DateTime.fromMillisecondsSinceEpoch(t);
+  }
+
+  /// Continua o diagnóstico de antes de o app ser reaberto.
+  void copyFrom(RecDiag? o) {
+    reset();
+    if (o == null) return;
+    startedAt = o.startedAt;
+    sport = o.sport;
+    precise = o.precise;
+    phone = o.phone;
+    raw = o.raw;
+    accepted = o.accepted;
+    badAccuracy = o.badAccuracy;
+    jumps = o.jumps;
+    tooClose = o.tooClose;
+    mocked = o.mocked;
+    old = o.old;
+    errors = o.errors;
+    restarts = o.restarts;
+    backgrounds = o.backgrounds;
+    bestAccuracy = o.bestAccuracy;
+    firstRaw = o.firstRaw;
+    firstFix = o.firstFix;
+    rescue = o.rescue;
+    distanceM = o.distanceM;
+    movingSec = o.movingSec;
+    runSec = o.runSec;
+    covered = o.covered;
+    longestGap = o.longestGap;
+    recoveries = o.recoveries;
+    revived = o.revived;
+    events.addAll(o.events);
+  }
+
   Map<String, Object?> toJson() => {
         'startedAt': startedAt?.toIso8601String(),
         'sport': sport,
         'precise': precise,
-        'battery': battery,
+        'phone': phone,
         'raw': raw,
         'accepted': accepted,
         'badAccuracy': badAccuracy,
@@ -143,6 +252,11 @@ class RecDiag {
         'rescue': rescue,
         'distanceM': distanceM,
         'movingSec': movingSec,
+        'runSec': runSec,
+        'covered': covered,
+        'longestGap': longestGap,
+        'recoveries': recoveries,
+        'revived': revived,
         'events': events,
       };
 
@@ -155,7 +269,7 @@ class RecDiag {
         ..startedAt = d(j['startedAt'])
         ..sport = '${j['sport'] ?? ''}'
         ..precise = '${j['precise'] ?? '?'}'
-        ..battery = '${j['battery'] ?? '?'}'
+        ..phone = '${j['phone'] ?? ''}'
         ..raw = (j['raw'] as num?)?.toInt() ?? 0
         ..accepted = (j['accepted'] as num?)?.toInt() ?? 0
         ..badAccuracy = (j['badAccuracy'] as num?)?.toInt() ?? 0
@@ -171,7 +285,12 @@ class RecDiag {
         ..firstFix = d(j['firstFix'])
         ..rescue = j['rescue'] == true
         ..distanceM = (j['distanceM'] as num?)?.toDouble() ?? 0
-        ..movingSec = (j['movingSec'] as num?)?.toDouble() ?? 0;
+        ..movingSec = (j['movingSec'] as num?)?.toDouble() ?? 0
+        ..runSec = (j['runSec'] as num?)?.toDouble() ?? 0
+        ..covered = (j['covered'] as num?)?.toInt() ?? 0
+        ..longestGap = (j['longestGap'] as num?)?.toDouble() ?? 0
+        ..recoveries = (j['recoveries'] as num?)?.toInt() ?? 0
+        ..revived = (j['revived'] as num?)?.toInt() ?? 0;
       r.events.addAll(((j['events'] as List?) ?? const []).map((e) => '$e'));
       return r;
     } catch (_) {

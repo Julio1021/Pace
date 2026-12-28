@@ -3,22 +3,25 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
-
-import '../core/format.dart';
-import 'rec_diag.dart';
-import 'home_widget.dart';
-import 'native_track.dart';
-import 'run_notification.dart';
-import 'speech.dart';
-import 'voice.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../core/format.dart';
 import '../data/database.dart';
+import '../domain/black_box.dart';
 import '../domain/calc.dart';
 import '../domain/coach.dart';
 import '../domain/ghost.dart';
 import '../domain/home_widget_data.dart';
 import '../domain/models.dart';
+import 'home_widget.dart';
+import 'native_track.dart';
+import 'phone.dart';
+import 'rec_diag.dart';
+import 'run_notification.dart';
+import 'speech.dart';
+import 'voice.dart';
+
+part 'recorder_live.dart';
 
 enum GoalType { none, distance, time }
 
@@ -61,25 +64,79 @@ class RunConfig {
     this.streakWeeks = 0,
     this.longestM = 0,
   });
+
+  /// Para continuar o treino depois de o app ser reaberto. Do fantasma vai só a
+  /// referência; o trajeto é lido de novo do banco.
+  Map<String, Object?> toJson() => {
+        'goal': goalType.name,
+        'value': goalValue,
+        'lap': autoLapM,
+        'pause': autoPause,
+        'voice': voice,
+        'type': type,
+        'coach': coachStyle.key,
+        'every': voiceEveryKm,
+        'sport': sport.key,
+        'ghost': switch (ghost) {
+          null => null,
+          final g when g.isPace => {'pace': g.paceSecPerKm},
+          final g => {'id': g.activityId, 'label': g.label},
+        },
+        'weather': weather.name,
+        'streak': streakWeeks,
+        'longest': longestM,
+      };
+
+  static RunConfig fromJson(Map<String, Object?> j, {Ghost? ghost}) => RunConfig(
+        goalType: GoalType.values.asNameMap()[j['goal']] ?? GoalType.none,
+        goalValue: (j['value'] as num?)?.toDouble() ?? 0,
+        autoLapM: (j['lap'] as num?)?.toDouble() ?? 0,
+        autoPause: j['pause'] != false,
+        voice: j['voice'] != false,
+        type: '${j['type'] ?? 'Corrida livre'}',
+        coachStyle: CoachStyleX.parse(j['coach'] as String?),
+        voiceEveryKm: (j['every'] as num?)?.toInt() ?? 1,
+        sport: SportX.parse(j['sport'] as String?),
+        ghost: ghost,
+        weather: CoachWeather.values.asNameMap()[j['weather']] ?? CoachWeather.none,
+        streakWeeks: (j['streak'] as num?)?.toInt() ?? 0,
+        longestM: (j['longest'] as num?)?.toDouble() ?? 0,
+      );
 }
 
 enum RecState { idle, running, paused, finished }
 
-/// Grava a corrida: GPS contínuo num serviço em primeiro plano (continua com a tela
-/// bloqueada), filtro de pontos, pausa automática, parciais, voltas e avisos por voz.
-/// Cada ponto é salvo no banco em lotes de até 5 s; se o app fechar, a corrida pode ser retomada.
+/// O treino em andamento: filtro de pontos, pausa automática, parciais, voltas e
+/// avisos por voz.
+///
+/// Quem grava o GPS é outro processo ([NativeTrack]), que escreve cada posição na
+/// caixa-preta. Aqui ela é lida a cada segundo, e a situação completa do treino é
+/// guardada no banco junto com os pontos. Se o app fechar, travar ou o celular
+/// reiniciar, [wake] continua exatamente de onde parou, relendo o que foi gravado
+/// nesse meio-tempo.
 class Recorder extends ChangeNotifier {
   final PaceDatabase Function() _db;
   final double Function() _weightKg;
   final CoachStyle Function() _defaultStyle;
+  final TrackSource track;
+  final DateTime Function() _now;
+
+  /// Falso nos testes, que chamam [tick] à mão.
+  final bool autoTick;
 
   Recorder({
     required PaceDatabase Function() db,
     required double Function() weightKg,
     CoachStyle Function()? coachStyle,
+    this.track = const NativeTrack(),
+    DateTime Function()? clock,
+    this.autoTick = true,
+    Speaker? speaker,
   })  : _db = db,
         _weightKg = weightKg,
-        _defaultStyle = coachStyle ?? (() => CoachStyle.energetic) {
+        _defaultStyle = coachStyle ?? (() => CoachStyle.energetic),
+        _speaker = speaker ?? Speaker(),
+        _now = clock ?? DateTime.now {
     RunNotification.onAction = (a) {
       if (a != 'toggle') return;
       if (state == RecState.running) {
@@ -145,8 +202,8 @@ class Recorder extends ChangeNotifier {
       ghostDone = true;
       final cross = _interpMov(g.totalDist);
       ghostDelta = cross - g.totalSec;
-      diag.log('Fantasma: distância completa (${ghostDelta!.round()} s)');
-      HapticFeedback.heavyImpact();
+      diag.log('Fantasma: distância completa (${ghostDelta!.round()} s)', at: now);
+      _tap();
       _say([ghostDelta! <= 0 ? 'Você venceu o fantasma!' : 'O fantasma chegou primeiro.', ...Speech.duration(ghostDelta!.abs())],
           force: true);
       _showCoach(ghostDelta! <= 0
@@ -164,7 +221,7 @@ class Recorder extends ChangeNotifier {
       final last = _ghostVoiceAt;
       if (_ghostSign != 0 && (last == null || now.difference(last).inSeconds >= 45)) {
         _ghostVoiceAt = now;
-        HapticFeedback.mediumImpact();
+        _tap();
         final msg = sign < 0 ? 'Você passou o fantasma!' : 'O fantasma passou você.';
         _say([msg]);
         _showCoach(msg);
@@ -215,18 +272,26 @@ class Recorder extends ChangeNotifier {
   DateTime _lastDiagSave = DateTime.now();
 
   /// Segundos sem receber posição do GPS (nulo se não está gravando).
-  int? get gpsSilentSec {
-    if (state != RecState.running) return null;
-    final ref = diag.lastRaw ?? _listenAt;
-    return DateTime.now().difference(ref).inSeconds;
-  }
+  int? get gpsSilentSec => state == RecState.running ? _since(diag.lastRaw).inSeconds : null;
 
   /// Segundos sem um ponto aproveitado (sinal fraco).
-  int? get gpsNoFixSec {
-    if (state != RecState.running || autoPaused) return null;
-    final ref = _lastAcceptedAt ?? _listenAt;
-    return DateTime.now().difference(ref).inSeconds;
-  }
+  int? get gpsNoFixSec => state == RecState.running && !autoPaused ? _since(_lastAcceptedAt).inSeconds : null;
+
+  /// Tempo desde [t], ou desde que o GPS foi ligado, o que for mais recente.
+  Duration _since(DateTime? t) => _now().difference(t != null && t.isAfter(_listenAt) ? t : _listenAt);
+
+  /// O que está atrapalhando o GPS, segundo o gravador.
+  bool _located = true;
+  bool _saverCuts = false;
+
+  /// A localização do celular está desligada.
+  bool get locationOff => !_located;
+
+  /// A economia de bateria está num modo que cala o GPS com a tela apagada.
+  bool get saverCuts => _saverCuts;
+
+  /// Já avisou por voz que o GPS sumiu (até ele voltar).
+  bool _gpsLost = false;
 
   bool get rescueMode => _rescue;
   DateTime? _clock;
@@ -247,14 +312,17 @@ class Recorder extends ChangeNotifier {
   final _paceWindow = PaceWindow();
   GpsSmoother _smoother = GpsSmoother();
   DateTime? _lastRawTime;
-  final _speaker = Speaker();
+  final Speaker _speaker;
   bool _busy = false;
 
   bool get isActive => state == RecState.running || state == RecState.paused;
   bool get manuallyPaused => state == RecState.paused;
 
-  double get elapsed => startTime == null ? 0 : DateTime.now().toUtc().difference(startTime!).inMilliseconds / 1000;
-  double? get currentPace => (manuallyPaused || autoPaused) ? null : _paceWindow.current;
+  double get elapsed => startTime == null ? 0 : _now().toUtc().difference(startTime!).inMilliseconds / 1000;
+
+  /// Ritmo de agora: some quando o GPS está mudo, em vez de mostrar o último.
+  double? get currentPace =>
+      (manuallyPaused || autoPaused || _since(diag.lastRaw).inSeconds >= 10) ? null : _paceWindow.current;
   double? get avgPace => Calc.pace(moving, distance);
 
   bool get isBike => config.sport == Sport.bike;
@@ -277,6 +345,14 @@ class Recorder extends ChangeNotifier {
 
   // ---------------- Ciclo de vida ----------------
 
+  /// Onde fica a situação do treino em andamento (ver [RecorderLive]).
+  static const liveKey = 'rec_live';
+
+  /// O app voltou no meio de um treino e continuou sozinho.
+  bool woke = false;
+
+  void _changed() => notifyListeners();
+
   static AndroidSettings locationSettings({bool forceLocationManager = false}) => AndroidSettings(
         accuracy: LocationAccuracy.best,
         forceLocationManager: forceLocationManager,
@@ -291,102 +367,67 @@ class Recorder extends ChangeNotifier {
         ),
       );
 
-  Future<void> start(RunConfig cfg) async {
+  /// [freeGps] solta quem estiver usando o GPS direto no app; só é chamado se o
+  /// gravador do Android não ligar e for preciso ouvir o GPS por aqui.
+  Future<void> start(RunConfig cfg, {Future<void> Function()? freeGps}) async {
     if (isActive) return;
     _reset();
     config = cfg;
     _applySport();
-    final now = DateTime.now().toUtc();
-    startTime = now;
+    final now = _now();
+    startTime = now.toUtc();
     await _beginDiag('Início (${cfg.sport.label})${cfg.ghost == null ? '' : ' · fantasma: ${cfg.ghost!.label}'}');
     activityId = await _db().insertActivity(Activity(
-      start: now,
+      start: startTime!,
       type: cfg.type,
       sport: cfg.sport,
       source: ActivitySource.recorded,
       status: ActivityStatus.inProgress,
     ));
+    _session = 'treino-$activityId-${now.millisecondsSinceEpoch}';
     state = RecState.running;
-    _clock = DateTime.now();
+    _clock = now;
     _nextLap = cfg.autoLapM;
-    _coach = Coach(
-      style: cfg.coachStyle,
-      hasGoal: cfg.goalType != GoalType.none,
-      isRace: cfg.type == 'Prova',
-      startedAt: DateTime.now(),
-      weather: cfg.weather,
-      streakWeeks: cfg.streakWeeks,
-      longestM: cfg.longestM,
-      recent: await _loadRecentPhrases(),
-    );
-    await _initTts();
+    _coach = await _newCoach(cfg, startedAt: now);
     _notify(force: true);
-    await _listen();
+    // O GPS primeiro; a voz se prepara enquanto isso e fala assim que puder.
+    await _listen(freeGps: freeGps);
+    unawaited(_initTts());
+    unawaited(PhoneStatus.read().then((p) => diag.phone = p.summary));
+    await _flush(force: true);
     final hi = _coach.onStart();
     _say([isBike ? 'Pedal iniciado.' : 'Corrida iniciada.', hi]);
     _showCoach(hi);
     notifyListeners();
   }
 
-  /// Retoma uma corrida interrompida (app fechado ou celular reiniciado).
-  Future<void> resumeInterrupted(Activity a) async {
-    if (isActive) return;
-    _reset();
-    final db = _db();
-    final pts = await db.getPoints(a.id!);
-    activityId = a.id;
-    startTime = a.start;
-    config = RunConfig(
-      type: a.type,
-      sport: a.sport,
-      coachStyle: _defaultStyle(),
-      voiceEveryKm: a.isBike ? 5 : 1,
-    );
-    _applySport();
-    await _beginDiag('Retomada após o app ser fechado (${pts.length} pontos já salvos)');
-    _coach = Coach(style: config.coachStyle);
-    points.addAll(pts);
-    _savedCount = pts.length;
-    laps.addAll(await db.getLaps(a.id!));
-    if (pts.isNotEmpty) {
-      final last = pts.last;
-      distance = last.dist;
-      moving = last.mov;
-      _lastAccepted = last;
-      _prevDist = distance;
-      _prevMov = moving;
-    }
-    splits.addAll(Calc.splits(pts).where((s) => s.distM >= 999.9));
-    _nextKm = (splits.length + 1) * 1000.0;
-    _lastSplitMov = splits.fold(0.0, (t, s) => t + s.sec);
-    if (laps.isNotEmpty) {
-      _lapStartDist = laps.fold(0.0, (t, l) => t + l.distM);
-      _lapStartMov = laps.fold(0.0, (t, l) => t + l.sec);
-    }
-    _segmentBreak = true; // não soma a distância do intervalo em que o app esteve fechado
-    state = RecState.running;
-    _clock = DateTime.now();
-    await _initTts();
-    _notify(force: true);
-    await _listen();
-    _say([isBike ? 'Pedal retomado.' : 'Corrida retomada.']);
-    notifyListeners();
-  }
+  Future<Coach> _newCoach(RunConfig cfg, {DateTime? startedAt}) async => Coach(
+        style: cfg.coachStyle,
+        hasGoal: cfg.goalType != GoalType.none,
+        isRace: cfg.type == 'Prova',
+        startedAt: startedAt,
+        weather: cfg.weather,
+        streakWeeks: cfg.streakWeeks,
+        longestM: cfg.longestM,
+        recent: await _loadRecentPhrases(),
+      );
 
   void pause() {
     if (state != RecState.running) return;
-    _advanceClock(DateTime.now());
+    _advanceClock(_now());
     state = RecState.paused;
     _paceWindow.clear();
     HapticFeedback.mediumImpact();
     _say([isBike ? 'Pedal pausado.' : 'Corrida pausada.']);
     _notify(force: true);
+    unawaited(_flush(force: true));
     notifyListeners();
   }
 
   void resume() {
     if (state != RecState.paused) return;
-    _clock = DateTime.now();
+    _clock = _now();
+    _listenAt = _now();
     state = RecState.running;
     _segmentBreak = true;
     _autoPause.reset();
@@ -396,6 +437,7 @@ class Recorder extends ChangeNotifier {
     _say(['Retomando.', msg]);
     _showCoach(msg);
     _notify(force: true);
+    unawaited(_flush(force: true));
     notifyListeners();
   }
 
@@ -405,6 +447,7 @@ class Recorder extends ChangeNotifier {
     HapticFeedback.heavyImpact();
     final l = laps.last;
     _say(['Volta ${l.index}.', ...Speech.duration(l.sec)]);
+    unawaited(_flush(force: true));
     notifyListeners();
   }
 
@@ -413,14 +456,25 @@ class Recorder extends ChangeNotifier {
     if (!isActive || _busy) return activityId;
     _busy = true;
     try {
-      if (state == RecState.running) _advanceClock(DateTime.now());
+      final end = _now();
+      // Terminou sem GPS (túnel, garagem): vale o tempo que estava na tela.
+      final blind = state == RecState.running && !autoPaused && _since(diag.lastRaw).inSeconds >= 20;
       await _stopStream();
-      await _flush();
+      if (state == RecState.running && end.isAfter(_clock ?? end)) _advanceClock(end);
+      await _flush(force: true);
       diag.log('Fim: ${(distance / 1000).toStringAsFixed(2)} km, ${points.length} pontos');
       await _saveDiag();
       final id = activityId!;
-      await finalizeActivity(_db(), id, weightKg: _weightKg(), extraLaps: laps, endTime: DateTime.now().toUtc());
+      await finalizeActivity(
+        _db(),
+        id,
+        weightKg: _weightKg(),
+        extraLaps: laps,
+        endTime: end.toUtc(),
+        movingSec: blind ? moving : null,
+      );
       state = RecState.finished;
+      await _forgetLive();
       final bye = _coach.onFinish(moving);
       await _saveRecentPhrases();
       _say([isBike ? 'Pedal encerrado.' : 'Corrida encerrada.', ...Speech.distance(distance), bye]);
@@ -433,11 +487,18 @@ class Recorder extends ChangeNotifier {
 
   Future<void> discard() async {
     final id = activityId;
-    await _stopStream();
-    if (id != null) await _db().deleteActivity(id);
-    _reset();
-    state = RecState.idle;
-    notifyListeners();
+    if (_busy) return;
+    _busy = true;
+    try {
+      await _stopStream();
+      await _forgetLive();
+      if (id != null) await _db().deleteActivity(id);
+      _reset();
+      state = RecState.idle;
+      notifyListeners();
+    } finally {
+      _busy = false;
+    }
   }
 
   /// Volta ao estado inicial depois de ver o resultado.
@@ -456,13 +517,14 @@ class Recorder extends ChangeNotifier {
     required double weightKg,
     List<Lap>? extraLaps,
     DateTime? endTime,
+    double? movingSec,
   }) async {
     final a = await db.getActivity(id);
     if (a == null) return;
     final pts = await db.getPoints(id);
     final last = pts.isEmpty ? null : pts.last;
     final dist = last?.dist ?? 0;
-    final mov = last?.mov ?? 0;
+    final mov = movingSec ?? last?.mov ?? 0;
     final splits = Calc.splits(pts);
     final elev = Calc.elevation(pts.where((p) => !p.paused).map((p) => p.alt).toList());
     final hr = Calc.heartRate(pts);
@@ -489,61 +551,171 @@ class Recorder extends ChangeNotifier {
 
   // ---------------- GPS ----------------
 
-  /// true quando o GPS está no serviço nativo do Android (o normal no celular).
-  bool _native = false;
-  bool _draining = false;
-  bool _inBackground = false;
+  /// Gravação atual: o gravador continua no mesmo arquivo enquanto ela valer.
+  String? _session;
 
-  Future<void> _listen() async {
-    _listenAt = DateTime.now();
-    _native = await NativeTrack.start();
-    if (_native) {
-      diag.log('GPS no serviço do Android (continua com a tela apagada)');
+  /// A caixa-preta sendo lida (nulo = sem gravador; o GPS vem direto para o app).
+  BoxReader? _box;
+
+  /// Até onde o arquivo já foi contado neste treino.
+  int _offset = 0;
+
+  /// Última linha do gravador (posição, batida ou aviso): prova de que ele está vivo.
+  DateTime? _lineAt;
+
+  /// Processando linhas antigas, de quando o app esteve fora: sem voz nem vibração.
+  bool _replay = false;
+  bool _inBackground = false;
+  bool _ticking = false;
+  Future<void>? _draining;
+
+  /// Maior buraco encontrado ao reler (nem o app nem o gravador estavam no ar).
+  Duration _hole = Duration.zero;
+
+  /// Acima disto o buraco fica fora do treino: nem tempo, nem distância em linha reta.
+  static const maxHole = Duration(minutes: 3);
+
+  /// Linha mais velha que isto não é mais "agora".
+  static const _stale = Duration(seconds: 20);
+
+  /// Km e meta completados enquanto o app esteve fora, para avisar uma vez só.
+  double? _missedKmSec;
+  bool _missedGoal = false;
+
+  /// Liga o gravador, ou volta a ouvir o que já está ligado. [path]: o arquivo a
+  /// seguir se o Android não deixar ligá-lo agora (o alarme de segurança religa).
+  Future<void> _listen({String? path, Future<void> Function()? freeGps}) async {
+    _listenAt = _now();
+    final file = await track.start(_session!, title: _title) ?? path;
+    if (file != null) {
+      _box = BoxReader(file, offset: _offset);
+      diag.log('Gravador ligado, num processo separado do app');
     } else {
+      diag.log('Sem o gravador do Android: GPS direto no app');
+      await freeGps?.call();
       _subscribe();
     }
     _ticker?.cancel();
-    _ticker = Timer.periodic(const Duration(seconds: 1), (_) async {
-      if (_native) await _drainNative();
-      if (!isActive) return;
-      final now = DateTime.now();
-      if (state == RecState.running) _advanceClock(now);
-      // Grava no banco a cada 2 s: se o celular fechar o app, quase nada se perde.
-      if (_pending.isNotEmpty && now.difference(_lastFlush).inSeconds >= 2) _flush();
-      _watchdog(now);
-      if (now.difference(_lastDiagSave).inSeconds >= 15) _saveDiag();
-      _notify();
-      notifyListeners();
-    });
+    if (autoTick) _ticker = Timer.periodic(const Duration(seconds: 1), (_) => tick());
   }
 
-  /// Busca as posições guardadas pelo serviço nativo e processa na ordem,
-  /// usando o horário de cada uma (para contar certo o tempo e a pausa automática).
-  Future<void> _drainNative() async {
-    if (_draining) return;
-    _draining = true;
+  /// Uma volta do relógio: lê o que chegou, conta o tempo e guarda.
+  @visibleForTesting
+  Future<void> tick() async {
+    if (_ticking) return; // a leitura anterior ainda não terminou
+    _ticking = true;
     try {
-      final list = await NativeTrack.drain();
-      if (list.length > 30) diag.log('Recebidas ${list.length} posições guardadas pelo Android');
-      for (final p in list) {
-        if (!isActive) break;
-        final wall = DateTime.now();
-        var at = p.timestamp.toLocal();
-        final c = _clock;
-        if (c != null && at.isBefore(c)) at = c;
-        if (at.isAfter(wall)) at = wall;
-        _onPosition(p, at: at);
-      }
+      await _drain();
+      if (!isActive || _busy) return;
+      final now = _now();
+      if (state == RecState.running) _advanceClock(now);
+      _watchdog(now);
+      // Grava a cada 2 s com pontos novos: se o celular fechar o app, quase nada
+      // precisa ser relido.
+      final since = now.difference(_lastFlush).inSeconds;
+      if ((_pending.isNotEmpty && since >= 2) || since >= 15) await _flush(force: true);
+      if (now.difference(_lastDiagSave).inSeconds >= 15) await _saveDiag();
+      _notify();
+      notifyListeners();
     } finally {
-      _draining = false;
+      _ticking = false;
     }
   }
 
+  /// Lê a caixa-preta até o fim. Uma leitura por vez.
+  Future<void> _drain() => _draining ??= _drainAll().whenComplete(() => _draining = null);
+
+  Future<void> _drainAll() async {
+    final box = _box;
+    if (box == null) return;
+    var old = 0;
+    while (isActive) {
+      final lines = await box.read();
+      if (lines.isEmpty) break;
+      final now = _now();
+      for (final (:line, :end) in lines) {
+        if (!isActive) return;
+        if (line != null) {
+          _replay = now.difference(line.at) > _stale;
+          if (_replay) old++;
+          _feed(line);
+          _replay = false;
+        }
+        _offset = end;
+      }
+      if (_pending.length >= 200) await _flush();
+    }
+    if (old > 0) diag.log('Relidas $old linhas gravadas enquanto o app estava fora');
+    _announceMissed();
+  }
+
+  /// Uma linha do gravador, na ordem e com o horário em que aconteceu.
+  void _feed(BoxLine line) {
+    _lineAt = line.at;
+    final c = _clock;
+    final at = c != null && line.at.isBefore(c) ? c : line.at;
+    if (c != null && state == RecState.running) {
+      final hole = at.difference(c);
+      if (hole > _hole) _hole = hole;
+      if (hole > maxHole) {
+        diag.log('${hole.inMinutes} min sem gravação: o trecho não entra na conta', at: at);
+        _segmentBreak = true;
+        _clock = at;
+      }
+    }
+    switch (line) {
+      case BoxFix():
+        _onFix(line, at);
+      case BoxBeat():
+        if (state == RecState.running) _advanceClock(at);
+        _located = line.located;
+        _saverCuts = line.saver >= 10 && saverCutsGps(line.saver - 10);
+      case BoxEvent():
+        _onEvent(line, at);
+    }
+  }
+
+  void _onEvent(BoxEvent e, DateTime at) {
+    // Tela apagada e acesa enchem o registro sem explicar nada.
+    if (e.code != 'tela') diag.log(e.text, at: at);
+    switch (e.code) {
+      case 'religado':
+        diag.revived++;
+        _listenAt = at;
+      case 'localizacao':
+        final on = !e.text.contains('desligada');
+        if (!on && _located && state == RecState.running) {
+          _buzz();
+          _say(['A localização do celular foi desligada. Ligue de novo para continuar gravando.']);
+        }
+        _located = on;
+    }
+  }
+
+  /// GPS direto no app, quando não há o gravador do Android.
   void _subscribe() {
     _sub?.cancel();
-    _listenAt = DateTime.now();
+    _listenAt = _now();
     _sub = Geolocator.getPositionStream(locationSettings: locationSettings(forceLocationManager: _forceLocationManager)).listen(
-      _onPosition,
+      (p) {
+        final at = _now();
+        _onFix(
+          BoxFix(
+            at,
+            time: p.timestamp.toUtc(),
+            lat: p.latitude,
+            lon: p.longitude,
+            accuracy: p.accuracy,
+            alt: p.altitude == 0 ? null : p.altitude,
+            altAccuracy: p.altitudeAccuracy,
+            speed: p.speed,
+            mocked: p.isMocked,
+          ),
+          at,
+        );
+        if (_pending.length >= 3) unawaited(_flush());
+        notifyListeners();
+      },
       onError: (Object e) {
         diag.errors++;
         diag.log('Erro do GPS: $e');
@@ -552,25 +724,24 @@ class Recorder extends ChangeNotifier {
       },
       onDone: () {
         diag.log('O GPS encerrou a escuta');
-        if (isActive) _restartStream('escuta encerrada');
+        if (isActive) _reconnect('escuta encerrada');
       },
     );
   }
 
-  /// Refaz a escuta do GPS, alternando o provedor.
-  void _restartStream(String why) {
-    final now = DateTime.now();
+  /// Pede o GPS de novo, no máximo a cada 10 s.
+  void _reconnect(String why) {
+    final now = _now();
     final last = _lastRestart;
     if (last != null && now.difference(last).inSeconds < 10) return;
     _lastRestart = now;
     diag.restarts++;
-    if (_native) {
-      // O serviço continua ligado; só refaz o pedido de posições (pode em 2º plano).
-      if (diag.restarts <= 5 || diag.restarts % 10 == 0) diag.log('Pedindo o GPS de novo ($why)');
-      NativeTrack.kick();
+    if (_box != null) {
+      if (diag.restarts <= 5 || diag.restarts % 10 == 0) diag.log('Chamando o gravador ($why)');
+      unawaited(track.kick());
       return;
     }
-    // Sem o serviço nativo, refazer a escuta em 2º plano derruba o GPS de vez
+    // Sem o gravador, refazer a escuta em 2º plano derruba o GPS de vez
     // (o Android não deixa religar a localização fora do app): espera voltar.
     if (_inBackground) return;
     _forceLocationManager = !_forceLocationManager;
@@ -579,14 +750,34 @@ class Recorder extends ChangeNotifier {
   }
 
   void _watchdog(DateTime now) {
+    if (_box != null) {
+      // O gravador insiste no GPS sozinho; aqui só interessa se ele mesmo caiu
+      // (as batidas vêm a cada 10 s).
+      final deaf = _since(_lineAt).inSeconds;
+      if (deaf >= 15) _reconnect('sem notícia há $deaf s');
+    }
     if (state != RecState.running) return;
-    final silent = now.difference(diag.lastRaw ?? _listenAt).inSeconds;
+    final silent = _since(diag.lastRaw).inSeconds;
     if (silent >= 12) {
-      gpsWarning = 'Sem sinal do GPS há $silent s · reconectando…';
-      _restartStream('$silent s sem posição');
+      gpsWarning = !_located
+          ? 'A localização do celular está desligada'
+          : _saverCuts
+              ? 'A economia de bateria está desligando o GPS'
+              : 'Sem sinal do GPS há $silent s, procurando…';
+      if (_box == null) _reconnect('$silent s sem posição');
+    }
+    // Avisa por voz uma vez por sumiço. Com causa conhecida, não espera tanto.
+    if (!_gpsLost && silent >= (_saverCuts ? 20 : 45)) {
+      _gpsLost = true;
+      _buzz();
+      if (_saverCuts) {
+        _say(['A economia de bateria está desligando o GPS.']);
+      } else if (_located) {
+        _say(['Sem sinal do GPS. O tempo continua contando.']);
+      }
     }
     // Sem ponto bom há 25 s, mas o GPS está mandando posições: entra no modo resgate.
-    final noFix = now.difference(_lastAcceptedAt ?? _listenAt).inSeconds;
+    final noFix = _since(_lastAcceptedAt).inSeconds;
     final badRecently = _lastBadAt != null && now.difference(_lastBadAt!).inSeconds < 5;
     if (!_rescue && !autoPaused && noFix >= 25 && silent < 5 && badRecently) {
       _rescue = true;
@@ -595,8 +786,9 @@ class Recorder extends ChangeNotifier {
     }
   }
 
-  /// Limites de precisão (mais folgados no modo resgate).
-  double get _maxInputAcc => _rescue ? 65 : GpsFilter.maxInputAccuracyM;
+  /// Limites de precisão (mais folgados no modo resgate). A fonte reserva usa também
+  /// Wi-Fi e torres: fora do resgate só vale quando é tão boa quanto o GPS.
+  double _maxInputAcc(BoxFix p) => _rescue ? 65 : (p.backup ? GpsFilter.maxAccuracyM : GpsFilter.maxInputAccuracyM);
   double get _maxAcc => _rescue ? 50 : GpsFilter.maxAccuracyM;
 
   Future<void> _beginDiag(String first) async {
@@ -615,7 +807,7 @@ class Recorder extends ChangeNotifier {
   }
 
   Future<void> _saveDiag() async {
-    _lastDiagSave = DateTime.now();
+    _lastDiagSave = _now();
     diag.distanceM = distance;
     diag.movingSec = moving;
     try {
@@ -629,24 +821,33 @@ class Recorder extends ChangeNotifier {
     if (!isActive) return;
     diag.backgrounds++;
     diag.log('App em segundo plano (${points.length} pontos)');
-    _flush();
+    unawaited(_flush(force: true));
     _saveDiag();
   }
 
+  /// A tela do app apareceu.
   void onForeground() {
     _inBackground = false;
     if (!isActive) return;
     diag.log('App de volta (${points.length} pontos, ${diag.raw} posições recebidas)');
-    _watchdog(DateTime.now());
+    // Religado sem a permissão "o tempo todo", o gravador só recebe o GPS de volta
+    // se for chamado com o app na frente.
+    if (_box != null && _since(diag.lastRaw).inSeconds >= 5) unawaited(track.start(_session!, title: _title));
+    unawaited(tick());
   }
+
+  /// Título da notificação enquanto o gravador estiver sozinho.
+  String get _title => isBike ? 'Gravando seu pedal' : 'Gravando sua corrida';
 
   Future<void> _stopStream() async {
     _ticker?.cancel();
     _ticker = null;
-    if (_native) {
-      await _drainNative();
-      await NativeTrack.stop();
-      _native = false;
+    if (_box != null) {
+      // Espera a leitura em curso e pega o que chegou enquanto isso.
+      await _drain();
+      await _drain();
+      _box = null;
+      await track.stop();
     }
     RunNotification.cancel();
     await _sub?.cancel();
@@ -656,24 +857,30 @@ class Recorder extends ChangeNotifier {
   void _advanceClock(DateTime now) {
     final c = _clock;
     _clock = now;
-    if (c == null || state != RecState.running || autoPaused) return;
+    if (c == null || state != RecState.running) return;
     final dt = now.difference(c).inMilliseconds / 1000.0;
-    if (dt > 0 && dt < 3600) moving += dt;
+    if (dt <= 0 || dt >= 3600) return;
+    diag.runSec += dt;
+    if (!autoPaused) moving += dt;
   }
 
-  void _onPosition(Position p, {DateTime? at}) {
+  /// Uma posição do GPS, recebida às [now].
+  void _onFix(BoxFix p, DateTime now) {
     if (state != RecState.running) {
       accuracy = p.accuracy;
       return;
     }
-    final now = at ?? DateTime.now();
-    final t = p.timestamp.toUtc();
+    final t = p.time;
     accuracy = p.accuracy;
-    diag.onRaw(p.accuracy);
+    diag.onRaw(p.accuracy, now);
     gpsWarning = p.accuracy > _maxAcc ? 'Sinal de GPS fraco (${p.accuracy.round()} m)' : null;
+    if (_gpsLost) {
+      _gpsLost = false;
+      _say(['GPS de volta.']);
+    }
     // Descarta localização simulada, pontos antigos do cache (de antes do início)
     // e repetidos/fora de ordem.
-    if (p.isMocked) {
+    if (p.mocked) {
       diag.mocked++;
       return;
     }
@@ -690,11 +897,11 @@ class Recorder extends ChangeNotifier {
     _lastRawTime = t;
 
     // Velocidade: a do GPS quando disponível; senão, calculada em relação ao último ponto.
-    var v = p.speed;
+    var v = p.speed ?? 0;
     final last = _lastAccepted;
     if ((v <= 0 || !v.isFinite) && last != null) {
       final dt = t.difference(last.time).inMilliseconds / 1000.0;
-      if (dt > 0) v = Calc.haversine(last.lat, last.lon, p.latitude, p.longitude) / dt;
+      if (dt > 0) v = Calc.haversine(last.lat, last.lon, p.lat, p.lon) / dt;
     }
     speed = v;
 
@@ -703,18 +910,11 @@ class Recorder extends ChangeNotifier {
       final was = autoPaused;
       final nowPaused = _autoPause.update(t, v);
       if (nowPaused != was) {
-        if (nowPaused) {
-          _advanceClock(now);
-          autoPaused = true;
-          _paceWindow.clear();
-          _say(['Pausa automática.']);
-          _notify(force: true);
-        } else {
-          _clock = now;
-          autoPaused = false;
-          _say(['Retomando.']);
-          _notify(force: true);
-        }
+        _advanceClock(now); // o intervalo que termina aqui conta como estava
+        autoPaused = nowPaused;
+        if (nowPaused) _paceWindow.clear();
+        _say([nowPaused ? 'Pausa automática.' : 'Retomando.']);
+        _notify(force: true);
       }
     }
     _advanceClock(now);
@@ -723,17 +923,15 @@ class Recorder extends ChangeNotifier {
     if (p.accuracy > _maxAcc && v < _autoPause.below) {
       diag.badAccuracy++;
       _lastBadAt = now;
-      notifyListeners();
       return;
     }
-    if (p.accuracy > _maxInputAcc) {
+    if (p.accuracy > _maxInputAcc(p)) {
       diag.badAccuracy++;
       _lastBadAt = now;
-      notifyListeners();
       return;
     }
     if (_segmentBreak) _smoother.reset();
-    final sm = _smoother.update(p.latitude, p.longitude, p.accuracy, t);
+    final sm = _smoother.update(p.lat, p.lon, p.accuracy, t);
 
     final verdict = GpsFilter.check(
       accuracy: p.accuracy,
@@ -743,7 +941,7 @@ class Recorder extends ChangeNotifier {
       lastAccepted: _segmentBreak ? null : last,
       maxSpeed: config.sport.maxSpeedMps,
       maxAccuracy: _maxAcc,
-      maxInputAccuracy: _maxInputAcc,
+      maxInputAccuracy: _maxInputAcc(p),
     );
     if (verdict != GpsVerdict.accept) {
       switch (verdict) {
@@ -752,7 +950,7 @@ class Recorder extends ChangeNotifier {
           _smoother.reset();
           // Muitos saltos seguidos: o último ponto aceito provavelmente estava errado.
           if (diag.jumps % 8 == 0) {
-            diag.log('Muitos saltos seguidos: recomeçando o trecho');
+            diag.log('Muitos saltos seguidos: recomeçando o trecho', at: now);
             _segmentBreak = true;
           }
         case GpsVerdict.badAccuracy:
@@ -764,14 +962,13 @@ class Recorder extends ChangeNotifier {
         case GpsVerdict.accept:
           break;
       }
-      notifyListeners();
       return;
     }
-    diag.onAccepted();
+    diag.onAccepted(now);
     _lastAcceptedAt = now;
     if (_rescue && p.accuracy <= 15) {
       _rescue = false;
-      diag.log('Sinal bom de novo: saindo do modo resgate');
+      diag.log('Sinal bom de novo: saindo do modo resgate', at: now);
     }
 
     var d = 0.0;
@@ -784,7 +981,7 @@ class Recorder extends ChangeNotifier {
       time: t,
       lat: sm.lat,
       lon: sm.lon,
-      alt: p.altitude == 0 || p.altitudeAccuracy > 20 ? null : p.altitude,
+      alt: (p.altAccuracy ?? 0) > 20 ? null : p.alt,
       accuracy: p.accuracy,
       speed: v,
       dist: distance,
@@ -819,9 +1016,6 @@ class Recorder extends ChangeNotifier {
     }
     _prevMov = moving;
     _prevDist = distance;
-
-    if (_pending.length >= 3 || now.difference(_lastFlush).inSeconds >= 2) _flush();
-    notifyListeners();
   }
 
   double _interpMov(double target) {
@@ -838,40 +1032,61 @@ class Recorder extends ChangeNotifier {
       splits.add(Split(km: splits.length + 1, distM: 1000, sec: sec));
       _lastSplitMov = cross;
       _nextKm += 1000;
-      HapticFeedback.heavyImpact();
-      final km = splits.length;
-      final prev = splits.length > 1 ? splits.sublist(0, splits.length - 1) : const <Split>[];
-      final avgPrev = prev.isEmpty ? null : prev.fold<double>(0, (t, x) => t + x.sec) / prev.length;
-      final every = config.voiceEveryKm < 1 ? 1 : config.voiceEveryKm;
-      final announce = km % every == 0;
-      final msg = announce
-          ? _coach.onKm(km, moving, splitSec: sec, avgPrevSec: avgPrev, every: every, splits: [for (final x in splits) x.sec])
-          : null;
-      if (config.voice && announce && isBike) {
-        _say([
-          Speech.kmCount(km),
-          'Tempo',
-          ...Speech.duration(moving),
-          'Velocidade média',
-          Speech.kmh(avgKmh ?? 0),
-          ..._ghostSpeech(),
-          msg,
-        ]);
-      } else if (config.voice && announce) {
-        _say([
-          Speech.kmCount(km),
-          'Tempo',
-          ...Speech.duration(moving),
-          'Último quilômetro em',
-          ...Speech.duration(sec),
-          'Pace médio',
-          ...Speech.duration(avgPace ?? 0),
-          ..._ghostSpeech(),
-          msg,
-        ]);
+      if (_replay) {
+        _missedKmSec = sec;
+      } else {
+        _announceKm(sec);
       }
-      _showCoach(msg);
-      _notify(force: true);
+    }
+  }
+
+  /// Aviso do último km completado, feito em [sec] segundos.
+  void _announceKm(double sec) {
+    _tap();
+    final km = splits.length;
+    final prev = splits.length > 1 ? splits.sublist(0, splits.length - 1) : const <Split>[];
+    final avgPrev = prev.isEmpty ? null : prev.fold<double>(0, (t, x) => t + x.sec) / prev.length;
+    final every = config.voiceEveryKm < 1 ? 1 : config.voiceEveryKm;
+    final announce = km % every == 0;
+    final msg = announce
+        ? _coach.onKm(km, moving, splitSec: sec, avgPrevSec: avgPrev, every: every, splits: [for (final x in splits) x.sec])
+        : null;
+    if (config.voice && announce && isBike) {
+      _say([
+        Speech.kmCount(km),
+        'Tempo',
+        ...Speech.duration(moving),
+        'Velocidade média',
+        Speech.kmh(avgKmh ?? 0),
+        ..._ghostSpeech(),
+        msg,
+      ]);
+    } else if (config.voice && announce) {
+      _say([
+        Speech.kmCount(km),
+        'Tempo',
+        ...Speech.duration(moving),
+        'Último quilômetro em',
+        ...Speech.duration(sec),
+        'Pace médio',
+        ...Speech.duration(avgPace ?? 0),
+        ..._ghostSpeech(),
+        msg,
+      ]);
+    }
+    _showCoach(msg);
+    _notify(force: true);
+  }
+
+  /// Depois de reler o que ficou para trás: dos kms completados com o app fora,
+  /// fala só o último; e a meta, se foi batida nesse meio-tempo.
+  void _announceMissed() {
+    final sec = _missedKmSec;
+    _missedKmSec = null;
+    if (sec != null && state == RecState.running) _announceKm(sec);
+    if (_missedGoal) {
+      _missedGoal = false;
+      _announceGoal();
     }
   }
 
@@ -906,11 +1121,19 @@ class Recorder extends ChangeNotifier {
     };
     if (reached) {
       _goalAnnounced = true;
-      HapticFeedback.heavyImpact();
-      final msg = _coach.onGoalReached(moving);
-      _say(['Meta atingida!', msg], force: true);
-      _showCoach(msg ?? 'Meta atingida!');
+      if (_replay) {
+        _missedGoal = true;
+      } else {
+        _announceGoal();
+      }
     }
+  }
+
+  void _announceGoal() {
+    _tap();
+    final msg = _coach.onGoalReached(moving);
+    _say(['Meta atingida!', msg], force: true);
+    _showCoach(msg ?? 'Meta atingida!');
   }
 
   /// Progresso da meta (0 a 1), ou nulo sem meta.
@@ -920,33 +1143,49 @@ class Recorder extends ChangeNotifier {
         GoalType.time => config.goalValue > 0 ? (moving / config.goalValue).clamp(0.0, 1.0) : null,
       };
 
-  Future<void> _flush() async {
-    final id = activityId;
-    if (id == null || _pending.isEmpty) return;
+  Future<void>? _flushing;
+
+  /// Guarda no banco os pontos novos e a situação do treino. [force]: mesmo sem pontos.
+  Future<void> _flush({bool force = false}) async {
+    // Uma gravação por vez, na ordem.
+    while (_flushing != null) {
+      await _flushing;
+    }
+    if (activityId == null || (_pending.isEmpty && !force)) return;
+    final f = _flushing = _flushNow();
+    await f;
+  }
+
+  Future<void> _flushNow() async {
+    final id = activityId!;
     final batch = List<TrackPoint>.of(_pending);
     _pending.clear();
-    _lastFlush = DateTime.now();
+    _lastFlush = _now();
     final first = _savedCount;
     _savedCount += batch.length;
     try {
-      await _db().appendPoints(id, first, batch);
+      await _db().saveProgress(id, first, batch, liveKey: Recorder.liveKey, live: jsonEncode(_snapshot()));
     } catch (_) {
       // Mantém os pontos para tentar de novo no próximo lote.
-      _pending.insertAll(0, batch);
-      _savedCount = first;
+      if (activityId == id) {
+        _pending.insertAll(0, batch);
+        _savedCount = first;
+      }
+    } finally {
+      _flushing = null;
     }
   }
 
   void _showCoach(String? msg) {
-    if (msg == null) return;
+    if (msg == null || _replay) return;
     coachMessage = msg;
-    coachMessageAt = DateTime.now();
+    coachMessageAt = _now();
   }
 
   /// Frase a mostrar agora (some depois de 4 s).
   String? get visibleCoachMessage {
     final at = coachMessageAt;
-    if (at == null || DateTime.now().difference(at).inSeconds >= 4) return null;
+    if (at == null || _now().difference(at).inSeconds >= 4) return null;
     return coachMessage;
   }
 
@@ -985,10 +1224,24 @@ class Recorder extends ChangeNotifier {
   }
 
   void _say(List<String?> parts, {bool force = false}) {
-    if (!config.voice && !force) return;
+    if (_replay || (!config.voice && !force)) return;
+    onSay?.call([...parts.nonNulls]);
     _speaker.say(parts);
   }
 
+  /// O que foi falado (testes).
+  @visibleForTesting
+  void Function(List<String> parts)? onSay;
+
+  /// Toque de vibração dos marcos (km, meta, fantasma).
+  void _tap() {
+    if (!_replay) HapticFeedback.heavyImpact();
+  }
+
+  /// Vibração forte dos avisos: vale também com a tela apagada.
+  void _buzz() {
+    if (!_replay) unawaited(track.buzz());
+  }
 
   void _applySport() {
     _autoPause.setSport(config.sport);
@@ -997,10 +1250,17 @@ class Recorder extends ChangeNotifier {
 
   void _reset() {
     HomeWidget.endLive();
-    if (_native) {
-      NativeTrack.stop();
-      _native = false;
-    }
+    woke = false;
+    _box = null;
+    _session = null;
+    _offset = 0;
+    _lineAt = null;
+    _hole = Duration.zero;
+    _missedKmSec = null;
+    _missedGoal = false;
+    _located = true;
+    _saverCuts = false;
+    _gpsLost = false;
     _sub?.cancel();
     _sub = null;
     _ticker?.cancel();
@@ -1052,8 +1312,8 @@ class Recorder extends ChangeNotifier {
   DateTime? _lastNotify;
 
   void _notify({bool force = false}) {
-    if (!isActive) return;
-    final now = DateTime.now();
+    if (!isActive || _replay) return;
+    final now = _now();
     final last = _lastNotify;
     if (!force && last != null && now.difference(last).inSeconds < 4) return;
     _lastNotify = now;

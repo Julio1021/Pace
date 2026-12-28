@@ -268,6 +268,18 @@ class GpsSmoother {
     _t = null;
   }
 
+  /// Estado interno, para continuar igual depois de o app ser reaberto.
+  List<num>? get state => _var < 0 || _lat == null ? null : [_lat!, _lon!, _var, _t!.millisecondsSinceEpoch];
+
+  set state(List<num>? s) {
+    reset();
+    if (s == null || s.length != 4) return;
+    _lat = s[0].toDouble();
+    _lon = s[1].toDouble();
+    _var = s[2].toDouble();
+    _t = DateTime.fromMillisecondsSinceEpoch(s[3].toInt(), isUtc: true);
+  }
+
   ({double lat, double lon}) update(double lat, double lon, double accuracy, DateTime time) {
     final acc = math.max(accuracy, 1.0);
     if (_var < 0 || _lat == null) {
@@ -310,6 +322,14 @@ class AutoPause {
 
   bool paused = false;
   DateTime? _slowSince;
+
+  /// Desde quando está devagar (guardado para continuar depois de o app ser reaberto).
+  DateTime? get slowSince => _slowSince;
+
+  void restore({required bool paused, DateTime? slowSince}) {
+    this.paused = paused;
+    _slowSince = slowSince;
+  }
 
   /// Atualiza com a velocidade atual e devolve se está em pausa automática.
   bool update(DateTime time, double speedMps) {

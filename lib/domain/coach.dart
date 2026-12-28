@@ -386,6 +386,28 @@ class Coach {
   /// Frases ditas nesta corrida (para guardar como "recentes").
   Set<String> get used => Set.unmodifiable(_used);
 
+  /// O que já foi dito, para não repetir se o app for reaberto no meio do treino.
+  Map<String, Object?> toJson() => {
+        'used': [..._used],
+        'pct': [..._firedPct],
+        'spoke': _lastSpokeMov,
+        'km': _lastKmSpoken,
+        'near': _nearSaid,
+        'new': _newSaid,
+        'strong': _strongSaid,
+      };
+
+  void restore(Object? json) {
+    if (json is! Map) return;
+    _used.addAll([for (final e in (json['used'] as List? ?? const [])) '$e']);
+    _firedPct.addAll([for (final e in (json['pct'] as List? ?? const [])) (e as num).toInt()]);
+    _lastSpokeMov = (json['spoke'] as num?)?.toDouble();
+    _lastKmSpoken = (json['km'] as num?)?.toInt() ?? -1;
+    _nearSaid = json['near'] == true;
+    _newSaid = json['new'] == true;
+    _strongSaid = json['strong'] == true;
+  }
+
   List<String> _list(CoachMoment m) {
     switch (style) {
       case CoachStyle.gentle:

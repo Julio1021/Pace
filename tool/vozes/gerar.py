@@ -58,7 +58,11 @@ def trechos():
               "À frente do fantasma por", "Atrás do fantasma por",
               "Você passou o fantasma!", "O fantasma passou você.",
               "Você venceu o fantasma!", "O fantasma chegou primeiro.",
-              "Acelere um pouco.", "Pode segurar um pouco o ritmo.", "No ritmo certo."]:
+              "Acelere um pouco.", "Pode segurar um pouco o ritmo.", "No ritmo certo.",
+              # Avisos da gravação: só quando algo está de fato atrapalhando o GPS.
+              "Sem sinal do GPS. O tempo continua contando.", "GPS de volta.",
+              "A localização do celular foi desligada. Ligue de novo para continuar gravando.",
+              "A economia de bateria está desligando o GPS."]:
         t[f] = f
     for n in range(1, 201):
         t[f"{n} {'quilômetro' if n == 1 else 'quilômetros'}."] = f"{ext(n)} {'quilômetro' if n == 1 else 'quilômetros'}."

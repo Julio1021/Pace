@@ -166,15 +166,18 @@ class PaceDatabase {
     });
   }
 
-  Future<void> appendPoints(int activityId, int firstIdx, List<TrackPoint> pts) async {
-    if (pts.isEmpty) return;
+  /// Guarda os pontos novos e a situação do treino juntos, na mesma transação:
+  /// ou entram os dois, ou nenhum.
+  Future<void> saveProgress(int activityId, int firstIdx, List<TrackPoint> pts, {required String liveKey, required String live}) async {
     final batch = db.batch();
     for (var i = 0; i < pts.length; i++) {
-      batch.insert('points', pts[i].toMap(activityId, firstIdx + i),
-          conflictAlgorithm: ConflictAlgorithm.replace);
+      batch.insert('points', pts[i].toMap(activityId, firstIdx + i), conflictAlgorithm: ConflictAlgorithm.replace);
     }
+    batch.insert('kv', {'key': liveKey, 'value': live}, conflictAlgorithm: ConflictAlgorithm.replace);
     await batch.commit(noResult: true);
   }
+
+  Future<void> deleteKv(String key) => db.delete('kv', where: 'key = ?', whereArgs: [key]);
 
   Future<void> replaceSplitsAndLaps(int activityId, List<Split> splits, List<Lap> laps) async {
     await db.transaction((t) async {
