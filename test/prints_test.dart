@@ -34,6 +34,7 @@ import 'package:pace/ui/screens/activity_detail_screen.dart';
 import 'package:pace/domain/achievements.dart';
 import 'package:pace/domain/plans.dart';
 import 'package:pace/ui/widgets/achievement_widgets.dart';
+import 'package:pace/ui/widgets/activity_tile.dart';
 import 'package:pace/ui/widgets/share_card.dart';
 import 'package:pace/ui/widgets/start_countdown.dart';
 import 'package:pace/services/weather.dart';
