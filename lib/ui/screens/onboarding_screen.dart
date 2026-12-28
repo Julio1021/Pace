@@ -212,61 +212,62 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         child: SceneGlass(
           sky: sky,
           builder: (context, scene) => Scaffold(
-          resizeToAvoidBottomInset: false,
-          backgroundColor: PaceColors.bgLight,
-          body: LayoutBuilder(builder: (context, c) {
-            // A trilha termina onde o papel começa; se o papel cresce (ou o
-            // teclado sobe), a paisagem sobe junto.
-            final anchor = c.maxHeight - 190;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                Positioned.fill(
-                  child: CustomMultiChildLayout(
-                    delegate: SceneOverSheet(anchor),
-                    children: [
-                      LayoutId(
-                        id: 'scene',
-                        child: scene(JourneyScene(
-                          sky: sky,
-                          stop: _page,
-                          stops: _last,
-                          pose: _pose,
-                          anchor: anchor,
-                          // O nome do app, mais o quanto a cena sobe com o papel da largada.
-                          clear: _page == 0 ? pad.top + 275 : 0,
-                        )),
-                      ),
-                      LayoutId(
-                        id: 'sheet',
-                        child: AnimatedPadding(
-                          duration: const Duration(milliseconds: 180),
-                          curve: Curves.easeOut,
-                          padding: EdgeInsets.only(bottom: keyboard),
-                          child: GlassSheet(
-                            child: _Resize(
-                              duration: move,
-                              child: ConstrainedBox(
-                                constraints: BoxConstraints(maxHeight: (c.maxHeight - keyboard) * 0.72),
-                                child: SingleChildScrollView(
-                                  key: ValueKey(_page),
-                                  padding: EdgeInsets.fromLTRB(20, 24, 20, 16 + (keyboard > 0 ? 0 : pad.bottom)),
-                                  child: _step(),
+            resizeToAvoidBottomInset: false,
+            backgroundColor: PaceColors.bgLight,
+            body: LayoutBuilder(builder: (context, c) {
+              // A trilha termina onde o papel começa; se o papel cresce (ou o
+              // teclado sobe), a paisagem sobe junto.
+              final anchor = c.maxHeight - 190;
+              return Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: CustomMultiChildLayout(
+                      delegate: SceneOverSheet(anchor),
+                      children: [
+                        LayoutId(
+                          id: 'scene',
+                          child: scene(JourneyScene(
+                            sky: sky,
+                            stop: _page,
+                            stops: _last,
+                            pose: _pose,
+                            anchor: anchor,
+                            // O nome do app, mais o quanto a cena sobe com o papel da largada.
+                            clear: _page == 0 ? pad.top + 275 : 0,
+                          )),
+                        ),
+                        LayoutId(
+                          id: 'sheet',
+                          child: AnimatedPadding(
+                            duration: const Duration(milliseconds: 180),
+                            curve: Curves.easeOut,
+                            padding: EdgeInsets.only(bottom: keyboard),
+                            child: GlassSheet(
+                              child: _Resize(
+                                duration: move,
+                                child: ConstrainedBox(
+                                  constraints: BoxConstraints(maxHeight: (c.maxHeight - keyboard) * 0.72),
+                                  child: SingleChildScrollView(
+                                    key: ValueKey(_page),
+                                    padding: EdgeInsets.fromLTRB(20, 24, 20, 16 + (keyboard > 0 ? 0 : pad.bottom)),
+                                    child: _step(),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                _sceneText(pad.top, roomy: c.maxHeight / (MediaQuery.textScalerOf(context).scale(10) / 10) > 690),
-                if (_busy) const Positioned.fill(child: ColoredBox(color: Color(0x5907140F), child: Center(child: CircularProgressIndicator(color: Colors.white)))),
-              ],
-            );
-          }),
-        )),
+                  _sceneText(pad.top, roomy: (c.maxHeight - pad.bottom) / (MediaQuery.textScalerOf(context).scale(10) / 10) > 690),
+                  if (_busy) const Positioned.fill(child: ColoredBox(color: Color(0x5907140F), child: Center(child: CircularProgressIndicator(color: Colors.white)))),
+                ],
+              );
+            }),
+          ),
+        ),
       ),
     );
   }
