@@ -221,6 +221,14 @@ class _TrailSceneState extends State<TrailScene> {
               ),
               LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back),
               Rise(on: ready, child: land(_back)),
+              // As revoadas passam entre a serra e as copas da trilha.
+              if (v.birds)
+                IgnorePointer(
+                  child: SceneClock(
+                    running: v.running,
+                    builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: FlockPainter(sky, top, v.ground - 104 * v.scale, sec))),
+                  ),
+                ),
               IgnorePointer(
                 child: Rise(
                   on: ready,
@@ -234,10 +242,11 @@ class _TrailSceneState extends State<TrailScene> {
               if (v.runner != null) v.runner!,
               IgnorePointer(child: Rise(on: ready, child: land(_front))),
               IgnorePointer(
-                child: SceneClock(
-                  running: v.running,
-                  builder: (context, sec) => RepaintBoundary(
-                    child: CustomPaint(size: Size.infinite, painter: _LifePainter(sky, v.ground, v.scale, v.cam, sec, v.moving ? v.tick : null, v.birds ? (top, v.ground - 62 * v.scale) : null, ready)),
+                child: Rise(
+                  on: ready,
+                  child: SceneClock(
+                    running: v.running,
+                    builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LifePainter(sky, v.ground, v.scale, v.cam, sec, v.moving ? v.tick : null))),
                   ),
                 ),
               ),
@@ -294,34 +303,26 @@ class _LifePainter extends CustomPainter {
   final double Function() cam;
   final ValueListenable<double> sec;
 
-  /// Faixa por onde passam as revoadas (null = sem aves).
-  final (double, double)? air;
-  final bool ready;
-
   /// Onde a câmera estava na montagem: parada, ela só muda com a tela.
   final double _at;
-  _LifePainter(this.sky, this.ground, this.scale, this.cam, this.sec, Listenable? tick, this.air, this.ready)
+  _LifePainter(this.sky, this.ground, this.scale, this.cam, this.sec, Listenable? tick)
       : _at = cam(),
         super(repaint: tick == null ? sec : Listenable.merge([sec, tick]));
 
   @override
   void paint(Canvas g, Size s) {
-    final a = air;
+    final x = cam();
     g.save();
     g.clipRect(Offset.zero & s);
-    if (a != null) paintFlocks(g, s, sky, sec.value, top: a.$1, bottom: a.$2);
-    if (ready) {
-      final x = cam();
-      g.translate(0, ground);
-      g.scale(scale);
-      g.translate(-x, 0);
-      Trail.paintLife(Brush(g, sky.look), x, s.width / scale, sec.value);
-    }
+    g.translate(0, ground);
+    g.scale(scale);
+    g.translate(-x, 0);
+    Trail.paintLife(Brush(g, sky.look), x, s.width / scale, sec.value);
     g.restore();
   }
 
   @override
-  bool shouldRepaint(_LifePainter o) => o.sky.look != sky.look || o.sky.weather != sky.weather || o.ground != ground || o.scale != scale || o._at != _at || o.air != air || o.ready != ready;
+  bool shouldRepaint(_LifePainter o) => o.sky.look != sky.look || o.sky.weather != sky.weather || o.ground != ground || o.scale != scale || o._at != _at;
 }
 
 /// A revoada que levanta quando alguém chama por [call].

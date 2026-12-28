@@ -22,6 +22,7 @@ uniform sampler2D uMask;
 out vec4 fragColor;
 
 float hash(vec2 p) {
+  p = mod(p, 289.0); // o padrão se repete sem emenda: o tempo pode crescer à vontade
   p = fract(p * vec2(123.34, 456.21));
   p += dot(p, p + 45.32);
   return fract(p.x * p.y);
@@ -72,15 +73,16 @@ void main() {
     fragColor = vec4(0.0);
     return;
   }
-  float k = clamp((p.y - uWater.a) / (uArea.z * 0.24), 0.0, 1.0);
+  // Distância até quem olha: 0 na outra margem, 1 perto (passa disso na margem de cá).
+  float k = clamp((p.y - uWater.a) / (uArea.z * 0.24), 0.0, 1.8), kn = min(k, 1.0);
+  float z = -log(k + 0.06) * 60.0, spark = 0.0;
   vec2 off;
-  float spark = 0.0;
   if (uKind < 1.5) {
-    float z = 5.5 / (k + 0.10);
-    vec2 w = vec2(q.x * mix(0.30, 0.075, k), z * 3.2);
+    vec2 w = vec2(q.x * mix(0.30, 0.075, kn), z * 0.32);
     float a = waves(w, t), b = waves(w + vec2(3.7, 1.9), t);
-    off = vec2(a * mix(1.4, 7.0, k), b * mix(0.8, 4.2, k)) * uUnit;
-    spark = smoothstep(0.16, 0.30, a) * smoothstep(0.62, 0.98, noise(vec2(q.x * 0.6 + t * 0.7, z * 5.0 - t * 1.3)));
+    off = vec2(a * mix(1.4, 7.0, kn), b * mix(0.8, 4.2, kn)) * uUnit;
+    // Brilhos: riscos finos e deitados.
+    spark = smoothstep(0.08, 0.26, a) * smoothstep(0.70, 0.96, noise(vec2(q.x * mix(0.55, 0.16, kn) + t * 0.35, z * 1.6 - t * 1.4))) * smoothstep(0.02, 0.16, k);
   } else {
     float a = noise(vec2(q.x * 0.022 + t * 0.030, q.y * 0.10)), b = noise(vec2(q.x * 0.016 - t * 0.022, q.y * 0.07 + 9.0));
     off = vec2((a - 0.5) * 20.0, (b - 0.5) * 5.0) * uUnit;
@@ -89,6 +91,13 @@ void main() {
   // A onda não puxa a margem nem o píer para dentro d'água.
   float keep = smoothstep(0.55, 0.95, texture(uMask, to).a);
   vec4 c = mix(texture(uImage, uv), texture(uImage, to), keep);
-  c.rgb += uGlint.rgb * uGlint.a * spark * 0.30 * c.a;
+  if (uKind < 1.5) {
+    // O caminho do sol na água se parte em reflexos.
+    float hot = smoothstep(0.62, 0.95, c.g / max(c.a, 0.001));
+    float r = 0.62 * noise(vec2(q.x * mix(0.44, 0.13, kn) - t * 0.25, z * 1.5 + t)) + 0.38 * noise(vec2(q.x * mix(0.90, 0.30, kn) + t * 0.4, z * 2.9 - t * 1.6));
+    float calm = hot * smoothstep(0.42, 0.62, r) * smoothstep(0.0, 0.10, k) * mix(0.55, 0.80, kn);
+    c.rgb = mix(c.rgb, mix(uWater.rgb, uGlint.rgb, 0.48) * c.a, calm);
+    c.rgb += uGlint.rgb * uGlint.a * spark * 0.42 * c.a;
+  }
   fragColor = c * smoothstep(0.02, 0.6, m);
 }

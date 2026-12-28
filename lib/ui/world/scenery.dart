@@ -122,20 +122,17 @@ List<String> scenesFor(SkyInfo sky, Iterable<String> places) => [
     ];
 
 /// Pinta [place] em [dst] misturando as horas vizinhas (e o tempo fechado).
-void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst, {Rect? part}) {
+void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst) {
   final s = Scenery.instance;
   var first = true;
   for (final (h, w) in sky.lights) {
     final im = s['${place}_$h'];
     if (im == null) continue;
-    final src = part == null
-        ? Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble())
-        : Rect.fromLTRB(part.left * im.width, part.top * im.height, part.right * im.width, part.bottom * im.height);
     final p = Paint()
       ..filterQuality = FilterQuality.medium
       ..color = Color.fromRGBO(0, 0, 0, first ? 1 : w);
     if (h == SkyInfo.cloudy) p.colorFilter = ColorFilter.mode(sky.dim, BlendMode.modulate);
-    g.drawImageRect(im, src, dst, p);
+    g.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), dst, p);
     first = false;
   }
 }

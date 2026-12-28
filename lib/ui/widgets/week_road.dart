@@ -379,7 +379,7 @@ class _LanePainter extends CustomPainter {
   }
 
   /// Uma vitória-régia vista de lado: prato raso, borda virada e o corte da
-  /// folha. Sem [on], é a que falta: só o contorno na água.
+  /// folha. Sem [on], é a que falta: uma folha apagada na água.
   void _pad(Canvas g, Brush k, Rect r, Color? on, {required bool beyond}) {
     final cut = Path()
       ..moveTo(r.center.dx, r.center.dy)
@@ -387,19 +387,24 @@ class _LanePainter extends CustomPainter {
       ..lineTo(r.right + 1, r.center.dy + r.height * 0.46)
       ..close();
     final leaf = r.width < 6 ? (Path()..addOval(r)) : Path.combine(PathOperation.difference, Path()..addOval(r), cut);
+    // Sombra na água, prato e a luz na borda de trás.
+    g.drawPath(leaf.shift(Offset(0, r.height * 0.20)), Paint()..color = const Color(0x55021410));
     if (on == null) {
-      g.drawPath(leaf, Paint()..color = const Color(0xFF04211B).withValues(alpha: beyond ? 0.16 : 0.34));
-      g.drawPath(
-        leaf,
+      final dim = beyond ? 0.5 : 1.0;
+      g.drawPath(leaf, Paint()..color = k.t(const Color(0xFF9FD3B0)).withValues(alpha: 0.30 * dim));
+      g.drawArc(
+        r.deflate(0.35),
+        math.pi * 1.04,
+        math.pi * 0.92,
+        false,
         Paint()
           ..style = PaintingStyle.stroke
+          ..strokeCap = StrokeCap.round
           ..strokeWidth = 0.7
-          ..color = Colors.white.withValues(alpha: beyond ? 0.26 : 0.52),
+          ..color = Colors.white.withValues(alpha: 0.62 * dim),
       );
       return;
     }
-    // Sombra na água, prato e a luz na borda de trás.
-    g.drawPath(leaf.shift(Offset(0, r.height * 0.20)), Paint()..color = const Color(0x55021410));
     g.drawPath(
       leaf,
       Paint()

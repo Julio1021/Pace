@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -8,7 +9,6 @@ import 'birds.dart';
 import 'scenery.dart';
 import 'sky.dart';
 import 'trail.dart';
-import 'trail_scene.dart';
 import 'world_paint.dart';
 import 'world_scene.dart';
 
@@ -37,19 +37,16 @@ enum Place {
 /// Medidas das imagens (tool/cenarios): o horizonte fica a 760 pontos do alto.
 const _width = 1080.0, _height = 2100.0, _horizon = 760.0;
 
+/// Preenche a largura; numa tela muito comprida, aproxima até o chão chegar ao
+/// pé dela.
 Rect _frame(Size s, double horizon) {
-  final k = s.width / _width;
-  return Rect.fromLTWH(0, horizon - _horizon * k, s.width, _height * k);
+  final k = math.max(s.width / _width, (s.height - horizon) / (_height - _horizon));
+  return Rect.fromLTWH((s.width - _width * k) / 2, horizon - _horizon * k, _width * k, _height * k);
 }
 
 /// Pinta o lugar parado, com o horizonte em [horizon]. As imagens precisam já
 /// ter chegado.
-void paintFront(Canvas g, Size s, SkyInfo sky, String image, double horizon) {
-  final f = _frame(s, horizon);
-  // Tela muito comprida: o chão perto da câmera continua até o pé.
-  if (f.bottom < s.height) paintPlace(g, sky, image, Rect.fromLTRB(0, f.bottom - 1, s.width, s.height), part: const Rect.fromLTRB(0, 0.985, 1, 1));
-  paintPlace(g, sky, image, f);
-}
+void paintFront(Canvas g, Size s, SkyInfo sky, String image, double horizon) => paintPlace(g, sky, image, _frame(s, horizon));
 
 /// Um lugar à frente de quem vai correr: céu com nuvens, a paisagem na luz de
 /// agora, a água que se mexe e as revoadas.
@@ -82,7 +79,7 @@ class PlaceScene extends StatelessWidget {
             IgnorePointer(
               child: SceneClock(
                 running: running,
-                builder: (context, sec) => RepaintBoundary(child: CustomPaint(painter: _FlockPainter(sky, clear + 6, horizon - 26, sec))),
+                builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: FlockPainter(sky, clear + 6, horizon - 26, sec))),
               ),
             ),
             LivingSky(info: sky, horizon: horizon, running: running, part: SkyPart.front),
@@ -107,24 +104,6 @@ class _Shade extends CustomPainter {
 
   @override
   bool shouldRepaint(_Shade o) => o.top != top || o.clear != clear;
-}
-
-class _FlockPainter extends CustomPainter {
-  final SkyInfo sky;
-  final double top, bottom;
-  final ValueListenable<double> sec;
-  _FlockPainter(this.sky, this.top, this.bottom, this.sec) : super(repaint: sec);
-
-  @override
-  void paint(Canvas g, Size s) {
-    g.save();
-    g.clipRect(Offset.zero & s);
-    paintFlocks(g, s, sky, sec.value, top: top, bottom: bottom);
-    g.restore();
-  }
-
-  @override
-  bool shouldRepaint(_FlockPainter o) => o.sky != sky || o.top != top || o.bottom != bottom;
 }
 
 /// A paisagem (uma imagem só, com as horas já misturadas) e as ondas por cima.
@@ -187,12 +166,9 @@ class _LandPainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size s) {
-    final f = _frame(s, horizon), p = Paint()..filterQuality = FilterQuality.medium;
-    final w = image.width.toDouble(), h = image.height.toDouble();
     g.save();
     g.clipRect(Offset.zero & s);
-    if (f.bottom < s.height) g.drawImageRect(image, Rect.fromLTRB(0, h * 0.985, w, h), Rect.fromLTRB(0, f.bottom - 1, s.width, s.height), p);
-    g.drawImageRect(image, Rect.fromLTWH(0, 0, w, h), f, p);
+    g.drawImageRect(image, Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()), _frame(s, horizon), Paint()..filterQuality = FilterQuality.medium);
     g.restore();
   }
 

@@ -435,7 +435,7 @@ def lago(det=1.0):
     mm = P.Malha()
     pier(mm, (-2.15, 18.2), (-3.35, 29.5), larg=1.45)
     canoa(mm, (-1.55, 25.6, 0.0), giro=1.42, comp=3.7)
-    for (a, b), gi, t, ps in zip(bichos, (0.10, 2.95, 0.05), (1.0, 0.95, 0.50), (False, True, True)):
+    for (a, b), gi, t, ps in zip(bichos, (0.10, 2.95, 0.05), (1.0, 0.95, 0.50), (False, True, False)):
         capivara(mm, (a, b, alt(a, b) + 0.02), gi, t, ps)
     garca(mm, (-6.8, 21.2, -0.10), 0.5, 1.05)
     garca(mm, (0.9, 23.2, -0.12), 2.6, 1.0, pesca=True)
@@ -523,7 +523,7 @@ def parque(det=1.0):
     banco(mm, (-2.0, 25.2, alt(-2.0, 25.2)), giro=1.5)
     capivara(mm, (3.15, 13.9, alt(3.15, 13.9)), 2.75, 1.0, pasta=True)
     capivara(mm, (4.75, 14.6, alt(4.75, 14.6)), 0.35, 0.95, pasta=False)
-    capivara(mm, (2.55, 12.9, alt(2.55, 12.9)), 0.3, 0.48, pasta=True)
+    capivara(mm, (2.55, 12.9, alt(2.55, 12.9)), 0.3, 0.48, pasta=False)
     garca(mm, (11.2, 29.2, -0.10), 2.8, 1.05)
     garca(mm, (14.0, 33.0, -0.10), 2.2, 1.0, pesca=True)
     E.objeto("bichos", E.malha("bichos", mm.pronta(), suave=True))
@@ -954,7 +954,7 @@ def trilha(det=1.0, parte=0, frente=False):
             P.tubo(mm, [(a, -0.56, -0.2), (a, -0.56, 0.98)], [0.044, 0.040], 9, np.array([0.18, 0.125, 0.085]), mat=P.MADEIRA)
         for q in (0.55, 0.92):
             P.tubo(mm, [(19.85, -0.57, q + 0.01), (21.0, -0.57, q + 0.04), (22.15, -0.57, q + 0.01)], [0.030, 0.029, 0.030], 8, np.array([0.21, 0.150, 0.10]), mat=P.MADEIRA)
-    for px, py, gi, t, ps in ((15.55, 0.72, 0.10, 0.92, True), (17.55, 0.95, 3.02, 0.90, False), (16.62, 0.28, 0.05, 0.46, True), (18.30, 0.35, 2.9, 0.44, True)):
+    for px, py, gi, t, ps in ((15.55, 0.72, 0.10, 0.92, True), (17.55, 0.95, 3.02, 0.90, False), (16.62, 0.28, 0.05, 0.46, False), (18.30, 0.35, 2.9, 0.44, False)):
         if vis(px, LONGE):
             capivara(mm, (px, py, alt(px, py)), gi, t, ps)
     if mm.n and not frente:
@@ -1056,7 +1056,7 @@ def campo(det=1.0):
     p = np.array([(18.2, 6.4, 1.0), (21.0, 5.0, 1.3), (36.5, 6.4, 1.1), (39.2, 8.5, 1.4), (60.5, 6, 1.6), (63.2, 5.2, 1.2)])
     E.espalha("pedra", f["pedra"], no(p[:, 0], p[:, 1], -0.08), p[:, 2], 10)
     mm = P.Malha()
-    for (a, b, gi, ps, t) in ((22.6, 4.9, 0.3, True, 1.0), (24.0, 4.4, 2.9, False, 0.95), (21.6, 4.6, 0.2, True, 0.5)):
+    for (a, b, gi, ps, t) in ((22.6, 4.9, 0.3, True, 1.0), (24.0, 4.4, 2.9, False, 0.95), (21.6, 4.6, 0.2, False, 0.5)):
         capivara(mm, (a, b, alt(a, b)), gi, t, ps)
     for (a, b, gi, ps) in ((28.5, 6.2, 0.4, False), (31.8, 6.8, 2.6, True), (33.0, 6.4, 0.2, False), (19.5, 9.0, 0.5, False)):
         garca(mm, (a, b, -0.1), gi, 1.15, ps)

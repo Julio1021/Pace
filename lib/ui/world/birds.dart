@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import 'noise.dart';
@@ -154,6 +155,25 @@ void paintBird(Canvas g, Bird kind, Offset c, double span, double phase, SkyInfo
 /// O céu tem aves agora? (Nem à noite nem com chuva.)
 bool birdsOut(SkyInfo i) => i.rain <= 0 && i.overcast < 0.7 && i.moment != SkyMoment.night;
 
+/// As revoadas de um céu, entre [top] e [bottom].
+class FlockPainter extends CustomPainter {
+  final SkyInfo sky;
+  final double top, bottom;
+  final ValueListenable<double> sec;
+  FlockPainter(this.sky, this.top, this.bottom, this.sec) : super(repaint: sec);
+
+  @override
+  void paint(Canvas g, Size s) {
+    g.save();
+    g.clipRect(Offset.zero & s);
+    paintFlocks(g, s, sky, sec.value, top: top, bottom: bottom);
+    g.restore();
+  }
+
+  @override
+  bool shouldRepaint(FlockPainter o) => o.sky != sky || o.top != top || o.bottom != bottom;
+}
+
 const _cycle = 41.0;
 
 /// Revoadas que cruzam a tela entre [top] e [bottom]: garças em V e, depois, um
@@ -176,7 +196,7 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
     for (var i = 8; i >= 0; i--) {
       final row = (i + 1) ~/ 2, side = i.isOdd ? -1.0 : 1.0;
       final jx = hash01(i + 40) - 0.5, jy = hash01(i + 70) - 0.5;
-      final back = row * (1.02 + 0.16 * jx) * span, out = side * row * (0.40 + 0.10 * jy) * span;
+      final back = row * (1.02 + 0.16 * jx) * span, out = side * row * (0.29 + 0.08 * jy) * span;
       final wob = Offset(2.4 * math.sin(t * 0.7 + i * 1.9), 1.8 * math.sin(t * 0.9 + i * 2.7)) * unit;
       final at = lead + Offset(even ? -back : back, out + row * 0.10 * span) + wob;
       // De vez em quando uma plana por um instante.
