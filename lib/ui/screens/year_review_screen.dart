@@ -18,8 +18,11 @@ import '../../state/app_state.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/settings.dart';
+import '../world/place_scene.dart';
+import '../world/scenery.dart';
 import '../world/sculpture.dart';
 import '../world/sky_now.dart';
+import '../world/trail.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
 import '../world/year_stage.dart';
@@ -101,6 +104,13 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
 
   bool get _last => _i == _parts.length;
   int get _count => _parts.length + 1;
+
+  /// A serra no dia inteiro e a estrada nas horas em que ela aparece.
+  late final List<String> _scenery = [
+    ...DayPainter.hours('fundo', 0, 1),
+    for (final (i, p) in _parts.indexed)
+      if (p.road) ...DayPainter.hours(Place.road.image, (i - 1) / (_count - 1), (i + 1) / (_count - 1)),
+  ];
 
   void _next() {
     if (_last) {
@@ -275,8 +285,11 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
         body: Stack(
           children: [
             Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: DayPainter(_day, _horizon, road: part?.road ?? false), isComplex: true),
+              child: SceneryBuilder(
+                names: _scenery,
+                builder: (context, ready) => RepaintBoundary(
+                  child: CustomPaint(painter: DayPainter(_day, _horizon, road: part?.road ?? false, ready: ready), isComplex: true),
+                ),
               ),
             ),
             Positioned.fill(
@@ -587,7 +600,7 @@ class _CardPainter extends CustomPainter {
     final sky = DayPainter.skyAt(0.89);
     paintSky(g, z, z.height * 0.70, sky);
     paintClouds(g, z, z.height * 0.70, sky, 6.5);
-    paintSerra(g, z, z.height * 0.70, sky);
+    paintRange(g, z, z.height * 0.70, sky);
     final base = z.height * 0.735;
     YearPeak(s, width: z.width, base: base, bottom: z.height, amp: 158).paint(g, base, 158);
     g.drawRect(Rect.fromLTWH(0, base, z.width, z.height - base), Paint()..color = const Color(0xFF0B5B43));

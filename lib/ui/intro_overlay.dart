@@ -10,10 +10,10 @@ import '../state/app_state.dart';
 import 'widgets/guara.dart';
 import 'widgets/pace_ui.dart';
 import 'widgets/scene_scroll.dart';
-import 'world/hood.dart';
-import 'world/hood_scene.dart';
 import 'world/sky.dart';
 import 'world/sky_now.dart';
+import 'world/trail.dart';
+import 'world/trail_scene.dart';
 
 GuaraPose _pose(GuaraPoseHint h) => switch (h) {
       GuaraPoseHint.wave => GuaraPose.wave,
@@ -69,7 +69,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
     final now = DateTime.now();
     _msg = widget.message ?? app.pickIntro(now);
     _sky = skyNow(app, now).sky;
-    _spot = widget.spot ?? Hood.spots[math.Random(now.millisecondsSinceEpoch).nextInt(Hood.spots.length)];
+    _spot = widget.spot ?? Trail.spots[math.Random(now.millisecondsSinceEpoch).nextInt(Trail.spots.length)];
     _enter.duration = Duration(milliseconds: _enterMs[_msg.entrance]!);
     _words.duration = Duration(milliseconds: 260 + 55 * _msg.text.split(' ').length);
     _read.duration = _msg.readingTime;
@@ -163,27 +163,23 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
   /// [under] é onde o recado termina, na altura da cena: o sol e a lua ficam
   /// abaixo dele.
   Widget _scene(double w, double anchor, double size, double under) {
-    // O bairro cresce junto com o Guará.
+    // A trilha cresce junto com o Guará.
     final unit = size / 99;
     final ground = anchor - 54 * unit, horizon = ground - 40 * unit;
-    final feet = ground + Hood.feet * unit + size * 0.045;
+    final feet = ground + Trail.feet * unit + size * 0.045;
     final home = Offset(w * 0.55, feet);
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(
-          child: HoodScene(
-            sky: _sky,
-            horizon: horizon,
-            ground: ground,
-            scale: unit,
-            cam: () => _spot,
-            body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
-            weight: 0.46,
-            dashes: false,
-          ),
-        ),
-        Positioned.fill(
+    return TrailScene(
+      sky: _sky,
+      horizon: horizon,
+      ground: ground,
+      scale: unit,
+      cam: () => _spot,
+      body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
+      weight: 0.46,
+      clear: under + 8,
+      runner: Positioned.fill(
+        child: SceneLight(
+          look: _sky.look,
           child: AnimatedBuilder(
             animation: _enter,
             child: Guara(key: const ValueKey('guara'), pose: _arrived ? _pose(_msg.pose) : _movingPose, size: size, waves: _arrived ? 2 : 0),
@@ -234,7 +230,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             },
           ),
         ),
-      ],
+      ),
     );
   }
 

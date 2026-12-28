@@ -6,11 +6,12 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../domain/year_review.dart';
 import '../../domain/year_story.dart';
-import 'front.dart';
 import 'guara_rig.dart';
-import 'brush.dart';
 import 'noise.dart';
+import 'place_scene.dart';
+import 'scenery.dart';
 import 'sky.dart';
+import 'trail.dart';
 import 'world_paint.dart';
 import 'year_range.dart';
 
@@ -340,13 +341,21 @@ class DayPainter extends CustomPainter {
 
   /// Estrada em vez de gramado (parte do pedal).
   final bool road;
-  DayPainter(this.day, this.horizon, {this.road = false}) : super(repaint: day);
+
+  /// As imagens do dia inteiro já chegaram?
+  final bool ready;
+  DayPainter(this.day, this.horizon, {this.road = false, this.ready = true}) : super(repaint: day);
 
   static SkyInfo skyAt(double p) {
     final sun = SunTimes.of(DateTime(2026, 9, 22), SkyInfo.defaultLat, SkyInfo.defaultLon);
     final from = sun.sunrise.subtract(const Duration(minutes: 46)), to = sun.sunset.add(const Duration(minutes: 85));
     return SkyInfo.at(from.add(Duration(seconds: (to.difference(from).inSeconds * p).round())));
   }
+
+  /// Imagens de [place] nas horas entre os momentos [a] e [b].
+  static List<String> hours(String place, double a, double b) => {
+        for (var p = math.max(0.0, a); p < math.min(1.0, b) + 0.02; p += 0.02) ...scenesFor(skyAt(math.min(p, 1)), [place]),
+      }.toList();
 
   @override
   void paint(Canvas g, Size s) {
@@ -356,11 +365,11 @@ class DayPainter extends CustomPainter {
     final p = sky.dayProgress.clamp(0.0, 1.0);
     final sun = Offset(s.width * (0.12 + 0.76 * p), y * (1.02 - 0.40 * math.sin(math.pi * p)));
     paintSky(g, s, y, sky, body: sky.sunUp ? sun : null, weight: 0.46);
-    paintSerra(g, s, y, sky);
-    paintField(g, s, y, sky.look);
-    if (road) paintRoadFront(g, s, y, Brush(g, sky.look));
+    if (road && ready) return paintFront(g, s, sky, Place.road.image, y);
+    paintRange(g, s, y, sky);
+    paintField(g, s, y + 4, sky.look);
   }
 
   @override
-  bool shouldRepaint(DayPainter o) => o.horizon != horizon || o.road != road;
+  bool shouldRepaint(DayPainter o) => o.horizon != horizon || o.road != road || o.ready != ready;
 }

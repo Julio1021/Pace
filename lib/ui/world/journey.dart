@@ -6,14 +6,15 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
-import 'hood.dart';
-import 'hood_scene.dart';
 import 'noise.dart';
 import 'sky.dart';
+import 'trail.dart';
+import 'trail_scene.dart';
 import 'world_scene.dart';
 
-/// Um passeio pelo bairro com a câmera acompanhando o Guará: sai de casa, passa
-/// pela praça e pelo parque, e cada parada tem uma placa. A última é a chegada.
+/// Um passeio pela trilha do lago com a câmera acompanhando o Guará: das
+/// hortênsias às capivaras e à pontinha, e cada parada tem uma placa. A última
+/// é a chegada.
 class JourneyScene extends StatefulWidget {
   final SkyInfo sky;
 
@@ -24,7 +25,7 @@ class JourneyScene extends StatefulWidget {
   /// Pose do Guará em cada parada; no caminho ele corre.
   final GuaraPose Function(int stop) pose;
 
-  /// Altura, na cena, em que o papel começa a cobrir a rua.
+  /// Altura, na cena, em que o papel começa a cobrir a trilha.
   final double anchor;
   const JourneyScene({super.key, required this.sky, required this.stop, required this.stops, required this.pose, required this.anchor});
 
@@ -60,13 +61,13 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
     super.dispose();
   }
 
-  /// Tamanho do Guará e pontos por unidade do bairro.
+  /// Tamanho do Guará e pontos por unidade da trilha.
   static const _size = 158.0, _unit = _size / 99;
 
-  /// Ponto do bairro na borda esquerda em cada parada (a chegada fica sobre o
+  /// Ponto da trilha na borda esquerda em cada parada (a chegada fica sobre o
   /// Guará, a 40% da largura).
   double _camAt(double v, double w) {
-    final at = [Hood.home, 236.0, Hood.square, Hood.lake, Hood.bridge, Hood.arch - w * 0.40 / _unit];
+    final at = [Trail.home + 64, Trail.flowers + 30, Trail.ipe + 24, Trail.capybaras, Trail.bridge - 10, Trail.arch - w * 0.40 / _unit];
     final x = (v / widget.stops * (at.length - 1)).clamp(0.0, at.length - 1.0);
     final i = math.min(x.floor(), at.length - 2);
     return lerpD(at[i], at[i + 1], x - i);
@@ -82,7 +83,7 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
       return Stack(
         children: [
           Positioned.fill(
-            child: HoodScene(
+            child: TrailScene(
               sky: sky,
               horizon: horizon,
               ground: ground,
@@ -90,23 +91,34 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
               cam: () => _camAt(_cam.value, w),
               tick: _cam,
               moving: _moving,
+              // O trecho de agora e os vizinhos, para onde ele pode ir.
+              span: (_camAt(math.max(0, widget.stop - 1), w), _camAt(math.min(widget.stops, widget.stop + 1), w)),
               arch: 'CHEGADA',
-              dashes: false,
               // À direita do nome do app, nunca atrás dele.
               body: Offset(0.90, sky.bodyAt.y),
-            ),
-          ),
-          Positioned.fill(
-            child: IgnorePointer(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: _SignsPainter(_cam, ground, _unit, widget.stops, (v) => _camAt(v, w))),
+              clear: horizon * 0.44,
+              runner: Positioned.fill(
+                child: Stack(
+                  children: [
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: RepaintBoundary(
+                          child: CustomPaint(painter: _SignsPainter(_cam, ground, _unit, widget.stops, (v) => _camAt(v, w))),
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      left: w * 0.40 - _size / 2,
+                      top: ground + Trail.feet * _unit + _size * 0.045 - _size * 170 / 160,
+                      child: SceneLight(
+                        look: sky.look,
+                        child: Transform.flip(flipX: _moving && _back, child: Guara(pose: _moving ? GuaraPose.run : widget.pose(widget.stop), size: _size)),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
-          Positioned(
-            left: w * 0.40 - _size / 2,
-            top: ground + Hood.feet * _unit + _size * 0.045 - _size * 170 / 160,
-            child: Transform.flip(flipX: _moving && _back, child: Guara(pose: _moving ? GuaraPose.run : widget.pose(widget.stop), size: _size)),
           ),
           if (finish)
             Positioned.fill(
@@ -120,7 +132,7 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
   }
 }
 
-/// Placas das paradas, na beira da calçada.
+/// Placas das paradas, na beira da trilha.
 class _SignsPainter extends CustomPainter {
   final Animation<double> cam;
   final double ground, unit;

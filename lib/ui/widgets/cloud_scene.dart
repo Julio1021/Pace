@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../world/scenery.dart';
 import '../world/sky.dart';
+import '../world/trail.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
 import 'guara.dart';
@@ -35,12 +37,15 @@ class CloudScene extends StatelessWidget {
         return Stack(
           children: [
             Positioned.fill(
-              child: StillScene(
-                sceneKey: (skyKey(sky), horizon.round()),
-                paint: (g, s) {
-                  paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
-                  paintSerra(g, s, horizon, sky);
-                },
+              child: SceneryBuilder(
+                names: scenesFor(sky, const ['fundo']),
+                builder: (context, ready) => StillScene(
+                  sceneKey: (skyKey(sky), horizon.round(), ready),
+                  paint: (g, s) {
+                    paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
+                    if (ready) paintRange(g, s, horizon, sky);
+                  },
+                ),
               ),
             ),
             Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),

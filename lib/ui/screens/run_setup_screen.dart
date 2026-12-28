@@ -30,27 +30,11 @@ import '../widgets/settings.dart';
 import '../widgets/start_button.dart';
 import '../widgets/start_countdown.dart';
 import '../widgets/voice_every.dart';
-import '../world/brush.dart';
-import '../world/front.dart';
+import '../world/place_scene.dart';
 import '../world/sky_now.dart';
-import '../world/world_paint.dart';
-import '../world/world_scene.dart';
 import 'live_run_screen.dart';
 
-/// Cenário da largada: rua nos dias úteis, parque no fim de semana e estrada no
-/// pedal. [spot] é o trecho do bairro que aparece na contagem.
-enum _Place {
-  street(StartCountdown.street),
-  park(StartCountdown.park),
-  road(StartCountdown.avenue);
-
-  final double spot;
-  const _Place(this.spot);
-
-  static _Place of(Sport sport, DateTime now) => sport == Sport.bike ? road : (now.weekday >= DateTime.saturday ? park : street);
-}
-
-/// Preparação do treino: a rua (ou o parque, no fim de semana) à sua frente e o
+/// Preparação do treino: o lugar do dia (lago, parque ou serra) à sua frente e o
 /// botão embaixo. Permissões, sinal de GPS e opções ficam à mão.
 class RunSetupScreen extends StatefulWidget {
   /// Se a aba está visível (liga a prévia do GPS só quando necessário).
@@ -603,7 +587,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     }
     if (!mounted) return;
     final app = context.read<AppState>(), at = RunSetupScreen.clock();
-    if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: _Place.of(app.sport, at).spot)) return;
+    if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: Place.of(app.sport, at).spot)) return;
     if (!mounted) return;
     setState(() => _starting = true);
     final warm = _preview;
@@ -695,7 +679,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       }
     }
 
-    final place = _Place.of(app.sport, now);
+    final place = Place.of(app.sport, now);
     final phrase = sportPhrase(sky.phrase, app.sport);
     final day = _dayLine(Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label, sky.weather);
     return AnnotatedRegion<SystemUiOverlayStyle>(
@@ -710,33 +694,13 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
           return Stack(
             children: [
-              Positioned.fill(
-                child: StillScene(
-                  sceneKey: (skyKey(sky), horizon.round(), body.dy.round()),
-                  paint: (g, s) {
-                    paintSky(g, s, horizon, sky, body: body);
-                    paintSerra(g, s, horizon, sky);
-                    paintField(g, s, horizon, sky.look);
-                  },
-                ),
-              ),
-              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active, part: SkyPart.back)),
-              // Rua nos dias úteis, parque no fim de semana, estrada no pedal.
+              // Um lugar por dia na corrida; no pedal, a estrada.
               Positioned.fill(
                 child: AnimatedSwitcher(
                   duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
-                  child: StillScene(
-                    key: ValueKey(place),
-                    sceneKey: (skyKey(sky), place, horizon.round()),
-                    paint: (g, s) => switch (place) {
-                      _Place.street => paintStreetFront(g, s, horizon, Brush(g, sky.look)),
-                      _Place.park => paintParkFront(g, s, horizon, Brush(g, sky.look)),
-                      _Place.road => paintRoadFront(g, s, horizon, Brush(g, sky.look)),
-                    },
-                  ),
+                  child: PlaceScene(key: ValueKey(place), sky: sky, place: place, horizon: horizon, body: body, clear: said + 6, running: widget.active),
                 ),
               ),
-              Positioned.fill(child: LivingSky(info: sky, horizon: horizon, running: widget.active, part: SkyPart.front)),
               SafeArea(
                 bottom: false,
                 child: LayoutBuilder(

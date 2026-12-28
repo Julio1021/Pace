@@ -71,6 +71,16 @@ class FlockCall extends ValueNotifier<Offset?> {
   }
 }
 
+/// Luz da hora sobre uma figura da cena.
+class SceneLight extends StatelessWidget {
+  final SkyLook look;
+  final Widget child;
+  const SceneLight({super.key, required this.look, required this.child});
+
+  @override
+  Widget build(BuildContext context) => ColorFiltered(colorFilter: ColorFilter.mode(look.onBody, BlendMode.modulate), child: child);
+}
+
 /// A trilha do lago como cenário: céu parado, nuvens atrás da serra, a paisagem
 /// (guardada como imagem quando a câmera para), o lago com o reflexo vivo e, por
 /// cima, pétalas, aves e a chuva.
@@ -87,6 +97,10 @@ class TrailScene extends StatefulWidget {
   /// quadro.
   final Listenable? tick;
   final bool moving;
+
+  /// Por onde a câmera ainda vai passar (menor e maior ponto): essas imagens
+  /// são abertas antes.
+  final (double, double)? span;
 
   /// Texto do pórtico de chegada (null = sem pórtico).
   final String? arch;
@@ -113,6 +127,7 @@ class TrailScene extends StatefulWidget {
     required this.cam,
     this.tick,
     this.moving = false,
+    this.span,
     this.arch,
     this.body,
     this.weight = 0,
@@ -184,11 +199,15 @@ class _TrailSceneState extends State<TrailScene> {
   Widget build(BuildContext context) {
     final v = widget, sky = v.sky;
     return LayoutBuilder(builder: (context, c) {
-      final w = c.maxWidth / v.scale;
-      final names = scenesFor(sky, [...Trail.places(v.cam(), w), for (final i in Trail.places(v.cam(), w)) if (i.startsWith('trilha')) i.replaceFirst('trilha', 'frente')]);
+      final w = c.maxWidth / v.scale, (a, b) = v.span ?? (v.cam(), v.cam());
+      final names = scenesFor(sky, Trail.places(a, b - a + w));
       return SceneryBuilder(
         names: names,
         builder: (context, ready) {
+          if (!ready) {
+            _mirror?.dispose();
+            _mirror = null;
+          }
           final still = (skyKey(sky), v.ground.round(), v.scale, v.arch, (v.cam() * 4).round(), ready);
           Widget land(ScenePaint paint) => v.moving ? RepaintBoundary(child: CustomPaint(painter: _LivePainter(paint, v.tick), size: Size.infinite)) : StillScene(sceneKey: still, paint: paint);
           final top = v.clear ?? v.horizon * 0.34;
@@ -202,11 +221,11 @@ class _TrailSceneState extends State<TrailScene> {
               LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back),
               Rise(on: ready, child: land(_back)),
               IgnorePointer(
-                child: SceneClock(
-                  running: v.running && ready,
-                  builder: (context, sec) => Rise(
-                    on: ready,
-                    child: RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: ready ? _LakePainter(this, sec, v.moving ? v.tick : null) : null)),
+                child: Rise(
+                  on: ready,
+                  child: SceneClock(
+                    running: v.running,
+                    builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LakePainter(this, sec, v.moving ? v.tick : null))),
                   ),
                 ),
               ),

@@ -6,16 +6,18 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import '../world/birds.dart';
 import '../world/guara_rig.dart';
-import '../world/hood.dart';
-import '../world/hood_scene.dart';
 import '../world/noise.dart';
 import '../world/sky.dart';
+import '../world/trail.dart';
+import '../world/trail_scene.dart';
 import 'pace_ui.dart';
 
-/// Contagem 3, 2, 1 na calçada, no lugar do treino ([spot]); um toque cancela.
+/// Contagem 3, 2, 1 na trilha do lago, no lugar do treino ([spot]); um toque
+/// cancela. Na largada, as garças da margem levantam voo.
 /// Devolve true se completou.
-Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky, double spot = StartCountdown.street}) async {
+Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky, double spot = Trail.flowers}) async {
   final r = await showGeneralDialog<bool>(
     context: context,
     barrierDismissible: false,
@@ -30,12 +32,9 @@ Future<bool> showStartCountdown(BuildContext context, {required SkyInfo sky, dou
 class StartCountdown extends StatefulWidget {
   final SkyInfo sky;
 
-  /// Ponto do bairro na borda esquerda.
+  /// Ponto da trilha na borda esquerda.
   final double spot;
-  const StartCountdown({super.key, required this.sky, this.spot = street});
-
-  /// A rua de casa, a beira do lago e a avenida das palmeiras.
-  static const street = 296.0, park = 1010.0, avenue = Hood.palms;
+  const StartCountdown({super.key, required this.sky, this.spot = Trail.flowers});
 
   @override
   State<StartCountdown> createState() => _StartCountdownState();
@@ -47,6 +46,8 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
   late final Ticker _ticker = createTicker((d) => _sec.value = d.inMicroseconds / 1e6);
   final _sec = ValueNotifier<double>(0);
   double _goAt = double.infinity;
+  final _birds = FlockCall();
+  Offset _shore = Offset.zero;
 
   @override
   void initState() {
@@ -61,6 +62,7 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
       } else if (_n == 1) {
         _goAt = _sec.value;
         setState(() => _n = 0);
+        _birds.takeOff(_shore);
         HapticFeedback.heavyImpact();
       } else {
         _t?.cancel();
@@ -74,6 +76,7 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
     _t?.cancel();
     _ticker.dispose();
     _sec.dispose();
+    _birds.dispose();
     super.dispose();
   }
 
@@ -93,11 +96,12 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
           final h = c.maxHeight, w = c.maxWidth;
           final unit = w / 360 * 1.7;
           final ground = h * 0.74 - 24, yH = ground - 62;
+          _shore = Offset(w * 0.80, ground + Trail.shore * unit);
           return Stack(
             alignment: Alignment.center,
             children: [
               Positioned.fill(
-                child: HoodScene(
+                child: TrailScene(
                   sky: sky,
                   horizon: yH,
                   ground: ground,
@@ -106,11 +110,22 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
                   // Longe do número.
                   body: const Offset(0.86, 0.22),
                   weight: 0.62,
+                  clear: yH * 0.72,
                   birds: false,
+                  call: _birds,
+                  runner: Positioned.fill(
+                    child: Stack(
+                      children: [
+                        // Linha de largada riscada no chão.
+                        Positioned.fill(child: CustomPaint(painter: _StartLinePainter(ground, unit, sky.look))),
+                        Positioned.fill(
+                          child: CustomPaint(painter: _RunnerPainter(_sec, () => _goAt, ground + Trail.feet * unit, unit * 0.62, ground + (Trail.shore - 1) * unit, sky.look, motion)),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
               ),
-              // Linha de largada riscada no chão.
-              Positioned.fill(child: CustomPaint(painter: _StartLinePainter(ground, unit))),
               Positioned(
                 left: 0,
                 right: 0,
@@ -132,9 +147,6 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
                   ),
                 ),
               ),
-              Positioned.fill(
-                child: CustomPaint(painter: _RunnerPainter(_sec, () => _goAt, ground + Hood.feet * unit, unit * 0.62, motion)),
-              ),
               Positioned(
                 left: 24,
                 right: 24,
@@ -152,20 +164,21 @@ class _StartCountdownState extends State<StartCountdown> with SingleTickerProvid
 
 class _StartLinePainter extends CustomPainter {
   final double ground, unit;
-  _StartLinePainter(this.ground, this.unit);
+  final SkyLook look;
+  _StartLinePainter(this.ground, this.unit, this.look);
 
   @override
   void paint(Canvas g, Size s) {
-    // Atravessa a calçada, inclinada pela perspectiva.
+    // Cal riscada na terra, inclinada pela perspectiva.
     final x = s.width * 0.47;
     g.drawPath(
       Path()
         ..moveTo(x + 8 * unit, ground + 1)
         ..lineTo(x + 10.6 * unit, ground + 1)
-        ..lineTo(x - 7 * unit, ground + Hood.walk * unit)
-        ..lineTo(x - 11 * unit, ground + Hood.walk * unit)
+        ..lineTo(x - 7 * unit, ground + (Trail.walk - 2) * unit)
+        ..lineTo(x - 11 * unit, ground + (Trail.walk - 2) * unit)
         ..close(),
-      Paint()..color = Colors.white.withValues(alpha: 0.92),
+      Paint()..color = Color.lerp(Colors.white, look.light, 0.6)!.withValues(alpha: 0.86),
     );
   }
 
@@ -177,10 +190,11 @@ class _RunnerPainter extends CustomPainter {
   final ValueNotifier<double> sec;
   final double Function() goAt;
 
-  /// Linha dos pés e escala do desenho.
-  final double feet, scale;
+  /// Linha dos pés, escala do desenho e linha d'água.
+  final double feet, scale, shore;
+  final SkyLook look;
   final bool motion;
-  _RunnerPainter(this.sec, this.goAt, this.feet, this.scale, this.motion) : super(repaint: sec);
+  _RunnerPainter(this.sec, this.goAt, this.feet, this.scale, this.shore, this.look, this.motion) : super(repaint: sec);
 
   @override
   void paint(Canvas g, Size s) {
@@ -195,10 +209,15 @@ class _RunnerPainter extends CustomPainter {
       st = GuaraState.lerp(GuaraState.ready(0), GuaraState.run(0.36 + since / 0.42), k);
       x += s.width * 1.25 * since * since * 1.7;
     }
+    if (x < s.width + 90) {
+      paintBodyMirror(g, feet: Offset(x, feet), size: 174 * scale, shore: shore, depth: math.min(s.height - shore, 110 * scale), sec: t, look: look, body: (c) => paintGuara(c..scale(scale), st, shadow: null));
+    }
     g.save();
     g.translate(x, feet);
+    g.saveLayer(Rect.fromCenter(center: Offset(0, -80 * scale), width: 280 * scale, height: 250 * scale), Paint()..colorFilter = ColorFilter.mode(look.onBody, BlendMode.modulate));
     g.scale(scale);
-    paintGuara(g, st, shadow: const Color(0x4004160F));
+    paintGuara(g, st, shadow: const Color(0x5A04160F));
+    g.restore();
     g.restore();
   }
 

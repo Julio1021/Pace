@@ -13,10 +13,11 @@ import '../../data/exporters.dart';
 import '../../domain/models.dart';
 import '../../domain/route_profile.dart';
 import '../../state/app_state.dart';
-import '../world/hood.dart';
-import '../world/hood_scene.dart';
+import '../world/scenery.dart';
 import '../world/sculpture.dart';
 import '../world/sky.dart';
+import '../world/trail.dart';
+import '../world/trail_scene.dart';
 import '../world/world_paint.dart';
 import 'guara.dart';
 import 'pace_ui.dart';
@@ -201,8 +202,9 @@ class ShareCard extends StatelessWidget {
     return Stack(
       children: [
         Positioned.fill(
-          child: CustomPaint(
-            painter: _LandscapePainter(sky, horizon, ground, cam: _story ? 1962 : 1996, dashes: _story || highlight == null),
+          child: SceneryBuilder(
+            names: [...scenesFor(sky, Trail.places(1950, 420)), ...Scenery.clouds],
+            builder: (context, ready) => CustomPaint(painter: _LandscapePainter(sky, horizon, ground, cam: _story ? 1962 : 1996, clear: _story ? 214 : 148, ready: ready)),
           ),
         ),
         if (pts.length >= 2)
@@ -214,7 +216,7 @@ class ShareCard extends StatelessWidget {
             height: horizon - top - (_story ? 66 : 37),
             child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A))),
           ),
-        if (showGuara) Positioned(right: 26, bottom: height - ground - Hood.feet - (_story ? 8 : 5), child: Guara(pose: GuaraPose.run, size: _story ? 124 : 100)),
+        if (showGuara) Positioned(right: 26, bottom: height - ground - Trail.feet - (_story ? 8 : 5), child: Guara(pose: GuaraPose.run, size: _story ? 124 : 100)),
         Positioned(left: 24, right: 24, top: _story ? 44 : 20, child: _brand(Colors.white, soft)),
         Positioned(
           left: 24,
@@ -373,24 +375,22 @@ class ShareCard extends StatelessWidget {
   }
 }
 
-/// Céu, Serra e o mirante do bairro na hora em que o treino começou.
+/// Céu, serra e o mirante da trilha na hora em que o treino começou.
 class _LandscapePainter extends CustomPainter {
   final SkyInfo sky;
-  final double horizon, ground, cam;
-  final bool dashes;
-  _LandscapePainter(this.sky, this.horizon, this.ground, {required this.cam, required this.dashes});
+  final double horizon, ground, cam, clear;
+  final bool ready;
+  _LandscapePainter(this.sky, this.horizon, this.ground, {required this.cam, required this.clear, required this.ready});
 
   @override
   void paint(Canvas g, Size s) {
     paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, horizon * 0.58), weight: 0.30);
-    paintClouds(g, s, horizon, sky, 6.5);
-    paintSerra(g, s, horizon, sky);
-    paintField(g, s, horizon + 6, sky.look);
-    paintHoodStretch(g, s, sky.look, ground: ground, scale: s.width / 360, cam: cam, dashes: dashes, still: 6.5);
+    paintClouds(g, s, horizon, sky, 6.5, top: clear);
+    if (ready) paintTrail(g, s, sky, ground: ground, scale: s.width / 360, cam: cam, still: 6.5);
   }
 
   @override
-  bool shouldRepaint(_LandscapePainter o) => o.horizon != horizon || o.sky.now != sky.now || o.cam != cam || o.dashes != dashes;
+  bool shouldRepaint(_LandscapePainter o) => o.horizon != horizon || o.sky.now != sky.now || o.cam != cam || o.ready != ready;
 }
 
 /// Trajeto com contorno e halo opcionais, largada e chegada marcadas.

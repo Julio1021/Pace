@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -16,6 +18,7 @@ import '../widgets/live_paint.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/route_widgets.dart';
 import '../world/guara_rig.dart' show GuaraFace;
+import '../world/scenery.dart';
 import 'activity_detail_screen.dart';
 
 /// Treino em andamento, feito para ler correndo: números de placar, a borda
@@ -35,10 +38,20 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
   int _lastPointCount = 0;
   bool? _notifOk;
 
+  /// Com esta tela na frente, a paisagem das outras só ocuparia memória.
+  Timer? _free;
+
   @override
   void initState() {
     super.initState();
+    _free = Timer(const Duration(milliseconds: 900), Scenery.instance.rest);
     _checkNotif();
+  }
+
+  @override
+  void dispose() {
+    _free?.cancel();
+    super.dispose();
   }
 
   Future<void> _checkNotif() async {

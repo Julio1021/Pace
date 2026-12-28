@@ -17,9 +17,9 @@ import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
-import '../world/hood.dart';
-import '../world/hood_scene.dart';
 import '../world/sky_now.dart';
+import '../world/trail.dart';
+import '../world/trail_scene.dart';
 import 'activity_detail_screen.dart';
 
 /// Recordes: o painel da praça com os melhores tempos; na folha, a história
@@ -55,10 +55,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
         final top = MediaQuery.paddingOf(context).top;
         final boardTop = top + 58;
         final boardH = row * EffortDistance.all.length + 18;
-        // O painel fica de pé na calçada da praça, com o bairro ao fundo.
+        // O painel fica de pé na beira da trilha, com o lago à frente.
         const guara = 58.0, unit = guara / 99;
         final ground = boardTop + boardH + 66;
-        final sheetTop = ground + Hood.walk * unit + 14;
+        final sheetTop = ground + Trail.walk * unit + 14;
         return SceneScroll(
           inTabs: false,
           sceneHeight: sheetTop + 46,
@@ -75,20 +75,20 @@ class _RecordsScreenState extends State<RecordsScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: HoodScene(
+                  child: TrailScene(
                     sky: sky,
                     horizon: ground - 26,
                     ground: ground,
                     scale: unit,
-                    cam: () => 416,
-                    dashes: false,
+                    cam: () => Trail.bench - 60,
                     body: Offset(0.80, (top + 34) / (ground - 26)),
+                    birds: false,
                   ),
                 ),
                 Positioned.fill(child: CustomPaint(painter: _PostsPainter(boardTop + boardH - 6, ground + 12 * unit))),
                 Positioned(
                   left: c.maxWidth * 0.46,
-                  top: ground + Hood.feet * unit + guara * 0.045 - guara * 170 / 160,
+                  top: ground + Trail.feet * unit + guara * 0.045 - guara * 170 / 160,
                   child: Guara(pose: fresh ? GuaraPose.celebrate : GuaraPose.idle, size: guara),
                 ),
               ],

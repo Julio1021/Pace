@@ -24,15 +24,38 @@ class Scenery extends ChangeNotifier {
   /// Ondas do lago (null = aparelho sem suporte: a água fica parada).
   ui.FragmentProgram? water;
 
+  /// Gravando um treino com a paisagem fora da tela: nada é aberto.
+  bool get resting => _resting;
+  bool _resting = false;
+
+  /// Fecha as paisagens. Durante um treino elas não aparecem, e a memória livre
+  /// ajuda o Android a deixar a gravação em paz.
+  void rest() {
+    _resting = true;
+    for (final k in _open.keys.toList()) {
+      if (!clouds.contains(k)) _open.remove(k)!.dispose();
+    }
+    notifyListeners();
+  }
+
   /// O que toda tela usa: nuvens e água.
   static const clouds = ['nuvem0', 'nuvem1', 'nuvem2', 'nuvem3', 'cirro0', 'cirro1'];
   void warmUp() {
     want(clouds);
-    if (water == null && !_loading.containsKey('agua')) {
-      _loading['agua'] = ui.FragmentProgram.fromAsset('shaders/agua.frag').then<void>((p) => water = p, onError: (Object _) {}).whenComplete(() => _done('agua'));
+    if (water == null && !_loading.containsKey('agua')) _loading['agua'] = Zone.root.run(_loadWater);
+  }
+
+  Future<void> _loadWater() async {
+    try {
+      water = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
+    } catch (_) {
+      // Sem ondas: o reflexo aparece parado.
+    } finally {
+      _done('agua');
     }
   }
 
+  /// Use e solte: a imagem pode ser fechada entre um quadro e outro.
   ui.Image? operator [](String name) {
     final i = _open.remove(name);
     if (i != null) _open[name] = i; // usada agora: volta para o fim da fila
@@ -44,11 +67,13 @@ class Scenery extends ChangeNotifier {
 
   /// Pede imagens; os ouvintes são avisados quando a última chegar.
   void want(Iterable<String> names) {
+    _resting = false;
     for (final n in names) {
       if (settled(n)) {
         this[n];
       } else if (!_loading.containsKey(n)) {
-        _loading[n] = _load(n);
+        // As imagens são de todas as telas: não dependem de quem pediu primeiro.
+        _loading[n] = Zone.root.run(() => _load(n));
       }
     }
   }
@@ -76,9 +101,9 @@ class Scenery extends ChangeNotifier {
     for (final k in _open.keys.toList()) {
       if (total <= _budget) return;
       if (clouds.contains(k)) continue;
-      // Quem está pintando ainda pode ter a imagem na mão: o coletor a libera.
       final i = _open.remove(k)!;
       total -= i.width * i.height * 4;
+      i.dispose();
     }
   }
 
@@ -117,6 +142,7 @@ void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst, {Rect? part}) {
 
 /// Pede as imagens de uma tela e a remonta quando chegarem; [ready] diz se já
 /// estão todas aqui (a paisagem entra de uma vez, sem aparecer aos pedaços).
+/// Uma aba escondida pede as dela um pouco depois da que está na frente.
 class SceneryBuilder extends StatefulWidget {
   final List<String> names;
   final Widget Function(BuildContext context, bool ready) builder;
@@ -126,8 +152,9 @@ class SceneryBuilder extends StatefulWidget {
   State<SceneryBuilder> createState() => _SceneryBuilderState();
 }
 
-class _SceneryBuilderState extends State<SceneryBuilder> {
-  bool _ready = false;
+class _SceneryBuilderState extends State<SceneryBuilder> with WidgetsBindingObserver {
+  bool _ready = false, _shown = true;
+  Timer? _later;
 
   void _check() {
     final r = widget.names.every(Scenery.instance.settled);
@@ -135,17 +162,36 @@ class _SceneryBuilderState extends State<SceneryBuilder> {
   }
 
   void _ask() {
-    Scenery.instance
+    final s = Scenery.instance;
+    _later?.cancel();
+    void now() => s
       ..warmUp()
       ..want(widget.names);
-    _ready = widget.names.every(Scenery.instance.settled);
+    if (_shown) {
+      now();
+    } else if (!s.resting) {
+      _later = Timer(const Duration(seconds: 4), now);
+    }
+    _ready = widget.names.every(s.settled);
   }
 
   @override
   void initState() {
     super.initState();
     Scenery.instance.addListener(_check);
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _shown = TickerMode.valuesOf(context).enabled;
     _ask();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && mounted) setState(_ask);
   }
 
   @override
@@ -156,6 +202,8 @@ class _SceneryBuilderState extends State<SceneryBuilder> {
 
   @override
   void dispose() {
+    _later?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
     Scenery.instance.removeListener(_check);
     super.dispose();
   }
@@ -165,14 +213,19 @@ class _SceneryBuilderState extends State<SceneryBuilder> {
 }
 
 /// Mostra [child] surgindo de leve quando [on] (sem animação, aparece direto).
+/// Antes disso ele nem existe, para não ocupar memória.
 class Rise extends StatelessWidget {
   final bool on;
   final Widget child;
   const Rise({super.key, required this.on, required this.child});
 
   @override
-  Widget build(BuildContext context) =>
-      AnimatedOpacity(opacity: on ? 1 : 0, duration: Duration(milliseconds: motionOn(context) ? 320 : 0), curve: Curves.easeOut, child: child);
+  Widget build(BuildContext context) => AnimatedOpacity(
+        opacity: on ? 1 : 0,
+        duration: Duration(milliseconds: on && motionOn(context) ? 320 : 0),
+        curve: Curves.easeOut,
+        child: on ? child : const SizedBox.expand(),
+      );
 }
 
 // ---------------------------------------------------------------------------

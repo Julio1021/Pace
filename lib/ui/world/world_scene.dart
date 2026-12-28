@@ -6,6 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
 import '../widgets/pace_ui.dart';
+import 'birds.dart';
+import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
 
@@ -167,8 +169,8 @@ class _SceneClockState extends State<SceneClock> with SingleTickerProviderStateM
   Widget build(BuildContext context) => widget.builder(context, _sec);
 }
 
-/// Parte viva do céu: [back] fica atrás das casas e das árvores (nuvens,
-/// estrelas, aves); [front], na frente de tudo (chuva, neblina, vaga-lumes).
+/// Parte viva do céu: [back] fica atrás da paisagem (nuvens, estrelas, aves);
+/// [front], na frente de tudo (chuva, neblina, vaga-lumes).
 enum SkyPart { all, back, front }
 
 /// Camada viva sobre o cenário parado: nuvens, estrelas, aves, chuva.
@@ -177,17 +179,23 @@ class LivingSky extends StatelessWidget {
   final double horizon;
   final bool running;
 
-  /// Bando de aves: desligado onde há texto na faixa em que ele passa.
+  /// Revoadas: desligadas onde há texto na faixa em que elas passam.
   final bool birds;
   final SkyPart part;
-  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true, this.part = SkyPart.all});
+
+  /// Onde termina o texto sobre o céu: nuvens e aves ficam abaixo disso.
+  final double? top;
+  const LivingSky({super.key, required this.info, required this.horizon, this.running = true, this.birds = true, this.part = SkyPart.all, this.top});
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
-        child: SceneClock(
-          running: running,
-          builder: (context, sec) => RepaintBoundary(
-            child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, part, sec)),
+        child: SceneryBuilder(
+          names: [...Scenery.clouds, if (info.overcast > 0.25) 'manto'],
+          builder: (context, ready) => SceneClock(
+            running: running,
+            builder: (context, sec) => RepaintBoundary(
+              child: CustomPaint(size: Size.infinite, painter: _LivingPainter(info, horizon, birds, part, top, ready, sec)),
+            ),
           ),
         ),
       );
@@ -196,18 +204,20 @@ class LivingSky extends StatelessWidget {
 class _LivingPainter extends CustomPainter {
   final SkyInfo info;
   final double horizon;
-  final bool birds;
+  final bool birds, ready;
   final SkyPart part;
+  final double? top;
   final ValueListenable<double> sec;
-  _LivingPainter(this.info, this.horizon, this.birds, this.part, this.sec) : super(repaint: sec);
+  _LivingPainter(this.info, this.horizon, this.birds, this.part, this.top, this.ready, this.sec) : super(repaint: sec);
 
   @override
   void paint(Canvas canvas, Size size) {
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     if (part != SkyPart.front) {
-      paintClouds(canvas, size, horizon, info, sec.value);
-      paintSkyLife(canvas, size, horizon, info, sec.value, birds: birds);
+      paintSkyLife(canvas, size, horizon, info, sec.value);
+      if (ready) paintClouds(canvas, size, horizon, info, sec.value, top: top);
+      if (birds) paintFlocks(canvas, size, info, sec.value, top: top ?? horizon * 0.34, bottom: horizon * 0.86);
     }
     if (part != SkyPart.back) {
       paintFireflies(canvas, size, horizon, info, sec.value);
@@ -217,7 +227,7 @@ class _LivingPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon || o.birds != birds || o.part != part;
+  bool shouldRepaint(_LivingPainter o) => o.info.look != info.look || o.info.moment != info.moment || o.info.weather != info.weather || o.horizon != horizon || o.birds != birds || o.part != part || o.top != top || o.ready != ready;
 }
 
 /// Chave de repintura do céu: muda a cada 5 minutos ou com o clima.

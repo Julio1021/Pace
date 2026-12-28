@@ -8,6 +8,15 @@ import 'brush.dart';
 import 'noise.dart';
 import 'scenery.dart';
 import 'sky.dart';
+import 'world_paint.dart';
+
+/// Serra e mata ao longe, com o horizonte em [yH]: para cenas sem a trilha. Sem
+/// a imagem, desenha a serra simples.
+void paintRange(Canvas g, Size s, double yH, SkyInfo sky, {double shift = 150}) {
+  if (sky.lights.every((l) => Scenery.instance['fundo_${l.$1}'] == null)) return paintSerra(g, s, yH, sky);
+  final k = s.width / 360;
+  paintPlace(g, sky, 'fundo', Rect.fromLTWH(-shift * k, yH - 160 * k, 750 * k, 172.5 * k));
+}
 
 /// A trilha do lago vista de lado: placa da entrada, ipês, capivaras, a pontinha
 /// do riacho, as palmeiras da chegada e o mirante. É uma pintura em três faixas
@@ -39,7 +48,7 @@ abstract final class Trail {
   }
 
   /// Imagens do trecho entre [cam] e [cam] + [w].
-  static List<String> places(double cam, double w) => ['fundo', 'campo', for (final i in _seen(cam, w)) 'trilha$i'];
+  static List<String> places(double cam, double w) => ['fundo', 'campo', for (final i in _seen(cam, w)) ...['trilha$i', 'frente$i']];
 
   /// Serra e campo.
   static void paintBack(Canvas g, SkyInfo sky, double cam) {
@@ -116,5 +125,14 @@ abstract final class Trail {
     }
     k.g.restore();
     k.text(label, x + 1, -112.5, wideStyle(17, color: Colors.white).copyWith(letterSpacing: 2));
+  }
+}
+
+/// Quadriculado de chegada, em [cols] × [rows] casas de lado [q].
+void paintChecker(Canvas g, Offset at, double q, int cols, int rows) {
+  for (var i = 0; i < cols; i++) {
+    for (var r = 0; r < rows; r++) {
+      g.drawRect(Rect.fromLTWH(at.dx + i * q, at.dy + r * q, q, q), Paint()..color = (i + r).isOdd ? Colors.white : PaceColors.ink);
+    }
   }
 }
