@@ -90,7 +90,8 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (!app.profile.isComplete) return const OnboardingScreen();
     return Stack(
       children: [
-        const HomeShell(),
+        // O Início espera o recado terminar: aí o Guará sai correndo.
+        TickerMode(enabled: !app.showIntroNow, child: const HomeShell()),
         if (app.showIntroNow) IntroOverlay(onDone: app.introShown),
       ],
     );

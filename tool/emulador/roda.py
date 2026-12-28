@@ -728,7 +728,8 @@ class Cena:
         """As paisagens abrem, fecham durante o treino e voltam depois dele."""
         self.prepara()
         # Aqui as animações ficam ligadas: é a água e as aves que interessam.
-        sh("settings put global animator_duration_scale 1")
+        for a in ("transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 1")
         sh(f"am force-stop {PKG}")
         self.abre()
         self.situ(tries=60, wait=1)
@@ -742,7 +743,9 @@ class Cena:
         time.sleep(1.6)
         self.foto("revoada")
         self.toca_parte("Correr")
-        time.sleep(8)
+        time.sleep(6)
+        # Sem sinal, "Iniciar" pergunta antes: espera o GPS ficar bom.
+        self.mede("gps_bom_s", self.ate(lambda: re.search("GPS (ótimo|bom)", self.arvore()), 90, 2))
         self.foto("correr")
         self.mede("memoria_no_correr_mb", self.memoria())
         self.toca_parte("Iniciar corrida")

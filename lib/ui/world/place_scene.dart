@@ -106,7 +106,7 @@ class _Shade extends CustomPainter {
     final h = clear + 44, c = mixC(top, const Color(0xFF04141C), 0.35);
     g.drawRect(
       Rect.fromLTWH(0, 0, s.width, h),
-      Paint()..shader = ui.Gradient.linear(Offset.zero, Offset(0, h), [c.withValues(alpha: 0.42), c.withValues(alpha: 0.34), c.withValues(alpha: 0)], const [0, 0.62, 1]),
+      Paint()..shader = ui.Gradient.linear(Offset(0, h * 0.50), Offset(0, h), [c.withValues(alpha: 0.40), c.withValues(alpha: 0)]),
     );
   }
 

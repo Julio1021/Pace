@@ -13,10 +13,30 @@ import 'sky.dart';
 
 Color mixC(Color a, Color b, double t) => Color.lerp(a, b, t.clamp(0.0, 1.0))!;
 
-Shader _vertical(double y0, double y1, List<Color> c, [List<double>? stops]) =>
-    ui.Gradient.linear(Offset(0, y0), Offset(0, y1), c, stops);
+// Todo degradê daqui tem só duas cores. Com mais, o desenhista novo do Flutter
+// (Impeller) risca uma linha fina em cada cor do meio; o resultado de várias
+// cores sai de camadas somadas.
 
-Shader _halo(Offset c, double r, List<Color> colors, [List<double>? stops]) => ui.Gradient.radial(c, math.max(r, 0.01), colors, stops);
+Shader _vertical(double y0, double y1, Color a, Color b, [TileMode mode = TileMode.clamp]) => ui.Gradient.linear(Offset(0, y0), Offset(0, y1), [a, b], null, mode);
+
+/// De [col] com força [a], no centro, até nada em [r].
+Shader _cone(Offset c, double r, Color col, double a) => ui.Gradient.radial(c, math.max(r, 0.01), [col.withValues(alpha: a.clamp(0.0, 1.0)), col.withValues(alpha: 0)]);
+
+/// Degradê opaco de cima para baixo com várias cores ([y] diz a altura de cada
+/// uma): cada faixa cobre o resto da anterior.
+void _bands(Canvas g, Rect area, List<double> y, List<Color> c) {
+  for (var i = 0; i < c.length - 1; i++) {
+    g.drawRect(Rect.fromLTRB(area.left, i == 0 ? area.top : y[i], area.right, area.bottom), Paint()..shader = _vertical(y[i], y[i + 1], c[i], c[i + 1]));
+  }
+}
+
+/// Clarão redondo que cai depressa perto do centro e devagar longe dele.
+void _glow(Canvas g, Rect area, Offset c, double r, Color col, double power) {
+  for (final (size, share) in const [(1.0, 0.24), (0.45, 0.40), (0.16, 0.36)]) {
+    final a = 1 - math.pow(1 - power.clamp(0.0, 0.98), share).toDouble();
+    g.drawRect(Rect.fromCircle(center: c, radius: r * size).intersect(area), Paint()..shader = _cone(c, r * size, col, a));
+  }
+}
 
 /// Céu, brilho do sol ou da lua e estrelas paradas. [yH] é o horizonte.
 /// [weight] escurece o alto do céu, para dar apoio a um texto longo.
@@ -24,17 +44,12 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body, double w
   final l = info.look;
   final w = s.width;
   final area = Rect.fromLTWH(0, 0, w, yH + 40);
-  g.drawRect(
-    Offset.zero & s,
-    Paint()..shader = _vertical(0, yH + 8, [l.top, mixC(l.top, l.mid, 0.16), l.mid, l.low], const [0, 0.22, 0.62, 1]),
-  );
+  final h = yH + 8;
+  _bands(g, Offset.zero & s, [0, h * 0.22, h * 0.62, h], [l.top, mixC(l.top, l.mid, 0.16), l.mid, l.low]);
 
   if (weight > 0) {
     final deep = mixC(l.top, const Color(0xFF04141C), 0.55);
-    g.drawRect(
-      Rect.fromLTWH(0, 0, w, yH),
-      Paint()..shader = _vertical(0, yH, [deep.withValues(alpha: weight), deep.withValues(alpha: weight * 0.66), deep.withValues(alpha: 0)], const [0, 0.55, 0.95]),
-    );
+    g.drawRect(Rect.fromLTWH(0, 0, w, yH), Paint()..shader = _vertical(yH * 0.26, yH * 0.98, deep.withValues(alpha: weight), deep.withValues(alpha: 0)));
   }
 
   final clear = (1 - info.overcast * 1.05).clamp(0.0, 1.0);
@@ -69,35 +84,26 @@ void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body, double w
   if (twilight) {
     // O sol ainda não nasceu (ou já se pôs): só o clarão atrás da Serra.
     final c = Offset(info.moment == SkyMoment.aurora ? w * 0.72 : w * 0.28, yH);
-    g.drawRect(area, Paint()..shader = _halo(c, w * 0.8, [l.sun.withValues(alpha: 0.55 * l.glow), l.sun.withValues(alpha: 0)]));
+    g.drawRect(area, Paint()..shader = _cone(c, w * 0.8, l.sun, 0.55 * l.glow));
   }
 
   final sun = info.sunUp;
   final power = (sun ? l.glow : 0.28) * math.max(clear, 0.12);
   final tone = sun ? l.sun : const Color(0xFFEAF1E2);
-  final r = w * (sun ? 0.72 : 0.36);
-  g.drawRect(
-    area,
-    Paint()
-      ..shader = _halo(
-        at,
-        r,
-        [tone.withValues(alpha: power), tone.withValues(alpha: power * 0.46), tone.withValues(alpha: power * 0.13), tone.withValues(alpha: 0)],
-        const [0, 0.16, 0.45, 1],
-      ),
-  );
+  _glow(g, area, at, w * (sun ? 0.72 : 0.36), tone, power);
   final disc = (1 - info.overcast * 1.5).clamp(0.0, 1.0);
   if (disc > 0.05) {
     if (sun) {
       // Miolo que estoura e coroa que se desfaz: sem contorno, como a olho nu.
       final hot = info.weather?.hot ?? false, q = w * (hot ? 0.150 : 0.130);
-      final core = mixC(l.sun, Colors.white, 0.72);
+      g.drawRect(Rect.fromCircle(center: at, radius: q), Paint()..shader = _cone(at, q, l.sun, disc * 0.34));
+      g.drawRect(Rect.fromCircle(center: at, radius: q * 0.62), Paint()..shader = _cone(at, q * 0.62, mixC(l.sun, Colors.white, 0.35), disc * 0.70));
       g.drawCircle(
         at,
-        q,
+        q * 0.305,
         Paint()
-          ..shader = _halo(at, q, [core.withValues(alpha: disc), core.withValues(alpha: disc), mixC(l.sun, Colors.white, 0.35).withValues(alpha: disc * 0.42), l.sun.withValues(alpha: disc * 0.13), l.sun.withValues(alpha: 0)],
-              const [0, 0.27, 0.36, 0.62, 1]),
+          ..color = mixC(l.sun, Colors.white, 0.72).withValues(alpha: disc)
+          ..maskFilter = MaskFilter.blur(BlurStyle.normal, q * 0.035),
       );
     } else {
       _moon(g, at, w * 0.046, info, disc);
@@ -155,11 +161,7 @@ void _softOval(Canvas g, Offset c, double w, double h, Color col, double alpha) 
   g.save();
   g.translate(c.dx, c.dy);
   g.scale(w / 2, h / 2);
-  g.drawCircle(
-    Offset.zero,
-    1,
-    Paint()..shader = _halo(Offset.zero, 1, [col.withValues(alpha: alpha), col.withValues(alpha: alpha * 0.45), col.withValues(alpha: 0)], const [0, 0.5, 1]),
-  );
+  g.drawRect(const Rect.fromLTRB(-1, -1, 1, 1), Paint()..shader = _cone(Offset.zero, 1, col, alpha * 0.96));
   g.restore();
 }
 
@@ -316,12 +318,10 @@ void paintWeather(Canvas g, Size s, double yH, SkyInfo info, double t) {
   final w = s.width, h = s.height;
   if (info.fog > 0) {
     // A névoa apaga o que está longe e vai rareando até perto de quem olha.
-    final mist = mixC(const Color(0xFFEFF5F4), info.look.low, 0.20 + 0.55 * info.look.night), y0 = yH * 0.60, y1 = yH + (h - yH) * 0.55;
+    final mist = mixC(const Color(0xFFEFF5F4), info.look.low, 0.20 + 0.55 * info.look.night), y0 = yH * 0.98, reach = math.min(yH * 0.42, (h - yH) * 0.62);
     g.drawRect(
-      Rect.fromLTRB(0, y0, w, y1),
-      Paint()
-        ..shader = _vertical(y0, y1, [mist.withValues(alpha: 0), mist.withValues(alpha: 0.60 * info.fog), mist.withValues(alpha: 0.66 * info.fog), mist.withValues(alpha: 0)],
-            [0, (yH - y0) / (y1 - y0) * 0.72, (yH - y0) / (y1 - y0) * 1.10, 1]),
+      Rect.fromLTRB(0, y0 - reach, w, y0 + reach),
+      Paint()..shader = _vertical(y0, y0 + reach, mist.withValues(alpha: 0.74 * info.fog), mist.withValues(alpha: 0), TileMode.mirror),
     );
     for (var i = 0; i < 6; i++) {
       final span = w * 2.2, cw = w * (0.9 + 0.5 * hash01(i + 15));

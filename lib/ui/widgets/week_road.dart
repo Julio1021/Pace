@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -93,7 +94,11 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
         _birds.takeOff(Offset(l.width * (_rest > 190 ? 0.16 : 0.86), l.ground + Trail.shore * l.unit));
       }
     });
-  late final Ticker _ticker = createTicker((d) => _sec.value = d.inMicroseconds / 1e6);
+  // Parado, 30 quadros por segundo bastam (e poupam bateria).
+  late final Ticker _ticker = createTicker((d) {
+    final s = d.inMicroseconds / 1e6;
+    if (_run.isAnimating || s < _sec.value || s - _sec.value >= 0.030) _sec.value = s;
+  });
   final _sec = ValueNotifier<double>(0);
   final _birds = FlockCall();
   double _from = 0;
@@ -118,7 +123,8 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
       return;
     }
     if (!_ticker.isActive) _ticker.start();
-    if (!_started) {
+    // Com o recado da abertura por cima, a corrida espera ele sair.
+    if (!_started && TickerMode.valuesOf(context).enabled) {
       _started = true;
       unawaited(_open());
     }
@@ -146,10 +152,10 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
   }
 
   @override
-  void didUpdateWidget(WeekRoad old) {
-    super.didUpdateWidget(old);
-    if ((old.km - widget.km).abs() > 1e-6 || old.goalKm != widget.goalKm) {
-      motionOn(context) ? _play(old.km) : _run.value = 1;
+  void didUpdateWidget(WeekRoad oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if ((oldWidget.km - widget.km).abs() > 1e-6 || oldWidget.goalKm != widget.goalKm) {
+      motionOn(context) ? _play(oldWidget.km) : _run.value = 1;
     }
   }
 
@@ -357,15 +363,14 @@ class _LanePainter extends CustomPainter {
     )..layout();
     final fit = math.min(1.0, (_end - _start) / (num.width + 9 + cap.width));
     final deep = mixC(w.sky.look.water, const Color(0xFF02090C), 0.45);
-    final shade = Rect.fromLTRB(_start - 74, 58, _start + (num.width + 9 + cap.width) * fit + 70, 156);
+    final shade = Rect.fromLTRB(_start - 92, 50, _start + (num.width + 9 + cap.width) * fit + 88, 164);
     g.save();
     g.translate(shade.center.dx, shade.center.dy);
     g.scale(shade.width / 2, shade.height / 2);
-    g.drawCircle(
-      Offset.zero,
-      1,
-      Paint()..shader = RadialGradient(colors: [deep.withValues(alpha: 0.66), deep.withValues(alpha: 0.50), deep.withValues(alpha: 0)], stops: const [0, 0.52, 1]).createShader(Rect.fromCircle(center: Offset.zero, radius: 1)),
-    );
+    // Duas camadas somadas: cheia no meio, sem borda.
+    for (final (r, a) in const [(1.0, 0.56), (0.80, 0.42)]) {
+      g.drawRect(const Rect.fromLTRB(-1, -1, 1, 1), Paint()..shader = ui.Gradient.radial(Offset.zero, r, [deep.withValues(alpha: a), deep.withValues(alpha: 0)]));
+    }
     g.restore();
     g.save();
     g.translate(_start - 4, 126);
@@ -408,8 +413,7 @@ class _LanePainter extends CustomPainter {
     g.drawPath(
       leaf,
       Paint()
-        ..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [mixC(on, Colors.white, 0.35), on, mixC(on, const Color(0xFF0A5A41), beyond ? 0.20 : 0.42)], stops: const [0, 0.35, 1])
-            .createShader(r),
+        ..shader = ui.Gradient.linear(r.topCenter, r.bottomCenter, [mixC(on, Colors.white, 0.26), mixC(on, const Color(0xFF0A5A41), beyond ? 0.18 : 0.38)]),
     );
     if (r.width > 9) {
       final vein = Paint()

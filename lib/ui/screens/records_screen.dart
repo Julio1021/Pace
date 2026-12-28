@@ -215,7 +215,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
   }
 }
 
-/// Pés do painel, da base dele até a calçada.
+/// Pés do painel, da base dele até a trilha.
 class _PostsPainter extends CustomPainter {
   final double top, foot;
   _PostsPainter(this.top, this.foot);

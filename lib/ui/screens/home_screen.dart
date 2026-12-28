@@ -26,9 +26,9 @@ import 'import_screen.dart';
 import 'plans_screen.dart';
 import 'year_review_screen.dart';
 
-/// Início: o bairro na hora de agora, com a semana virando um caminho da porta
-/// de casa até a chegada; por baixo, uma folha com a semana, o mês e o último
-/// treino.
+/// Início: a trilha do lago na hora de agora, com a semana virando um caminho da
+/// placa da entrada até a chegada; por baixo, uma folha com a semana, o mês e o
+/// último treino.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 

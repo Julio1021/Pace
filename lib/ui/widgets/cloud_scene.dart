@@ -112,10 +112,9 @@ class _CloudPainter extends CustomPainter {
       p,
       Paint()
         ..shader = ui.Gradient.linear(
-          Offset(0, s.height * 0.05),
+          Offset(0, s.height * 0.62),
           Offset(0, s.height),
-          [Colors.white, Colors.white, under],
-          const [0, 0.62, 1],
+          [Colors.white, under],
         ),
     );
     // Dobras: a curva de cada floco por dentro.

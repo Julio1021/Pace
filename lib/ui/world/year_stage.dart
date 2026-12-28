@@ -367,7 +367,7 @@ class DayPainter extends CustomPainter {
       final calm = mixC(sky.look.grass, const Color(0xFF05271B), 0.62);
       g.drawRect(
         Rect.fromLTRB(0, y + 24, s.width, s.height),
-        Paint()..shader = ui.Gradient.linear(Offset(0, y + 24), Offset(0, s.height), [calm.withValues(alpha: 0), calm.withValues(alpha: 0.46), calm.withValues(alpha: 0.62)], const [0, 0.45, 1]),
+        Paint()..shader = ui.Gradient.linear(Offset(0, y + 24), Offset(0, s.height), [calm.withValues(alpha: 0), calm.withValues(alpha: 0.70)]),
       );
       return;
     }

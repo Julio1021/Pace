@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
 
@@ -93,26 +94,27 @@ abstract final class Trail {
     }
   }
 
+  /// Tubo inflado: a luz corre numa linha em [at] (0 a 1 na direção [dir]) e cai
+  /// para os lados.
+  static void _tube(Brush k, RRect r, Color dark, Color shine, Offset dir, double at) {
+    final a = r.outerRect.topLeft, size = Offset(r.width * dir.dx, r.height * dir.dy);
+    k.g.drawRRect(r, Paint()..shader = ui.Gradient.linear(a + size * at, a + size, [k.t(shine), k.t(dark)], null, TileMode.mirror));
+  }
+
   /// Pórtico inflável com o quadriculado e o nome.
   static void paintArch(Brush k, double x, String label) {
-    const c = Color(0xFF0C9A72), shine = Color(0xFF35C89B);
+    const dark = Color(0xFF07694D), shine = Color(0xFF35C89B);
     for (final d in const [-1.0, 1.0]) {
       final q = x + d * 62;
       k.shade(q - 18, 24, 36, 7, 0.34);
       final col = RRect.fromRectAndRadius(Rect.fromLTWH(q - 8, -104, 16, 131), const Radius.circular(7));
-      k.g.drawRRect(
-        col,
-        Paint()..shader = LinearGradient(colors: [k.t(const Color(0xFF087556)), k.t(shine), k.t(c), k.t(const Color(0xFF07664B))], stops: const [0, 0.30, 0.62, 1]).createShader(col.outerRect),
-      );
+      _tube(k, col, dark, shine, const Offset(1, 0), 0.32);
       for (final y in const [-70.0, -36.0, -2.0]) {
         k.rect(q - 8, y, 16, 1.2, const Color(0x33021A12));
       }
     }
     final band = RRect.fromRectAndRadius(Rect.fromLTWH(x - 76, -128, 152, 36), const Radius.circular(9));
-    k.g.drawRRect(
-      band,
-      Paint()..shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [k.t(shine), k.t(c), k.t(const Color(0xFF07694D))], stops: const [0, 0.35, 1]).createShader(band.outerRect),
-    );
+    _tube(k, band, dark, shine, const Offset(0, 1), 0.10);
     k.g.save();
     k.g.clipRRect(band);
     for (var i = 0; i < 26; i++) {

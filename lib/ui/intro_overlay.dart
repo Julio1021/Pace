@@ -23,16 +23,17 @@ GuaraPose _pose(GuaraPoseHint h) => switch (h) {
     };
 
 /// Abertura: o Guará chega de um jeito diferente a cada vez (correndo, de
-/// paraquedas, aos pulos, espiando por trás do papel), cada vez num canto do
-/// bairro, e dá o recado do momento sob o céu de agora. Fica o tempo de ler com calma (a
-/// faixa mostra o tempo); um toque fecha e a paisagem já é a do Início.
+/// paraquedas, aos pulos, espiando por trás do papel), cada vez num canto da
+/// trilha do lago, e dá o recado do momento sob o céu de agora. Fica o tempo de
+/// ler com calma (a faixa mostra o tempo); um toque fecha e a paisagem já é a do
+/// Início.
 class IntroOverlay extends StatefulWidget {
   final VoidCallback onDone;
 
   /// Para prints/testes: usa este recado em vez de sortear.
   final IntroMessage? message;
 
-  /// Ponto do bairro (null = sorteia um lugar).
+  /// Ponto da trilha (null = sorteia um lugar).
   final double? spot;
   const IntroOverlay({super.key, required this.onDone, this.message, this.spot});
 
