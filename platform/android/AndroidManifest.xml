@@ -2,12 +2,17 @@
     <!-- GPS da corrida e serviço em primeiro plano (continua com a tela bloqueada) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- "O tempo todo": sem ela o Android não devolve o GPS a uma gravação que ele mesmo encerrou. -->
+    <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <!-- Alarme de segurança: religa a gravação em cerca de um minuto se ela for encerrada. -->
+    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
+    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Mapas (OpenStreetMap) -->
@@ -46,8 +51,11 @@
             </intent-filter>
         </activity>
         <receiver android:name=".RunActionReceiver" android:exported="false" />
-        <!-- GPS da corrida: serviço em primeiro plano que segue gravando com a tela apagada. -->
-        <service android:name=".TrackService" android:exported="false" android:foregroundServiceType="location" />
+        <!-- Gravador do treino, num processo só dele: segue gravando mesmo se o app fechar ou travar. -->
+        <service android:name=".TrackService" android:exported="false" android:process=":gps" android:foregroundServiceType="location" />
+        <receiver android:name=".ReviveReceiver" android:exported="false" android:process=":gps" />
+        <!-- Mantém o app (voz e contas) vivo enquanto o gravador trabalha. -->
+        <service android:name=".EngineService" android:exported="false" />
         <!-- Widget da tela inicial (meta da semana e botão Correr). -->
         <receiver android:name=".PaceWidget" android:exported="false" android:label="PACE">
             <intent-filter>
@@ -66,6 +74,8 @@
     </application>
 
     <queries>
+        <!-- Gerenciador da MediaTek que encerra apps: só para avisar e abrir a tela dele. -->
+        <package android:name="com.mediatek.duraspeed" />
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
         </intent>
