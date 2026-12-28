@@ -796,6 +796,8 @@ class Cena:
         self.toca_parte("Salvar como está")
         time.sleep(8)
         self.foto("nova-salvo")
+        sh("input keyevent 4")  # salvar abre o resumo do treino
+        time.sleep(2)
         self.toca_parte("Histórico")
         time.sleep(4)
         self.foto("nova-historico")
