@@ -217,7 +217,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           resizeToAvoidBottomInset: false,
           backgroundColor: PaceColors.bgLight,
           body: LayoutBuilder(builder: (context, c) {
-            // A rua termina onde o papel começa; se o papel cresce (ou o
+            // A trilha termina onde o papel começa; se o papel cresce (ou o
             // teclado sobe), a paisagem sobe junto.
             final anchor = c.maxHeight - 190;
             return Stack(
@@ -229,7 +229,15 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                     children: [
                       LayoutId(
                         id: 'scene',
-                        child: JourneyScene(sky: sky, stop: _page, stops: _last, pose: _pose, anchor: anchor),
+                        child: JourneyScene(
+                          sky: sky,
+                          stop: _page,
+                          stops: _last,
+                          pose: _pose,
+                          anchor: anchor,
+                          // O nome do app, mais o quanto a cena sobe com o papel da largada.
+                          clear: _page == 0 ? pad.top + 275 : 0,
+                        ),
                       ),
                       LayoutId(
                         id: 'sheet',

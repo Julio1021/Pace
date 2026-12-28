@@ -4,6 +4,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../world/place_scene.dart';
+import '../world/scenery.dart';
 import '../world/sky.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
@@ -35,15 +37,19 @@ class CloudScene extends StatelessWidget {
         return Stack(
           children: [
             Positioned.fill(
-              child: StillScene(
-                sceneKey: (skyKey(sky), horizon.round()),
-                paint: (g, s) {
-                  paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
-                  paintSerra(g, s, horizon, sky);
-                },
+              child: SceneryBuilder(
+                names: scenesFor(sky, const ['gramado']),
+                builder: (context, ready) => StillScene(
+                  sceneKey: (skyKey(sky), horizon.round(), ready),
+                  paint: (g, s) {
+                    paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
+                    if (ready) paintLawn(g, s, sky, horizon);
+                  },
+                ),
               ),
             ),
-            Positioned.fill(child: LivingSky(info: sky, horizon: horizon)),
+            // A nuvem do backup é a única grande no céu.
+            Positioned.fill(child: LivingSky(info: sky, horizon: horizon, puffs: false)),
             Positioned.fill(
               child: SceneClock(
                 builder: (context, sec) => AnimatedBuilder(
@@ -106,10 +112,9 @@ class _CloudPainter extends CustomPainter {
       p,
       Paint()
         ..shader = ui.Gradient.linear(
-          Offset(0, s.height * 0.05),
+          Offset(0, s.height * 0.62),
           Offset(0, s.height),
-          [Colors.white, Colors.white, under],
-          const [0, 0.62, 1],
+          [Colors.white, under],
         ),
     );
     // Dobras: a curva de cada floco por dentro.

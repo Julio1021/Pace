@@ -57,8 +57,8 @@ class SkyLook {
   /// Serra dos anos (Evolução): o ano mais antigo e o mais novo.
   final Color far, near;
 
-  /// Gramado e um tom mais claro dele.
-  final Color grass, grass2;
+  /// Gramado.
+  final Color grass;
 
   /// Névoa, nuvens e luz rasante.
   final Color mist;
@@ -67,11 +67,14 @@ class SkyLook {
   /// 0 = dia, 1 = noite (estrelas).
   final double night;
 
-  /// Postes e janelas acesos.
-  final double lights;
-
-  /// Luz da hora sobre as cores do bairro (branco = pleno dia).
+  /// Luz da hora sobre o que é desenhado na cena (branco = pleno dia).
   final Color light;
+
+  /// Lago: a cor funda e o brilho das ondas (o alfa é a força).
+  final Color water, glint;
+
+  /// Nuvens: o lado do sol e o lado da sombra.
+  final Color cloudLit, cloudShade;
 
   const SkyLook({
     required this.top,
@@ -83,13 +86,18 @@ class SkyLook {
     required this.far,
     required this.near,
     required this.grass,
-    required this.grass2,
     required this.mist,
     required this.cloud,
     required this.night,
-    required this.lights,
     required this.light,
+    required this.water,
+    required this.glint,
+    required this.cloudLit,
+    required this.cloudShade,
   });
+
+  /// Luz da hora sobre quem corre: ele acompanha a cena sem apagar.
+  Color get onBody => Color.lerp(const Color(0xFFFFFFFF), light, 0.48)!;
 
   static SkyLook lerp(SkyLook a, SkyLook b, double t) {
     Color c(Color x, Color y) => Color.lerp(x, y, t)!;
@@ -104,12 +112,14 @@ class SkyLook {
       far: c(a.far, b.far),
       near: c(a.near, b.near),
       grass: c(a.grass, b.grass),
-      grass2: c(a.grass2, b.grass2),
       mist: c(a.mist, b.mist),
       cloud: d(a.cloud, b.cloud),
       night: d(a.night, b.night),
-      lights: d(a.lights, b.lights),
       light: c(a.light, b.light),
+      water: c(a.water, b.water),
+      glint: c(a.glint, b.glint),
+      cloudLit: c(a.cloudLit, b.cloudLit),
+      cloudShade: c(a.cloudShade, b.cloudShade),
     );
   }
 
@@ -118,43 +128,49 @@ class SkyLook {
       top: Color(0xFF07111D), mid: Color(0xFF0F2A3C), low: Color(0xFF2A5667),
       sun: Color(0xFFEAF1E2), glow: 0.28,
       ridge: Color(0xFF0E2531), far: Color(0xFF4A7482), near: Color(0xFF0A2329),
-      grass: Color(0xFF164A3F), grass2: Color(0xFF1B5548),
-      mist: Color(0xFF4D8089), cloud: 0.10, night: 1, lights: 1, light: Color(0xFF6180A8),
+      grass: Color(0xFF164A3F),
+      mist: Color(0xFF4D8089), cloud: 0.10, night: 1, light: Color(0xFF6180A8),
+      water: Color(0xFF071A26), glint: Color(0x66A9CBE0), cloudLit: Color(0xFF55708A), cloudShade: Color(0xFF152736),
     ),
     SkyMoment.aurora: SkyLook(
       top: Color(0xFF28406F), mid: Color(0xFFA8748F), low: Color(0xFFF7B98C),
       sun: Color(0xFFFFB26B), glow: 0.8,
       ridge: Color(0xFF2F4468), far: Color(0xFFBE8F94), near: Color(0xFF22324F),
-      grass: Color(0xFF2F7463), grass2: Color(0xFF37806D),
-      mist: Color(0xFFF0B79B), cloud: 0.40, night: 0.45, lights: 0.6, light: Color(0xFFBDA8CC),
+      grass: Color(0xFF2F7463),
+      mist: Color(0xFFF0B79B), cloud: 0.40, night: 0.45, light: Color(0xFFBDA8CC),
+      water: Color(0xFF2B2A48), glint: Color(0x80FFC9A6), cloudLit: Color(0xFFF3B9A0), cloudShade: Color(0xFF6A5A86),
     ),
     SkyMoment.sunrise: SkyLook(
       top: Color(0xFF3F74AE), mid: Color(0xFFA4C6D4), low: Color(0xFFFBE0B4),
       sun: Color(0xFFFFE0A0), glow: 0.85,
       ridge: Color(0xFF3E6E8C), far: Color(0xFFA9B4AC), near: Color(0xFF2F6172),
-      grass: Color(0xFF43977A), grass2: Color(0xFF4FA485),
-      mist: Color(0xFFFFF0D6), cloud: 0.44, night: 0, lights: 0, light: Color(0xFFFFF2DB),
+      grass: Color(0xFF43977A),
+      mist: Color(0xFFFFF0D6), cloud: 0.44, night: 0, light: Color(0xFFFFF2DB),
+      water: Color(0xFF24414E), glint: Color(0xB3FFE9BC), cloudLit: Color(0xFFFFF0D2), cloudShade: Color(0xFF9AAABC),
     ),
     SkyMoment.day: SkyLook(
       top: Color(0xFF2B78B8), mid: Color(0xFF7EBCE2), low: Color(0xFFE0F0EC),
       sun: Color(0xFFFFF6D6), glow: 0.7,
       ridge: Color(0xFF35798F), far: Color(0xFF8FB9C1), near: Color(0xFF1F6470),
-      grass: Color(0xFF3FA57F), grass2: Color(0xFF4BB28B),
-      mist: Color(0xFFFFFFFF), cloud: 0.55, night: 0, lights: 0, light: Color(0xFFFFFFFF),
+      grass: Color(0xFF3FA57F),
+      mist: Color(0xFFFFFFFF), cloud: 0.55, night: 0, light: Color(0xFFFFFFFF),
+      water: Color(0xFF0F4650), glint: Color(0xCCFFFFFF), cloudLit: Color(0xFFFFFFFF), cloudShade: Color(0xFFA3BCD3),
     ),
     SkyMoment.sunset: SkyLook(
       top: Color(0xFF3A4684), mid: Color(0xFFC8737C), low: Color(0xFFFFBE85),
       sun: Color(0xFFFFA35C), glow: 0.95,
       ridge: Color(0xFF3F3F6E), far: Color(0xFFCF8F86), near: Color(0xFF3A3560),
-      grass: Color(0xFF3C7A66), grass2: Color(0xFF458672),
-      mist: Color(0xFFF7B595), cloud: 0.50, night: 0.12, lights: 0.25, light: Color(0xFFE6B8B3),
+      grass: Color(0xFF3C7A66),
+      mist: Color(0xFFF7B595), cloud: 0.50, night: 0.12, light: Color(0xFFE6B8B3),
+      water: Color(0xFF38273F), glint: Color(0xB3FFC48E), cloudLit: Color(0xFFFFCDA2), cloudShade: Color(0xFF93668A),
     ),
     SkyMoment.dusk: SkyLook(
       top: Color(0xFF1B2150), mid: Color(0xFF7C4474), low: Color(0xFFF08F6E),
       sun: Color(0xFFFF8A52), glow: 0.75,
       ridge: Color(0xFF2A2A55), far: Color(0xFFB06A78), near: Color(0xFF201F47),
-      grass: Color(0xFF22564C), grass2: Color(0xFF296256),
-      mist: Color(0xFFC97F86), cloud: 0.35, night: 0.7, lights: 0.9, light: Color(0xFF9987B3),
+      grass: Color(0xFF22564C),
+      mist: Color(0xFFC97F86), cloud: 0.35, night: 0.7, light: Color(0xFF9987B3),
+      water: Color(0xFF1F1833), glint: Color(0x73FF9F86), cloudLit: Color(0xFFE08D88), cloudShade: Color(0xFF4B3866),
     ),
   };
 }
@@ -168,7 +184,49 @@ class SkyInfo {
 
   /// Tempo agora (null = sem previsão; o céu fica só pelo horário).
   final WeatherNow? weather;
-  const SkyInfo(this.now, this.sun, this.moment, this.look, [this.weather]);
+
+  /// Entre quais momentos estamos, e quanto já passou de um para o outro.
+  final SkyMoment from, to;
+  final double mix;
+  const SkyInfo(this.now, this.sun, this.moment, this.look, this.from, this.to, this.mix, [this.weather]);
+
+  static const _names = {
+    SkyMoment.night: 'noite',
+    SkyMoment.aurora: 'aurora',
+    SkyMoment.sunrise: 'nascer',
+    SkyMoment.day: 'dia',
+    SkyMoment.sunset: 'por',
+    SkyMoment.dusk: 'anoitecer',
+  };
+
+  /// Imagem de tempo fechado, tingida por [dim] conforme a hora.
+  static const cloudy = 'nublado';
+
+  /// Imagens de paisagem que formam a luz de agora e o peso de cada uma, por
+  /// cima das anteriores (a primeira é a base).
+  List<(String, double)> get lights {
+    final o = (overcast * 1.25).clamp(0.0, 1.0);
+    return [
+      if (o < 0.995) (_names[from]!, 1),
+      if (o < 0.995 && mix > 0.02 && to != from) (_names[to]!, mix),
+      if (o > 0.12) (cloudy, o),
+    ];
+  }
+
+  static const _dims = {
+    SkyMoment.night: Color(0xFF26384C),
+    SkyMoment.aurora: Color(0xFF7F7C9C),
+    SkyMoment.sunrise: Color(0xFFEADFD2),
+    SkyMoment.day: Color(0xFFFFFFFF),
+    SkyMoment.sunset: Color(0xFFC9A9A4),
+    SkyMoment.dusk: Color(0xFF5C5476),
+  };
+
+  /// Quanta luz sobra com o tempo fechado nesta hora.
+  Color get dim {
+    final c = Color.lerp(_dims[from], _dims[to], mix)!;
+    return Color.lerp(c, Color.from(alpha: 1, red: c.r * 0.78, green: c.g * 0.82, blue: c.b * 0.88), rain.clamp(0.0, 1.0))!;
+  }
 
   /// Quanto o céu está fechado (0 limpo … 1 tempestade).
   double get overcast => switch (weather?.kind) {
@@ -202,7 +260,7 @@ class SkyInfo {
   /// Aplica o tempo sobre o céu do horário (a paisagem continua a mesma).
   SkyInfo withWeather(WeatherNow? w) {
     if (w == null) return this;
-    final base = SkyInfo(now, sun, moment, look, w);
+    final base = SkyInfo(now, sun, moment, look, from, to, mix, w);
     final o = base.overcast;
     final wet = w.wet;
     Color grey(Color c, double k) {
@@ -224,15 +282,17 @@ class SkyInfo {
       far: grey(l.far, o * 0.6),
       near: grey(l.near, o * 0.5),
       grass: grey(l.grass, o * 0.32),
-      grass2: grey(l.grass2, o * 0.32),
       mist: Color.lerp(l.mist, wet ? const Color(0xFFAEB8C4) : const Color(0xFFE6EBF0), o * (1 - 0.6 * l.night))!,
       cloud: math.max(l.cloud, o <= 0 ? 0.0 : (0.35 + 0.4 * o) * (1 - 0.55 * l.night)),
       night: l.night,
       // Com o tempo fechado as luzes da rua acendem mesmo de dia.
-      lights: math.max(l.lights, w.wet || w.kind == WeatherKind.fog ? 0.55 : 0.0),
       light: Color.lerp(l.light, Color.from(alpha: 1, red: l.light.r * 0.70, green: l.light.g * 0.76, blue: l.light.b * 0.84), o)!,
+      water: grey(l.water, o * 0.55),
+      glint: l.glint.withValues(alpha: l.glint.a * (1 - 0.7 * o)),
+      cloudLit: grey(l.cloudLit, o * 0.8),
+      cloudShade: grey(l.cloudShade, o * 0.8),
     );
-    return SkyInfo(now, sun, moment, nl, w);
+    return SkyInfo(now, sun, moment, nl, from, to, mix, w);
   }
 
   /// Lugar padrão quando ainda não há corrida com GPS (Vale do Paraíba).
@@ -255,12 +315,14 @@ class SkyInfo {
       (m(ss, 70), SkyMoment.night),
     ];
     var look = SkyLook.looks[SkyMoment.night]!;
+    var from = SkyMoment.night, to = SkyMoment.night, mix = 0.0;
     for (var i = 0; i < keys.length - 1; i++) {
       final a = keys[i], b = keys[i + 1];
       if (!now.isBefore(a.$1) && now.isBefore(b.$1)) {
         final t = now.difference(a.$1).inSeconds / b.$1.difference(a.$1).inSeconds;
         final e = t * t * (3 - 2 * t);
         look = SkyLook.lerp(SkyLook.looks[a.$2]!, SkyLook.looks[b.$2]!, e);
+        (from, to, mix) = (a.$2, b.$2, e);
       }
     }
     SkyMoment moment;
@@ -279,7 +341,7 @@ class SkyInfo {
     } else {
       moment = SkyMoment.night;
     }
-    return SkyInfo(now, s, moment, look);
+    return SkyInfo(now, s, moment, look, from, to, mix);
   }
 
   String get label => switch (moment) {

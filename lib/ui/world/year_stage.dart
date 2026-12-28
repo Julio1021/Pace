@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 import '../../core/theme.dart';
 import '../../domain/year_review.dart';
 import '../../domain/year_story.dart';
-import 'front.dart';
 import 'guara_rig.dart';
-import 'brush.dart';
 import 'noise.dart';
+import 'place_scene.dart';
+import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
 import 'year_range.dart';
@@ -170,7 +170,7 @@ class DaysArt extends YearArt {
     for (var d = 0; d < s.daysInYear; d++) {
       final o = Offset(24 + cell * (d % cols + 0.5), top + cell * (d ~/ cols + 0.5));
       final on = s.days.contains(d) && d <= lit;
-      g.drawCircle(o, cell * (on ? 0.38 : 0.20), Paint()..color = on ? Colors.white : const Color(0x6606201A));
+      g.drawCircle(o, cell * (on ? 0.38 : 0.20), Paint()..color = on ? Colors.white : const Color(0x47FFFFFF));
     }
   }
 }
@@ -332,15 +332,18 @@ class PodiumArt extends YearArt {
   }
 }
 
-/// Céu, serra e gramado num momento do dia, de 0 (antes de clarear) a 1 (noite
-/// fechada): a retrospectiva atravessa um dia inteiro.
+/// O céu (ou, com [land], o gramado à beira do lago) num momento do dia, de 0
+/// (antes de clarear) a 1 (noite fechada): a retrospectiva atravessa um dia
+/// inteiro. As nuvens passam entre os dois.
 class DayPainter extends CustomPainter {
   final Animation<double> day;
   final double horizon;
 
+  final bool land;
+
   /// Estrada em vez de gramado (parte do pedal).
   final bool road;
-  DayPainter(this.day, this.horizon, {this.road = false}) : super(repaint: day);
+  DayPainter(this.day, this.horizon, {this.land = false, this.road = false}) : super(repaint: day);
 
   static SkyInfo skyAt(double p) {
     final sun = SunTimes.of(DateTime(2026, 9, 22), SkyInfo.defaultLat, SkyInfo.defaultLon);
@@ -348,19 +351,32 @@ class DayPainter extends CustomPainter {
     return SkyInfo.at(from.add(Duration(seconds: (to.difference(from).inSeconds * p).round())));
   }
 
+  /// Imagens de [place] nas horas entre os momentos [a] e [b].
+  static List<String> hours(String place, double a, double b) => {
+        for (var p = math.max(0.0, a); p < math.min(1.0, b) + 0.02; p += 0.02) ...scenesFor(skyAt(math.min(p, 1)), [place]),
+      }.toList();
+
   @override
   void paint(Canvas g, Size s) {
     final sky = skyAt(day.value);
     final y = s.height * horizon;
+    if (land) {
+      if (road) return paintFront(g, s, sky, Place.road.image, y);
+      paintLawn(g, s, sky, y);
+      // Perto de quem olha a grama se acalma, para os números lerem bem.
+      final calm = mixC(sky.look.grass, const Color(0xFF05271B), 0.62);
+      g.drawRect(
+        Rect.fromLTRB(0, y + 24, s.width, s.height),
+        Paint()..shader = ui.Gradient.linear(Offset(0, y + 24), Offset(0, s.height), [calm.withValues(alpha: 0), calm.withValues(alpha: 0.70)]),
+      );
+      return;
+    }
     // O sol cruza a tela abaixo do texto, da esquerda para a direita.
     final p = sky.dayProgress.clamp(0.0, 1.0);
     final sun = Offset(s.width * (0.12 + 0.76 * p), y * (1.02 - 0.40 * math.sin(math.pi * p)));
     paintSky(g, s, y, sky, body: sky.sunUp ? sun : null, weight: 0.46);
-    paintSerra(g, s, y, sky);
-    paintField(g, s, y, sky.look);
-    if (road) paintRoadFront(g, s, y, Brush(g, sky.look));
   }
 
   @override
-  bool shouldRepaint(DayPainter o) => o.horizon != horizon || o.road != road;
+  bool shouldRepaint(DayPainter o) => o.horizon != horizon || o.land != land || o.road != road;
 }

@@ -16,6 +16,7 @@ import 'package:pace/services/phone.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/services/speech.dart';
 import 'package:pace/ui/screens/live_run_screen.dart';
+import 'package:pace/ui/world/scenery.dart';
 
 const _port = 8787;
 
@@ -130,6 +131,9 @@ Future<void> main() async {
       case '/celular':
         final p = await PhoneStatus.read();
         return {for (final c in p.checks) c.title: c.ok, 'duraspeed': p.duraSpeed};
+      case '/paisagens':
+        final s = Scenery.instance;
+        return {'mb': s.bytes / 1048576, 'descansando': s.resting, 'agua': s.water != null};
       case '/teste':
         final now = DateTime.now(), min = n('min').round();
         final s = 'teste-${now.millisecondsSinceEpoch}';

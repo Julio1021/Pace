@@ -9,9 +9,10 @@ import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
 import 'ui/widgets/guara.dart';
-import 'ui/world/hood.dart';
-import 'ui/world/hood_scene.dart';
+import 'ui/world/scenery.dart';
 import 'ui/world/sky.dart';
+import 'ui/world/trail.dart';
+import 'ui/world/trail_scene.dart';
 
 class PaceApp extends StatelessWidget {
   const PaceApp({super.key});
@@ -66,8 +67,10 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
-      if (_leftAt == null) context.read<Recorder>().onBackground();
+      final rec = context.read<Recorder>();
+      if (_leftAt == null) rec.onBackground();
       _leftAt ??= DateTime.now();
+      if (rec.isActive) Scenery.instance.rest();
     } else if (state == AppLifecycleState.resumed) {
       if (_leftAt != null) context.read<Recorder>().onForeground();
       final left = _leftAt;
@@ -87,15 +90,16 @@ class _RootGateState extends State<RootGate> with WidgetsBindingObserver {
     if (!app.profile.isComplete) return const OnboardingScreen();
     return Stack(
       children: [
-        const HomeShell(),
+        // O Início espera o recado terminar: aí o Guará sai correndo.
+        TickerMode(enabled: !app.showIntroNow, child: const HomeShell()),
         if (app.showIntroNow) IntroOverlay(onDone: app.introShown),
       ],
     );
   }
 }
 
-/// Abertura enquanto o app carrega: a rua de casa sob o céu de agora e o Guará
-/// já correndo.
+/// Abertura enquanto o app carrega: a trilha do lago sob o céu de agora e o
+/// Guará já correndo.
 class SplashScreen extends StatelessWidget {
   const SplashScreen({super.key});
 
@@ -110,14 +114,21 @@ class SplashScreen extends StatelessWidget {
         return Stack(
           children: [
             Positioned.fill(
-              child: HoodScene(
+              child: TrailScene(
                 sky: sky,
                 horizon: ground - 40 * unit,
                 ground: ground,
                 scale: unit,
-                cam: () => Hood.home - 30,
+                cam: () => Trail.flowers,
                 body: const Offset(0.84, 0.17),
                 weight: 0.46,
+                clear: c.maxHeight * 0.24 + 96,
+                runner: Positioned(
+                  left: 0,
+                  right: 0,
+                  top: ground + Trail.feet * unit + guara * 0.045 - guara * 170 / 160,
+                  child: Center(child: SceneLight(look: sky.look, child: const Guara(pose: GuaraPose.run, size: guara, semanticLabel: 'Carregando'))),
+                ),
               ),
             ),
             Positioned(
@@ -131,12 +142,6 @@ class SplashScreen extends StatelessWidget {
                   const Text('Bora correr?', style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w600)),
                 ],
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              top: ground + Hood.feet * unit + guara * 0.045 - guara * 170 / 160,
-              child: const Center(child: Guara(pose: GuaraPose.run, size: guara, semanticLabel: 'Carregando')),
             ),
           ],
         );

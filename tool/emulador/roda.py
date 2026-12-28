@@ -719,6 +719,62 @@ class Cena:
         self.foto("correndo")
         self.termina(folga=20)
 
+    def memoria(self):
+        """MB do app no Android (PSS total)."""
+        m = re.search(r"TOTAL(?: PSS:)?\s+(\d+)", sh(f"dumpsys meminfo {PKG}", timeout=60))
+        return m and int(m.group(1)) // 1024
+
+    def paisagens(self):
+        """As paisagens abrem, fecham durante o treino e voltam depois dele."""
+        self.prepara()
+        # Aqui as animações ficam ligadas: é a água e as aves que interessam.
+        for a in ("transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 1")
+        sh(f"am force-stop {PKG}")
+        self.abre()
+        self.situ(tries=60, wait=1)
+        time.sleep(12)
+        self.foto("inicio")
+        p = api("/paisagens", tries=5) or {}
+        self.mede("paisagens_no_inicio", p)
+        self.mede("memoria_no_inicio_mb", self.memoria())
+        self.ok("paisagem aberta e água viva", p.get("mb", 0) > 15 and p.get("agua"), p)
+        sh("input tap 860 760")
+        time.sleep(1.6)
+        self.foto("revoada")
+        self.toca_parte("Correr")
+        time.sleep(6)
+        # Sem sinal, "Iniciar" pergunta antes: espera o GPS ficar bom.
+        self.mede("gps_bom_s", self.ate(lambda: re.search("GPS (ótimo|bom)", self.arvore()), 90, 2))
+        self.foto("correr")
+        self.mede("memoria_no_correr_mb", self.memoria())
+        self.toca_parte("Iniciar corrida")
+        time.sleep(2)
+        self.foto("contagem")
+        m = self.ate(lambda: (self.situ() or {}).get("estado") == "running", 40)
+        self.ok("a corrida começou", m is not None, f"em {m} s")
+        self.t0 = time.time() - (m and 0.5 or 0)
+        self.espera(25)
+        self.foto("correndo")
+        p = api("/paisagens", tries=5) or {}
+        self.mede("paisagens_no_treino", p)
+        self.mede("memoria_no_treino_mb", self.memoria())
+        self.ok("paisagens fechadas durante o treino", p.get("descansando") and p.get("mb", 99) < 15, p)
+        sh("input keyevent 3")
+        self.espera(20)
+        self.mede("memoria_ao_fundo_mb", self.memoria())
+        self.abre()
+        time.sleep(3)
+        p = api("/paisagens", tries=5) or {}
+        self.ok("continuam fechadas ao voltar para o treino", p.get("descansando"), p)
+        self.termina(folga=20)
+        sh("input keyevent 4")
+        time.sleep(6)
+        self.foto("volta")
+        p = api("/paisagens", tries=5) or {}
+        self.mede("paisagens_na_volta", p)
+        self.ok("paisagem de volta depois do treino", not p.get("descansando") and p.get("mb", 0) > 15, p)
+
     def banco(self, muda=None):
         """Lê o banco do app (parado). Com [muda], altera e devolve ao celular."""
         d, f = f"/data/data/{PKG}/databases", f"{OUT}/pace.db"

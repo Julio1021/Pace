@@ -18,8 +18,11 @@ import '../../state/app_state.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/settings.dart';
+import '../world/place_scene.dart';
+import '../world/scenery.dart';
 import '../world/sculpture.dart';
 import '../world/sky_now.dart';
+import '../world/trail.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
 import '../world/year_stage.dart';
@@ -101,6 +104,15 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
 
   bool get _last => _i == _parts.length;
   int get _count => _parts.length + 1;
+
+  /// O gramado no dia inteiro, a estrada nas horas em que ela aparece e a serra
+  /// do cartão final.
+  late final List<String> _scenery = [
+    ...DayPainter.hours('gramado', 0, 1),
+    ...DayPainter.hours('fundo', _CardPainter.moment, _CardPainter.moment),
+    for (final (i, p) in _parts.indexed)
+      if (p.road) ...DayPainter.hours(Place.road.image, (i - 1) / (_count - 1), (i + 1) / (_count - 1)),
+  ];
 
   void _next() {
     if (_last) {
@@ -263,6 +275,15 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
 
   // ---------------- Tela ----------------
 
+  Widget _sky(SkyPart part) => Positioned.fill(
+        child: AnimatedBuilder(
+          animation: _day,
+          builder: (context, _) => LayoutBuilder(
+            builder: (context, c) => LivingSky(info: DayPainter.skyAt(_day.value), horizon: c.maxHeight * _horizon, top: c.maxHeight * 0.40, part: part),
+          ),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) {
     final pad = MediaQuery.paddingOf(context);
@@ -274,17 +295,19 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
         backgroundColor: PaceColors.bgDark,
         body: Stack(
           children: [
+            Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: DayPainter(_day, _horizon)))),
+            // Nuvens e aves passam abaixo do texto, atrás da serra.
+            _sky(SkyPart.back),
             Positioned.fill(
-              child: RepaintBoundary(
-                child: CustomPaint(painter: DayPainter(_day, _horizon, road: part?.road ?? false), isComplex: true),
+              child: SceneryBuilder(
+                names: _scenery,
+                builder: (context, ready) => Rise(
+                  on: ready,
+                  child: RepaintBoundary(child: CustomPaint(painter: DayPainter(_day, _horizon, land: true, road: part?.road ?? false), isComplex: true)),
+                ),
               ),
             ),
-            Positioned.fill(
-              child: AnimatedBuilder(
-                animation: _day,
-                builder: (context, _) => LayoutBuilder(builder: (context, c) => LivingSky(info: DayPainter.skyAt(_day.value), horizon: c.maxHeight * _horizon)),
-              ),
-            ),
+            _sky(SkyPart.front),
             if (part != null)
               Positioned.fill(
                 child: AnimatedSwitcher(
@@ -579,15 +602,17 @@ class _ShareCard extends StatelessWidget {
 
 /// Fundo do cartão: céu do fim de tarde e a montanha do ano.
 class _CardPainter extends CustomPainter {
+  /// Hora do dia do cartão: o sol acabou de se pôr.
+  static const moment = 0.89;
   final YearStory s;
   _CardPainter(this.s);
 
   @override
   void paint(Canvas g, Size z) {
-    final sky = DayPainter.skyAt(0.89);
+    final sky = DayPainter.skyAt(moment);
     paintSky(g, z, z.height * 0.70, sky);
-    paintClouds(g, z, z.height * 0.70, sky, 6.5);
-    paintSerra(g, z, z.height * 0.70, sky);
+    paintClouds(g, z, z.height * 0.70, sky, 6.5, top: z.height * 0.33);
+    paintRange(g, z, z.height * 0.70, sky);
     final base = z.height * 0.735;
     YearPeak(s, width: z.width, base: base, bottom: z.height, amp: 158).paint(g, base, 158);
     g.drawRect(Rect.fromLTWH(0, base, z.width, z.height - base), Paint()..color = const Color(0xFF0B5B43));

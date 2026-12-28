@@ -27,6 +27,7 @@ import 'package:pace/ui/widgets/achievement_widgets.dart';
 import 'package:pace/ui/widgets/medal_rack.dart';
 import 'package:pace/ui/widgets/route_widgets.dart';
 import 'package:pace/ui/widgets/share_card.dart';
+import 'package:pace/ui/world/scenery.dart';
 import 'package:provider/provider.dart';
 
 import 'helpers.dart';
@@ -75,6 +76,7 @@ Widget _host(Widget home) => MultiProvider(
 /// Deixa o tempo passar, quadro a quadro, e o banco responder.
 Future<void> _run(WidgetTester tester, int ms) async {
   await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 60)));
+  await tester.runAsync(() => Scenery.instance.settle()); // as paisagens abrem em segundo plano
   for (var t = 0; t < ms; t += 40) {
     await tester.pump(const Duration(milliseconds: 40));
   }

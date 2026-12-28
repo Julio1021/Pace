@@ -1,0 +1,214 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+
+import '../../domain/models.dart';
+import 'birds.dart';
+import 'scenery.dart';
+import 'sky.dart';
+import 'world_paint.dart';
+import 'world_scene.dart';
+
+/// Lugares vistos por quem vai correr. O da corrida muda a cada dia; o pedal
+/// tem a estrada. [spot] é o trecho da trilha que aparece na contagem, escolhido
+/// para a linha de largada não ficar atrás das taboas.
+enum Place {
+  lake('lago', 880, Rect.fromLTRB(0, 0.36, 1, 0.56)),
+  park('parque', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47)),
+  hills('serra', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52)),
+  road('estrada', 1592, Rect.fromLTRB(0, 0.38, 0.55, 0.48));
+
+  final String image;
+  final double spot;
+
+  /// Onde há água (ou névoa) na imagem, em frações dela.
+  final Rect alive;
+  const Place(this.image, this.spot, this.alive);
+
+  static Place of(Sport sport, DateTime now) {
+    if (sport == Sport.bike) return road;
+    final day = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2026)).inDays;
+    return const [hills, lake, park][day % 3];
+  }
+}
+
+/// Medidas das imagens (tool/cenarios): o horizonte fica a 760 pontos do alto.
+const _width = 1080.0, _height = 2100.0, _horizon = 760.0;
+
+/// Preenche a largura; numa tela muito comprida, aproxima até o chão chegar ao
+/// pé dela.
+Rect _frame(Size s, double horizon) {
+  final k = math.max(s.width / _width, (s.height - horizon) / (_height - _horizon));
+  return Rect.fromLTWH((s.width - _width * k) / 2, horizon - _horizon * k, _width * k, _height * k);
+}
+
+/// Pinta o lugar parado, com o horizonte em [horizon]. As imagens precisam já
+/// ter chegado.
+void paintFront(Canvas g, Size s, SkyInfo sky, String image, double horizon) => paintPlace(g, sky, image, _frame(s, horizon));
+
+/// Gramado aberto à beira do lago, com o horizonte em [horizon]: o chão das telas
+/// que desenham por cima dele. A imagem vai de 320 pontos acima do horizonte a
+/// 940 abaixo.
+void paintLawn(Canvas g, Size s, SkyInfo sky, double horizon) {
+  final k = math.max(s.width / _width, (s.height - horizon) / 940);
+  paintPlace(g, sky, 'gramado', Rect.fromLTWH((s.width - _width * k) / 2, horizon - 320 * k, _width * k, 1260 * k));
+}
+
+/// Um lugar à frente de quem vai correr: céu com nuvens, a paisagem na luz de
+/// agora, a água que se mexe e as revoadas.
+class PlaceScene extends StatelessWidget {
+  final SkyInfo sky;
+  final Place place;
+  final double horizon;
+
+  /// Centro do sol ou da lua, em pontos.
+  final Offset body;
+
+  /// Onde termina o texto sobre o céu.
+  final double clear;
+  final bool running;
+  const PlaceScene({super.key, required this.sky, required this.place, required this.horizon, required this.body, required this.clear, this.running = true});
+
+  @override
+  Widget build(BuildContext context) => SceneryBuilder(
+        names: [...scenesFor(sky, [place.image]), '${place.image}_mapa'],
+        builder: (context, ready) => Stack(
+          fit: StackFit.expand,
+          children: [
+            StillScene(
+              sceneKey: (skyKey(sky), horizon.round(), body.dy.round()),
+              paint: (g, s) {
+                paintSky(g, s, horizon, sky, body: body);
+                paintGround(g, s, horizon, sky.look);
+              },
+            ),
+            LivingSky(info: sky, horizon: horizon, running: running, top: clear, birds: false, part: SkyPart.back),
+            Rise(on: ready, child: _Land(key: ValueKey(place), sky: sky, place: place, horizon: horizon, running: running)),
+            // Apoio do texto onde as copas chegam perto dele.
+            IgnorePointer(
+              child: CustomPaint(painter: _Shade(sky.look.top, clear)),
+            ),
+            IgnorePointer(
+              child: SceneClock(
+                running: running,
+                builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: FlockPainter(sky, clear + 6, horizon - 26, sec))),
+              ),
+            ),
+            LivingSky(info: sky, horizon: horizon, running: running, part: SkyPart.front),
+          ],
+        ),
+      );
+}
+
+class _Shade extends CustomPainter {
+  final Color top;
+  final double clear;
+  _Shade(this.top, this.clear);
+
+  @override
+  void paint(Canvas g, Size s) {
+    final h = clear + 44, c = mixC(top, const Color(0xFF04141C), 0.35);
+    g.drawRect(
+      Rect.fromLTWH(0, 0, s.width, h),
+      Paint()..shader = ui.Gradient.linear(Offset(0, h * 0.50), Offset(0, h), [c.withValues(alpha: 0.40), c.withValues(alpha: 0)]),
+    );
+  }
+
+  @override
+  bool shouldRepaint(_Shade o) => o.top != top || o.clear != clear;
+}
+
+/// A paisagem (uma imagem só, com as horas já misturadas) e as ondas por cima.
+class _Land extends StatefulWidget {
+  final SkyInfo sky;
+  final Place place;
+  final double horizon;
+  final bool running;
+  const _Land({super.key, required this.sky, required this.place, required this.horizon, required this.running});
+
+  @override
+  State<_Land> createState() => _LandState();
+}
+
+class _LandState extends State<_Land> {
+  ui.Image? _mixed;
+  Object? _key;
+
+  /// As horas misturadas numa imagem do tamanho da original.
+  ui.Image _scene() {
+    final key = (skyKey(widget.sky), widget.place), old = _mixed;
+    if (old != null && key == _key) return old;
+    final rec = ui.PictureRecorder();
+    paintPlace(Canvas(rec), widget.sky, widget.place.image, const Rect.fromLTWH(0, 0, _width, _height));
+    final pic = rec.endRecording();
+    final im = pic.toImageSync(_width.toInt(), _height.toInt());
+    pic.dispose();
+    old?.dispose();
+    _mixed = im;
+    _key = key;
+    return im;
+  }
+
+  @override
+  void dispose() {
+    _mixed?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final im = _scene();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        RepaintBoundary(child: CustomPaint(painter: _LandPainter(im, widget.horizon))),
+        SceneClock(
+          running: widget.running,
+          builder: (context, sec) => RepaintBoundary(child: CustomPaint(painter: _RipplePainter(im, widget.sky, widget.place, widget.horizon, sec))),
+        ),
+      ],
+    );
+  }
+}
+
+class _LandPainter extends CustomPainter {
+  final ui.Image image;
+  final double horizon;
+  _LandPainter(this.image, this.horizon);
+
+  @override
+  void paint(Canvas g, Size s) {
+    g.save();
+    g.clipRect(Offset.zero & s);
+    g.drawImageRect(image, Rect.fromLTWH(0, 0, image.width.toDouble(), image.height.toDouble()), _frame(s, horizon), Paint()..filterQuality = FilterQuality.medium);
+    g.restore();
+  }
+
+  @override
+  bool shouldRepaint(_LandPainter o) => o.image != image || o.horizon != horizon;
+}
+
+class _RipplePainter extends CustomPainter {
+  final ui.Image image;
+  final SkyInfo sky;
+  final Place place;
+  final double horizon;
+  final ValueListenable<double> sec;
+  _RipplePainter(this.image, this.sky, this.place, this.horizon, this.sec) : super(repaint: sec);
+
+  @override
+  void paint(Canvas g, Size s) {
+    final map = Scenery.instance['${place.image}_mapa'];
+    if (map == null) return;
+    final f = _frame(s, horizon), a = place.alive;
+    g.save();
+    g.clipRect(Rect.fromLTRB(f.left + a.left * f.width, f.top + a.top * f.height, f.left + a.right * f.width, f.top + a.bottom * f.height).intersect(Offset.zero & s));
+    paintRipples(g, f, image, map, sky, sec.value, horizon: horizon - f.top, mist: place == Place.hills);
+    g.restore();
+  }
+
+  @override
+  bool shouldRepaint(_RipplePainter o) => o.image != image || o.horizon != horizon || o.sky != sky;
+}

@@ -20,9 +20,9 @@ import '../widgets/rec_diag_sheet.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
 import '../widgets/voice_every.dart';
-import '../world/hood.dart';
-import '../world/hood_scene.dart';
 import '../world/sky_now.dart';
+import '../world/trail.dart';
+import '../world/trail_scene.dart';
 import 'achievements_screen.dart';
 import 'cloud_backup_screen.dart';
 import 'dark_screen.dart';
@@ -98,7 +98,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final top = MediaQuery.paddingOf(context).top;
         final bib = BibLayout(width: c.maxWidth, top: top + 24 + BibLayout.peek, k: k.clamp(1.0, 1.5));
         final ground = bib.bottom + 20, sheetTop = ground + 18;
-        final unit = c.maxWidth / 360 * 1.15, street = ground - Hood.feet * unit;
+        final unit = c.maxWidth / 360 * 1.15, street = ground - Trail.feet * unit;
         return SceneScroll(
           sceneHeight: sheetTop + 46,
           sheetTop: sheetTop,
@@ -108,13 +108,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
             child: Stack(
               children: [
                 Positioned.fill(
-                  child: HoodScene(
+                  child: TrailScene(
                     sky: sky,
                     horizon: street - 26,
                     ground: street,
                     scale: unit,
-                    cam: () => Hood.square,
+                    cam: () => Trail.ipe - 20,
                     body: Offset(0.44, (top + 62) / (street - 26)),
+                    birds: false,
                   ),
                 ),
                 Positioned.fill(child: BibHolder(key: _holder, layout: bib, groundY: ground)),
