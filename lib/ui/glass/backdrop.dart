@@ -118,14 +118,20 @@ class Backdrop extends ChangeNotifier {
   /// Nos testes as trocas são imediatas e as fotos, pedidas por [refresh].
   static final _testing = Platform.environment.containsKey('FLUTTER_TEST');
 
-  /// Fotografa de novo os cenários que estão na tela e espera tudo chegar.
+  /// Fotografa de novo os cenários que estão na tela e espera tudo chegar. Nos
+  /// testes o tempo é de mentira: o que foi pedido durante um quadro não chega
+  /// sozinho, então a imagem é mandada outra vez.
   @visibleForTesting
   static Future<void> refresh() async {
     for (final s in _SceneGlassState._live.toList()) {
-      if (s._shown) await s._snap(force: true);
+      if (!s._shown) continue;
+      await s._snap(force: true);
       await s._back._sent;
     }
-    await hour._sent;
+    if (hour._now != null) {
+      hour._send();
+      await hour._sent;
+    }
   }
 }
 
