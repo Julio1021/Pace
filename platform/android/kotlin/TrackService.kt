@@ -407,10 +407,7 @@ class TrackService : Service() {
         if (fusedOn) fused(true, again = true)
     }
 
-    /**
-     * Uma posição por segundo. O mínimo de meio segundo é a folga: sem ela o Android 14
-     * joga fora as que chegam um tiquinho antes da hora e a gravação cai para uma a cada 2 s.
-     */
+    /** Uma posição por segundo, com folga para não perder as que chegam um pouco antes da hora. */
     @SuppressLint("NewApi")
     private fun everySecond() = LocationRequest.Builder(1000L)
         .setQuality(LocationRequest.QUALITY_HIGH_ACCURACY)
