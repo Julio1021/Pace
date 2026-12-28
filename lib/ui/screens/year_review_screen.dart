@@ -369,12 +369,15 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
                       for (var k = 0; k < _count; k++) ...[
                         if (k > 0) const SizedBox(width: 5),
                         Expanded(
-                          child: LaneBar(
-                            progress: k < _i ? 1 : (k == _i ? (_last ? 1 : _t.value) : 0),
-                            height: 5,
-                            color: Colors.white,
-                            track: const Color(0x4DFFFFFF),
-                            animate: false,
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(color: const Color(0x4DFFFFFF), borderRadius: BorderRadius.circular(3)),
+                            child: Align(
+                              alignment: Alignment.centerLeft,
+                              child: FractionallySizedBox(
+                                widthFactor: k < _i ? 1 : (k == _i ? (_last ? 1 : _t.value) : 0),
+                                child: Container(height: 5, decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(3))),
+                              ),
+                            ),
                           ),
                         ),
                       ],

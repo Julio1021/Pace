@@ -152,7 +152,6 @@ Future<Choice<T>?> pickChoice<T>(BuildContext context, {required String title, r
     context: context,
     isScrollControlled: true,
     builder: (ctx) {
-      final p = Pal.of(ctx);
       return SheetBody(
         title: title,
         child: SettingGroup(

@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../../core/theme.dart';
 import '../widgets/pace_ui.dart';
 import 'backdrop.dart';
-import 'glass.dart';
 
 /// Sombra sobre a tela de trás quando uma folha ou janela abre.
 const glassBarrier = Color(0x5207140F);

@@ -54,8 +54,8 @@ class GlassSpec {
   GlassSpec press(double by) => GlassSpec(kind, radius: radius, thick: math.max(0, thick - by), bevel: bevel, power: power, cover: cover, tint: tint, night: night);
 
   @override
-  bool operator ==(Object o) =>
-      o is GlassSpec && o.kind == kind && o.radius == radius && o.thick == thick && o.bevel == bevel && o.power == power && o.cover == cover && o.tint == tint && o.night == night;
+  bool operator ==(Object other) =>
+      other is GlassSpec && other.kind == kind && other.radius == radius && other.thick == thick && other.bevel == bevel && other.power == power && other.cover == cover && other.tint == tint && other.night == night;
   @override
   int get hashCode => Object.hash(kind, radius, thick, bevel, power, cover, tint, night);
 }
@@ -344,7 +344,8 @@ class GlassDeco extends Decoration {
   }
 
   @override
-  bool operator ==(Object o) => o is GlassDeco && o.spec == spec && o.follow == follow;
+  bool operator ==(Object other) =>
+      other is GlassDeco && other.spec == spec && other.follow == follow;
   @override
   int get hashCode => Object.hash(spec, follow);
 }
@@ -530,7 +531,8 @@ class WellBorder extends OutlineInputBorder {
   }
 
   @override
-  bool operator ==(Object o) => o is WellBorder && o.borderSide == borderSide && o.borderRadius == borderRadius && o.gapPadding == gapPadding && o.night == night;
+  bool operator ==(Object other) =>
+      other is WellBorder && other.borderSide == borderSide && other.borderRadius == borderRadius && other.gapPadding == gapPadding && other.night == night;
   @override
   int get hashCode => Object.hash(borderSide, borderRadius, gapPadding, night);
 }
@@ -583,7 +585,8 @@ class GlassShape extends RoundedRectangleBorder {
   }
 
   @override
-  bool operator ==(Object o) => o is GlassShape && o.borderRadius == borderRadius && o.thick == thick && o.night == night;
+  bool operator ==(Object other) =>
+      other is GlassShape && other.borderRadius == borderRadius && other.thick == thick && other.night == night;
   @override
   int get hashCode => Object.hash(borderRadius, thick, night);
 }

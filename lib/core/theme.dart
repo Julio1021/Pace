@@ -226,7 +226,6 @@ ThemeData buildTheme(Brightness b) {
     labelMedium: body(13, w: FontWeight.w600, h: 1.2),
     labelSmall: body(12, w: FontWeight.w600, h: 1.2),
   );
-  final field = BorderRadius.circular(Radii.tile);
   return base.copyWith(
     textTheme: text,
     primaryTextTheme: text,

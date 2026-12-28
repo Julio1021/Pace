@@ -388,7 +388,7 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
         final m = y % (2 * sh), from = m < sh ? m : 2 * sh - 1 - m;
         final t = 0.5 * ((y - sh) / (sh * 0.9)).clamp(0.0, 1.0);
         for (var x = 0; x < w; x++) {
-          final s = (from * sw + math.min(x, sw - 1)) * 4, d = (y * w + x) * 4, a = src[s + 3] / 255 * (1 - t);
+          final s = (from * sw + math.min<int>(x, sw - 1)) * 4, d = (y * w + x) * 4, a = src[s + 3] / 255 * (1 - t);
           for (var c = 0; c < 3; c++) {
             // A foto já vem multiplicada pelo alfa.
             rgba[d + c] = (src[s + c] * (1 - t) + base[d + c] * (1 - a)).round().clamp(0, 255);
