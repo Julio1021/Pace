@@ -166,5 +166,9 @@ void main() {
   test('a última palavra não fica sozinha', () {
     expect(Fmt.tie('Sua corrida já está no histórico.'), 'Sua corrida já está no\u00A0histórico.');
     expect(Fmt.tie('Ativada'), 'Ativada');
+    // Nem o número longe da unidade.
+    expect(Fmt.tie('Aqueça 5 min. 6 × 1 min forte com 2 min leve.'), 'Aqueça 5\u00A0min. 6\u00A0×\u00A01\u00A0min forte com 2\u00A0min\u00A0leve.');
+    expect(Fmt.tie('Semana 20 km, mês 80 km, ano 1.000 km'), 'Semana 20\u00A0km, mês 80\u00A0km, ano\u00A01.000\u00A0km');
+    expect(Fmt.tie('Fiz 3 metas e 12 medalhas neste semestre inteiro'), 'Fiz 3 metas e 12 medalhas neste semestre\u00A0inteiro');
   });
 }

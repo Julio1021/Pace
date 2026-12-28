@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/format.dart';
 import '../../services/phone.dart';
 import 'settings.dart';
 
@@ -30,7 +31,7 @@ class PhoneCheckList extends StatelessWidget {
                 round: true,
               ),
             ),
-            title: c.title,
+            title: Fmt.tie(c.title),
             subtitle: c.detail,
             trailing: c.ok
                 ? null

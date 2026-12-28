@@ -26,6 +26,9 @@ class _RunCalendarState extends State<RunCalendar> {
   late DateTime _month = Periods.monthStart(DateTime.now());
   DateTime? _day;
 
+  /// Os treinos do dia tocado, que ficam abaixo do calendário.
+  final _list = GlobalKey();
+
   static const _wd = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
 
   void _go(DateTime m) {
@@ -34,6 +37,28 @@ class _RunCalendarState extends State<RunCalendar> {
       _month = m;
       _day = null;
     });
+  }
+
+  void _pick(DateTime? day) {
+    HapticFeedback.selectionClick();
+    setState(() => _day = day);
+    if (day != null) WidgetsBinding.instance.addPostFrameCallback((_) => _reveal());
+  }
+
+  /// Sobe a tela só o bastante para os treinos do dia saírem de trás da barra.
+  void _reveal() {
+    if (!mounted) return;
+    final box = _list.currentContext?.findRenderObject(), scroll = Scrollable.maybeOf(context)?.position;
+    if (box is! RenderBox || !box.hasSize || scroll == null) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    final hidden = top + box.size.height + 14 - (MediaQuery.sizeOf(context).height - MediaQuery.paddingOf(context).bottom);
+    final to = math.min(scroll.pixels + math.min(hidden, top - 160), scroll.maxScrollExtent);
+    if (to <= scroll.pixels) return;
+    if (motionOn(context)) {
+      scroll.animateTo(to, duration: const Duration(milliseconds: 360), curve: Curves.easeOutCubic);
+    } else {
+      scroll.jumpTo(to);
+    }
   }
 
   @override
@@ -118,12 +143,7 @@ class _RunCalendarState extends State<RunCalendar> {
                                       excludeSemantics: true,
                                       child: InkWell(
                                         customBorder: const CircleBorder(),
-                                        onTap: km <= 0
-                                            ? null
-                                            : () {
-                                              HapticFeedback.selectionClick();
-                                              setState(() => _day = on ? null : date);
-                                            },
+                                        onTap: km <= 0 ? null : () => _pick(on ? null : date),
                                         child: Stack(
                                           alignment: Alignment.center,
                                           children: [
@@ -190,6 +210,7 @@ class _RunCalendarState extends State<RunCalendar> {
           ),
           if (rowsOf.isNotEmpty)
             Panel(
+              key: _list,
               padding: const EdgeInsets.symmetric(vertical: 5),
               child: Column(
                 children: [

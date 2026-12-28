@@ -101,13 +101,23 @@ class Fmt {
     return DateFormat("d 'de' MMMM 'de' y").format(d);
   }
 
+  /// O mesmo, sem o dia da semana e curto o bastante para dividir a linha: "25 de dezembro", "25/12/2025".
+  static String dayTight(DateTime utc, DateTime now) {
+    final s = day(utc, now), d = utc.toLocal();
+    return s == 'Hoje' || s == 'Ontem' ? s : d.year == now.year ? '${d.day} de ${month(d)}' : date(utc);
+  }
+
   /// Número por extenso no feminino, para "duas corridas".
   static String countWord(int n) => const {1: 'uma', 2: 'duas', 3: 'três', 4: 'quatro', 5: 'cinco', 6: 'seis', 7: 'sete'}[n] ?? integer(n);
 
   static String cap(String s) => _cap(s);
 
-  /// Prende a última palavra à de antes, para ela não sobrar sozinha numa linha.
+  static final _unit = RegExp(r'(?<=\d) (km|min|h|s|m|×)(?=[\s.,;:)]|$)|(?<=×) (?=\d)');
+
+  /// Prende a última palavra à de antes, para ela não sobrar sozinha numa linha, e o
+  /// número à unidade ("10 km", "6 × 1 min").
   static String tie(String s) {
+    s = s.replaceAllMapped(_unit, (m) => '\u00A0${m[1] ?? ''}');
     final i = s.lastIndexOf(' ');
     return i < 0 || s.length - i > 14 ? s : s.replaceRange(i, i + 1, '\u00A0');
   }

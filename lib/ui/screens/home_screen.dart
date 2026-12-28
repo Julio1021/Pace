@@ -326,7 +326,7 @@ class _GoalSentence extends StatelessWidget {
               child: Text.rich(
                 TextSpan(children: [
                   TextSpan(text: '$lead ', style: const TextStyle(fontWeight: FontWeight.w700)),
-                  TextSpan(text: rest),
+                  TextSpan(text: Fmt.tie(rest)),
                 ]),
                 style: TextStyle(fontSize: 18, height: 1.36, color: p.ink),
               ),

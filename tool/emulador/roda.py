@@ -425,7 +425,7 @@ class Cena:
         for _ in range(4):
             # Apaga a anterior: se a tela não para quieta o Android não tira outra, e a velha enganaria.
             sh("rm -f /sdcard/u.xml; uiautomator dump /sdcard/u.xml")
-            x = sh("cat /sdcard/u.xml")
+            x = sh("cat /sdcard/u.xml").replace("\u00a0", " ").replace("&#160;", " ")
             m = "isn&apos;t responding" in x or "isn't responding" in x
             m = m and re.search(r'text="Close app"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', x)
             if not m:

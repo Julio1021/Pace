@@ -1067,6 +1067,9 @@ void main() {
     await tap(find.byTooltip('Fechar busca'));
     await tap(find.text('Calendário'));
     await tap(find.text('23'));
+    // O que foi feito no dia tocado sai de trás da barra.
+    expect(find.text('Dia 23 de dezembro').hitTestable(), findsOneWidget);
+    expect(tester.getBottomLeft(find.byType(RunRow).last).dy, lessThan(760 - 48 - 66));
     await shot('f-dia');
 
     await _tab(tester, 'Correr');

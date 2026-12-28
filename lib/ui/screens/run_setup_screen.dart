@@ -705,7 +705,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             final horizon = math.max((seen * 0.455).clamp(210.0, 460.0), math.min(c.maxHeight - c.maxWidth * placeGround, seen * 0.5));
             // O sol e a lua ficam abaixo da frase, nunca atrás dela.
             final scaler = MediaQuery.textScalerOf(context), wide = c.maxWidth - 40;
-            final said = MediaQuery.paddingOf(context).top + 14 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
+            final said = MediaQuery.paddingOf(context).top + 17 + math.max(46, textHeight(day, _dayStyle, wide - 116, scaler)) + textHeight(balanceLines(phrase, _phraseStyle, wide, scaler), _phraseStyle, wide, scaler);
             final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
             return Stack(
               children: [
@@ -790,7 +790,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             ),
           ],
         ),
-        const SizedBox(height: 2),
+        const SizedBox(height: 5),
         // Largura toda para a frase: nenhuma palavra quebra no meio nem fica sozinha.
         Text(balanceLines(phrase, _phraseStyle, width, MediaQuery.textScalerOf(context)), style: _phraseStyle),
       ],
@@ -1138,7 +1138,7 @@ class _GhostRunTile extends StatelessWidget {
         onTap: onTap,
         leading: RouteThumbnail(points: a.previewPoints, size: 46, strokeWidth: 2.4),
         title: '${Fmt.km(a.distanceM)} km em ${Fmt.duration(a.movingSec)}',
-        subtitle: '${Fmt.day(a.start, DateTime.now())}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
+        subtitle: '${Fmt.dayTight(a.start, DateTime.now())}, ${Fmt.effort(a.paceSecPerKm, bike: a.isBike)}',
         trailing: CheckGem(on: selected),
       );
 }

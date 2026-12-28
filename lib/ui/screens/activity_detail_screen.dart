@@ -754,12 +754,12 @@ class _Highlights extends StatelessWidget {
       for (final b in broken)
         if (b.before != null || hasOthers)
           _Line(
-            title: b.now.label,
+            title: Fmt.tie(b.now.label),
             sub: _beforeText(b.now, b.before),
             value: recordValue(b.now),
             gold: true,
           ),
-      for (final r in held) _Line(title: r.label, sub: 'Seu recorde até hoje', value: recordValue(r)),
+      for (final r in held) _Line(title: Fmt.tie(r.label), sub: 'Seu recorde até hoje', value: recordValue(r)),
     ];
     if (rows.isEmpty && medals.isEmpty) return const SizedBox.shrink();
     final news = broken.where((b) => b.before != null).length;

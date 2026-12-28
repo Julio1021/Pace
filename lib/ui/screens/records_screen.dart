@@ -168,7 +168,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             children: [
               for (final r in others)
                 SettingRow(
-                  title: r.label,
+                  title: Fmt.tie(r.label),
                   subtitle: recordWhen(r),
                   trailing: Text.rich(numSpan(recordValue(r), 25, color: p.ink, unit: 0.54)),
                   opens: r.activityId != null,
@@ -182,7 +182,7 @@ class _RecordsScreenState extends State<RecordsScreen> {
             children: [
               for (final r in BikeRecords.compute(app.rides))
                 SettingRow(
-                  title: r.label,
+                  title: Fmt.tie(r.label),
                   subtitle: r.activity == null ? 'Ainda sem um pedal que conte' : '${Fmt.date(r.activity!.start)}, ${Fmt.kmUnit(r.activity!.distanceM, decimals: 1)}',
                   trailing: Text.rich(
                     numSpan(

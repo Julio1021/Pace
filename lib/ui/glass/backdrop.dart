@@ -112,6 +112,7 @@ class Backdrop extends ChangeNotifier {
     _walk?.cancel();
     if (identical(_front, this)) _front = null;
     _image?.dispose();
+    _image = null; // uma folha ainda aberta passa a ver vidro branco
     super.dispose();
   }
 

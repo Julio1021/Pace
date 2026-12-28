@@ -138,7 +138,7 @@ class RemindersScreen extends StatelessWidget {
             SettingSwitch(
               leading: const GemIcon(Icons.insights_rounded, Bloom.hydrangea),
               title: 'Resumo da semana',
-              subtitle: 'Domingo às 20h: corridas, quilômetros, ritmo e a meta',
+              subtitle: 'Domingo às 20h: corridas, quilômetros, ritmo e meta',
               value: r.weeklySummary,
               onChanged: (v) => _set(context, r.copyWith(weeklySummary: v)),
             ),
