@@ -240,6 +240,7 @@ void main() {
     expect(s.track.buzzes, 1);
     expect(s.track.kicks, 0); // quem insiste no GPS é o gravador
     expect(r.moving, closeTo(180, 2));
+    expect(r.currentPace, isNull); // "agora" não pode ser um ritmo de dois minutos atrás
     s.gps = true;
     await s.pass(5, r);
     expect(s.said.last, 'GPS de volta.');

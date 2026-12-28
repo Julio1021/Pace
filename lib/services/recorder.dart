@@ -318,7 +318,10 @@ class Recorder extends ChangeNotifier {
   bool get manuallyPaused => state == RecState.paused;
 
   double get elapsed => startTime == null ? 0 : _now().toUtc().difference(startTime!).inMilliseconds / 1000;
-  double? get currentPace => (manuallyPaused || autoPaused) ? null : _paceWindow.current;
+
+  /// Ritmo de agora: some quando o GPS está mudo, em vez de mostrar o último.
+  double? get currentPace =>
+      (manuallyPaused || autoPaused || _since(diag.lastRaw).inSeconds >= 10) ? null : _paceWindow.current;
   double? get avgPace => Calc.pace(moving, distance);
 
   bool get isBike => config.sport == Sport.bike;
