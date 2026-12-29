@@ -1,0 +1,36 @@
+
+┌─ Shader Warning ─────────────────────────────────────────────────────────────────────────────────┐
+│ [WARNING] "/home/runner/work/Pace/Pace/shaders/agua.frag": Fragment shader uses texture samplers │
+│ alongside multiple 'return' statements in `main()`. This has the potential to cause compilation  │
+│ errors during shader compilation on Windows.                                                     │
+│ To avoid crashes on Windows, consider removing multiple 'return;' statements in `main()`.See     │
+│ https://github.com/flutter/flutter/issues/190809 for details.                                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+::group::✅ Passing tests
+✅ 02b Guará do Início em cada humor
+✅ 34 backup
+✅ 33 tela apagada
+✅ 29 todas as medalhas
+✅ 51 telas com fonte grande
+✅ 70 celular compacto
+BARRAS 70-a-inicio light 0 light
+BARRAS 70-b-historico light 0 light
+BARRAS 70-d-evolucao light 0 light
+BARRAS 70-e-perfil light 0 light
+BARRAS 70-c-correr light 0 light
+BARRAS 70-c-correr-ajustes light 0 light
+BARRAS 70-f-ao-vivo light 0 light
+BARRAS 70-g-detalhe light 0 light
+BARRAS 70-h-recordes light 0 light
+BARRAS 70-i-medalhas light 0 light
+BARRAS 70-j-compartilhar light 0 light
+BARRAS 70-j-compartilhar-stories light 0 light
+BARRAS 70-k-retrospectiva light 0 light
+BARRAS 70-l-cadastro light 0 light
+BARRAS 70-m-abertura light 0 light
+✅ 30 compartilhar e anos
+✅ 40 pedal
+::endgroup::
+
+🎉 8 tests passed.
