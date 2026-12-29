@@ -26,19 +26,33 @@ class _LookChangeState extends State<LookChange> with SingleTickerProviderStateM
     ..addStatusListener((s) {
       if (s == AnimationStatus.completed && mounted) setState(_drop);
     });
-  ui.Image? _before;
 
-  /// A onda do verde, em vez da passagem de uma tela para a outra.
-  bool _wave = false;
+  /// A tela de antes, enquanto a troca acontece.
+  _Before? _before;
 
-  /// De onde a cor nova se espalha: o último toque. Quem trocou pelo leitor de tela não
-  /// tocou num ponto, e a cor sai do meio.
-  Offset? _touch, _from;
+  /// Último toque: de onde a cor nova se espalha.
+  Offset? _touch;
   DateTime _when = DateTime(0);
 
   void _drop() {
-    _before?.dispose();
+    _before?.image.dispose();
     _before = null;
+  }
+
+  /// O que está na tela agora. No meio de outra troca é a mistura das duas, para quem toca
+  /// duas vezes seguidas não ver a cor pular.
+  ui.Image _photo(RenderRepaintBoundary box, double dpr) {
+    final now = box.toImageSync(pixelRatio: dpr);
+    final old = _before;
+    if (old == null) return now;
+    final rec = ui.PictureRecorder(), g = Canvas(rec)..scale(dpr);
+    _cover(g, box.size, now, Paint());
+    old.paint(g, box.size, _c.value);
+    final pic = rec.endRecording();
+    final both = pic.toImageSync(now.width, now.height);
+    pic.dispose();
+    now.dispose();
+    return both;
   }
 
   @override
@@ -49,22 +63,28 @@ class _LookChangeState extends State<LookChange> with SingleTickerProviderStateM
     final box = _key.currentContext?.findRenderObject();
     if (box is! RenderRepaintBoundary || !box.hasSize) return;
     try {
+      final photo = _photo(box, MediaQuery.devicePixelRatioOf(context));
       _drop();
-      _before = box.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
-      _wave = !glass;
-      _from = DateTime.now().difference(_when).inMilliseconds < 1500 ? _touch : null;
+      _before = _Before(
+        photo,
+        wave: !glass,
+        // Quem trocou pelo leitor de tela não tocou num ponto: a cor sai do meio.
+        from: DateTime.now().difference(_when).inMilliseconds < 1500 ? _touch : null,
+        color: Greens.of(widget.accent).vivid,
+        clear: widget.finish == GlassFinish.clear,
+      );
       _c
         ..duration = Duration(milliseconds: glass ? 620 : 780)
         ..forward(from: 0);
     } catch (_) {
-      _before = null; // sem a foto, a troca é direta
+      _drop(); // sem a foto, a troca é direta
     }
   }
 
   @override
   void dispose() {
     _c.dispose();
-    _before?.dispose();
+    _before?.image.dispose();
     super.dispose();
   }
 
@@ -80,50 +100,44 @@ class _LookChangeState extends State<LookChange> with SingleTickerProviderStateM
           fit: StackFit.passthrough,
           children: [
             RepaintBoundary(key: _key, child: widget.child),
-            if (_before != null)
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: _wave
-                      ? CustomPaint(
-                          painter: _WavePainter(_before!, _c, _from, Greens.of(widget.accent).vivid, widget.finish == GlassFinish.clear),
-                        )
-                      : FadeTransition(
-                          opacity: Tween(begin: 1.0, end: 0.0).animate(CurvedAnimation(parent: _c, curve: const Interval(0.12, 1, curve: Curves.easeInOutCubic))),
-                          child: RawImage(image: _before, fit: BoxFit.fill),
-                        ),
-                ),
-              ),
+            if (_before != null) Positioned.fill(child: IgnorePointer(child: CustomPaint(painter: _ChangePainter(_before!, _c)))),
           ],
         ),
       );
 }
 
-/// A tela de antes, com um buraco de borda macia que cresce em volta do dedo; na borda, um
-/// fio de luz da cor nova.
-class _WavePainter extends CustomPainter {
-  final ui.Image before;
-  final Animation<double> t;
+void _cover(Canvas g, Size s, ui.Image i, Paint p) => g.drawImageRect(i, Rect.fromLTWH(0, 0, i.width.toDouble(), i.height.toDouble()), Offset.zero & s, p);
+
+/// A tela de antes, desenhada por cima da nova com [t] de 0 a 1: some aos poucos ou, na
+/// onda do verde, abre um buraco de borda macia que cresce em volta do dedo, com um fio de
+/// luz da cor nova na borda.
+class _Before {
+  final ui.Image image;
+  final bool wave;
   final Offset? from;
   final Color color;
 
-  /// Vidro translúcido: a borda é luz somada; no fosco, que já é claro, é tinta.
+  /// Vidro translúcido: a borda da onda é luz somada; no fosco, que já é claro, é tinta.
   final bool clear;
-  _WavePainter(this.before, this.t, this.from, this.color, this.clear) : super(repaint: t);
+  const _Before(this.image, {required this.wave, required this.from, required this.color, required this.clear});
 
   static const _soft = 110.0;
+  static const _fade = Interval(0.12, 1, curve: Curves.easeInOutCubic);
+  static const _spread = Cubic(0.35, 0.05, 0.30, 1);
 
-  @override
-  void paint(Canvas g, Size s) {
-    final at = from ?? s.center(Offset.zero), all = Offset.zero & s;
-    final far = math.sqrt(math.pow(math.max(at.dx, s.width - at.dx), 2) + math.pow(math.max(at.dy, s.height - at.dy), 2));
-    final v = const Cubic(0.35, 0.05, 0.30, 1).transform(t.value.clamp(0.0, 1.0));
-    final r = (far + _soft) * v, inner = math.max(0.0, r - _soft) / r;
-    if (r <= 0.5) {
-      _image(g, s, Paint());
+  void paint(Canvas g, Size s, double t) {
+    final all = Offset.zero & s;
+    if (!wave) {
+      _cover(g, s, image, Paint()..color = Colors.black.withValues(alpha: 1 - _fade.transform(t)));
       return;
     }
+    final at = from ?? s.center(Offset.zero);
+    final far = math.sqrt(math.pow(math.max(at.dx, s.width - at.dx), 2) + math.pow(math.max(at.dy, s.height - at.dy), 2));
+    final v = _spread.transform(t), r = (far + _soft) * v;
+    if (r <= 0.5) return _cover(g, s, image, Paint());
+    final inner = math.max(0.0, r - _soft) / r;
     g.saveLayer(all, Paint());
-    _image(g, s, Paint());
+    _cover(g, s, image, Paint());
     g.drawRect(
       all,
       Paint()
@@ -131,7 +145,7 @@ class _WavePainter extends CustomPainter {
         ..shader = ui.Gradient.radial(at, r, const [Color(0x00000000), Color(0x00000000), Color(0x59000000), Color(0xFF000000)], [0, inner, inner + (1 - inner) * 0.55, 1]),
     );
     g.restore();
-    final glow = (clear ? 0.20 : 0.30) * (1 - v) * math.min(1.0, t.value * 8);
+    final glow = (clear ? 0.20 : 0.30) * (1 - v) * math.min(1.0, t * 8);
     if (glow <= 0.004) return;
     g.drawRect(
       all,
@@ -140,9 +154,16 @@ class _WavePainter extends CustomPainter {
         ..shader = ui.Gradient.radial(at, r, [color.withValues(alpha: 0), color.withValues(alpha: 0), color.withValues(alpha: glow), color.withValues(alpha: 0)], [0, inner * 0.92, inner + (1 - inner) * 0.6, 1]),
     );
   }
+}
 
-  void _image(Canvas g, Size s, Paint p) => g.drawImageRect(before, Rect.fromLTWH(0, 0, before.width.toDouble(), before.height.toDouble()), Offset.zero & s, p);
+class _ChangePainter extends CustomPainter {
+  final _Before before;
+  final Animation<double> t;
+  _ChangePainter(this.before, this.t) : super(repaint: t);
 
   @override
-  bool shouldRepaint(_WavePainter o) => o.before != before || o.from != from || o.color != color;
+  void paint(Canvas g, Size s) => before.paint(g, s, t.value.clamp(0.0, 1.0));
+
+  @override
+  bool shouldRepaint(_ChangePainter o) => o.before != before;
 }

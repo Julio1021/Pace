@@ -124,5 +124,19 @@ void main() {
       expect(list.pixels, place);
     }
     expect(seen, const Color(0xFF17D79C));
+
+    // Dois toques seguidos: a segunda onda sai do que estava na tela, sem erro nem sobra.
+    for (final (i, a) in const [Accent.lime, Accent.mint, Accent.lime].indexed) {
+      await tester.tapAt(Offset(100.0 + 90 * i, 260));
+      accent.value = a;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(layers(), 2);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.pump(const Duration(milliseconds: 900));
+    await tester.pump();
+    expect(layers(), 1);
+    expect(seen, Greens.lime.vivid);
   });
 }
