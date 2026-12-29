@@ -16,6 +16,11 @@ class RecDiag {
   int jumps = 0;
   int tooClose = 0;
   int mocked = 0;
+
+  /// Vezes em que o GPS mudou de lugar e ficou, e os metros contados pela velocidade
+  /// nesses momentos (ver [FixGate]).
+  int moved = 0;
+  double bridged = 0;
   int old = 0;
   int errors = 0;
   int restarts = 0;
@@ -66,9 +71,9 @@ class RecDiag {
     sport = '';
     precise = '?';
     phone = '';
-    raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = 0;
+    raw = accepted = badAccuracy = jumps = tooClose = mocked = old = errors = restarts = backgrounds = moved = 0;
     covered = sat = gaps = beats = fullBeats = force = recoveries = revived = 0;
-    runSec = longestGap = gapSec = 0;
+    runSec = longestGap = gapSec = bridged = 0;
     _count = FixCount();
     _satCount = FixCount();
     _satTime = null;
@@ -189,7 +194,8 @@ class RecDiag {
       phone.isEmpty ? 'Localização: $precise' : phone,
       'Distância: ${(distanceM / 1000).toStringAsFixed(2)} km · Tempo: ${(movingSec / 60).toStringAsFixed(1)} min',
       'Posições recebidas: $raw · aproveitadas: $accepted',
-      'Descartadas: imprecisas $badAccuracy · saltos $jumps · paradas $tooClose · antigas $old · simuladas $mocked',
+      'Descartadas: imprecisas $badAccuracy · saltos $jumps · perto demais $tooClose · antigas $old · simuladas $mocked',
+      if (moved > 0) 'O GPS mudou de lugar $moved×: ${bridged.round()} m contados pela velocidade',
       'Melhor precisão: ${bestAccuracy?.round() ?? '—'} m · 1ª posição ${t(firstRaw)} · 1º ponto válido ${t(firstFix)}',
       if (coverage case final c?) 'Posição em ${(c * 100).round()}% do tempo · maior falha: ${_span(longestGap)}',
       'Do satélite: $sat · Wi-Fi e torres: ${covered > sat ? covered - sat : 0}'
@@ -213,6 +219,8 @@ class RecDiag {
         'badAccuracy': badAccuracy,
         'jumps': jumps,
         'tooClose': tooClose,
+        'moved': moved,
+        'bridged': bridged,
         'old': old,
         'covered': covered,
         'sat': sat,
@@ -235,6 +243,8 @@ class RecDiag {
     badAccuracy = n('badAccuracy', badAccuracy);
     jumps = n('jumps', jumps);
     tooClose = n('tooClose', tooClose);
+    moved = n('moved', moved);
+    bridged = c['bridged']?.toDouble() ?? bridged;
     old = n('old', old);
     covered = n('covered', covered);
     sat = n('sat', sat);
@@ -264,6 +274,8 @@ class RecDiag {
     badAccuracy = o.badAccuracy;
     jumps = o.jumps;
     tooClose = o.tooClose;
+    moved = o.moved;
+    bridged = o.bridged;
     mocked = o.mocked;
     old = o.old;
     errors = o.errors;
@@ -299,6 +311,8 @@ class RecDiag {
         'badAccuracy': badAccuracy,
         'jumps': jumps,
         'tooClose': tooClose,
+        'moved': moved,
+        'bridged': bridged,
         'mocked': mocked,
         'old': old,
         'errors': errors,
@@ -339,6 +353,8 @@ class RecDiag {
         ..badAccuracy = (j['badAccuracy'] as num?)?.toInt() ?? 0
         ..jumps = (j['jumps'] as num?)?.toInt() ?? 0
         ..tooClose = (j['tooClose'] as num?)?.toInt() ?? 0
+        ..moved = (j['moved'] as num?)?.toInt() ?? 0
+        ..bridged = (j['bridged'] as num?)?.toDouble() ?? 0
         ..mocked = (j['mocked'] as num?)?.toInt() ?? 0
         ..old = (j['old'] as num?)?.toInt() ?? 0
         ..errors = (j['errors'] as num?)?.toInt() ?? 0

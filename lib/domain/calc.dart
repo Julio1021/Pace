@@ -51,7 +51,9 @@ class Calc {
     final out = <Split>[];
     if (pts.length < 2) return out;
     var nextKm = 1000.0;
-    var lastCrossMov = pts.first.mov;
+    // Sem distância ainda, a primeira parcial começa no primeiro ponto; com ela
+    // (largada corrigida), no começo do treino.
+    var lastCrossMov = pts.first.dist > 0.5 ? 0.0 : pts.first.mov;
     for (var i = 1; i < pts.length; i++) {
       final a = pts[i - 1];
       final b = pts[i];
@@ -235,6 +237,8 @@ class GpsFilter {
     final d = Calc.haversine(last.lat, last.lon, lat, lon);
     final dt = time.difference(last.time).inMilliseconds / 1000.0;
     if (dt <= 0) return GpsVerdict.tooClose;
+    // Duas leituras quase juntas: a diferença é imprecisão, não velocidade.
+    if (dt < 0.4 && d <= accuracy + maxSpeed * dt) return GpsVerdict.tooClose;
     if (d / dt > maxSpeed) return GpsVerdict.impossibleJump;
     // Parado, o GPS "passeia" alguns metros; o mínimo cresce com a imprecisão.
     if (d < math.max(minMoveM, accuracy * 0.4)) return GpsVerdict.tooClose;
