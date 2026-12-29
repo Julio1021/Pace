@@ -9,6 +9,7 @@ import '../../core/theme.dart';
 import '../../domain/models.dart';
 import '../widgets/pace_ui.dart';
 import 'noise.dart';
+import 'scene_rise.dart';
 import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
@@ -171,7 +172,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
   Widget _range() => RepaintBoundary(
         child: CustomPaint(
           size: Size(widget.layout.width, widget.layout.height),
-          painter: _RangePainter(_relief, widget.data, widget.layout, widget.sky, widget.selected, _rise),
+          painter: _RangePainter(_relief, widget.data, widget.layout, widget.sky, widget.selected, _rise, scroll: widget.depth == null ? null : SceneRise.of(context)?.rise),
         ),
       );
 
@@ -185,8 +186,11 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
       final old = _mirror, k = _rise.isAnimating ? 0.6 : 1.6, s = Size(l.width, l.shore);
       final rec = ui.PictureRecorder(), g = Canvas(rec)..scale(k);
       g.clipRect(Offset.zero & s);
+      // Na água os contornos se desmancham.
+      g.saveLayer(null, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 1.1, sigmaY: 2.0, tileMode: TileMode.clamp));
       paintSky(g, s, l.horizon, widget.sky, body: widget.body);
-      _RangePainter(_relief, widget.data, l, widget.sky, widget.selected, _rise, years: false).paint(g, Size(l.width, l.height));
+      _RangePainter(_relief, widget.data, l, widget.sky, widget.selected, _rise, mirror: true).paint(g, Size(l.width, l.height));
+      g.restore();
       final pic = rec.endRecording();
       _mirror = pic.toImageSync((s.width * k).ceil(), (s.height * k).ceil());
       pic.dispose();
@@ -268,9 +272,13 @@ class _RangePainter extends CustomPainter {
   final int selected;
   final Animation<double> rise;
 
-  /// Escreve os anos (no reflexo, não).
-  final bool years;
-  _RangePainter(this.r, this.d, this.l, this.sky, this.selected, this.rise, {this.years = true}) : super(repaint: rise);
+  /// É o reflexo no lago: sem os anos e sem o contorno branco.
+  final bool mirror;
+
+  /// Quanto a cena já subiu com a rolagem: as serras de trás descem um pouco por trás
+  /// das da frente.
+  final ValueListenable<double>? scroll;
+  _RangePainter(this.r, this.d, this.l, this.sky, this.selected, this.rise, {this.mirror = false, this.scroll}) : super(repaint: scroll == null ? rise : Listenable.merge([rise, scroll]));
 
   @override
   void paint(Canvas g, Size s) {
@@ -280,7 +288,7 @@ class _RangePainter extends CustomPainter {
       final t = n <= 1 ? 1.0 : i / (n - 1);
       // As de trás sobem primeiro.
       final up = Curves.easeOutCubic.transform(((rise.value - 0.30 * t) / 0.70).clamp(0.0, 1.0));
-      final base = l.base(i);
+      final base = l.base(i) + (scroll?.value ?? 0) * 0.16 * (1 - t);
       final on = d.years[i] == selected;
       final edge = Path();
       for (var c = 0; c < r.columns; c++) {
@@ -310,9 +318,9 @@ class _RangePainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeWidth = on ? 2 : 0.9
           ..strokeJoin = StrokeJoin.round
-          ..color = Colors.white.withValues(alpha: on ? 1 : 0.18 + 0.10 * t),
+          ..color = Colors.white.withValues(alpha: mirror ? (on ? 0.16 : 0.10) : (on ? 1 : 0.18 + 0.10 * t)),
       );
-      if (!years) continue;
+      if (mirror) continue;
       final label = TextPainter(
         text: TextSpan(
           text: '${d.years[i]}',
@@ -332,5 +340,5 @@ class _RangePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RangePainter o) => o.r != r || o.selected != selected || o.sky.look != sky.look;
+  bool shouldRepaint(_RangePainter o) => o.r != r || o.selected != selected || o.sky.look != sky.look || o.scroll != scroll;
 }

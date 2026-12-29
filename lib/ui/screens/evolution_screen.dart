@@ -16,6 +16,7 @@ import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
+import '../world/scene_rise.dart';
 import '../world/sky_now.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
@@ -86,7 +87,8 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           text: 14 + 33 * k + 6 + 92 + 4 + 22 * k,
         );
         final body = Offset(c.maxWidth * 0.84, layout.topPad + 104 * layout.k), depth = SceneScroll.depth(context, layout.height);
-        Widget above(Widget child) => Positioned(top: 0, left: 0, right: 0, height: layout.height, child: child);
+        // O céu fica um pouco para trás quando a serra sobe: o sol vai descendo atrás dela.
+        Widget above(Widget child) => Positioned(top: 0, left: 0, right: 0, height: layout.height, child: UpperScene(child: Lag(by: 0.38, child: child)));
         return SceneScroll(
           sky: sky,
           sceneHeight: layout.height,

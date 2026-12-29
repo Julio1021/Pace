@@ -454,11 +454,12 @@ class GlassPage extends StatelessWidget {
 }
 
 /// Névoa da cor do vidro: cobre tudo até [solid] e some nos [fade] dp seguintes.
-/// Com [up], ela sai do pé.
+/// Com [up], ela sai do pé. No translúcido ela é a própria paisagem; com [soft],
+/// desfocada, para esconder também o que está escrito na cena.
 class GlassMist extends StatelessWidget {
   final double solid, fade;
-  final bool on, up;
-  const GlassMist({super.key, required this.solid, this.fade = 18, this.on = true, this.up = false});
+  final bool on, up, soft;
+  const GlassMist({super.key, required this.solid, this.fade = 18, this.on = true, this.up = false, this.soft = false});
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -467,7 +468,7 @@ class GlassMist extends StatelessWidget {
           duration: Duration(milliseconds: motionOn(context) ? 180 : 0),
           child: SizedBox(
             height: solid + fade,
-            child: GlassLayer(GlassSpec(GlassKind.mist, radius: up ? fade : solid, thick: up ? 0 : solid + fade, tone: Pal.of(context).clear ? GlassTone.clear : GlassTone.day)),
+            child: GlassLayer(GlassSpec(GlassKind.mist, radius: up ? fade : solid, thick: up ? 0 : solid + fade, tone: Pal.of(context).clear ? GlassTone.clear : GlassTone.day, over: soft)),
           ),
         ),
       );

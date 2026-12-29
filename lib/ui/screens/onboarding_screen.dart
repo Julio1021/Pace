@@ -161,7 +161,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-            decoration: InputDecoration(suffixText: unit, errorText: error),
+            decoration: InputDecoration(suffixText: unit, error: fieldError(ctx, error)),
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           ),
           actions: [

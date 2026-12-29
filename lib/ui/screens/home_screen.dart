@@ -42,6 +42,20 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   final _scene = GlobalKey<WeekRoadState>();
 
+  /// A folha e os dias da semana nela: no vidro translúcido, as vitórias-régias do lago
+  /// ficam nos dias sem corrida.
+  final _paper = GlobalKey(), _days = GlobalKey();
+  double? _shelf;
+
+  void _measure() {
+    RenderBox? box(GlobalKey k) => switch (k.currentContext?.findRenderObject()) { final RenderBox b when b.attached && b.hasSize => b, _ => null };
+    if (!mounted) return;
+    final paper = box(_paper), days = box(_days);
+    final at = paper == null || days == null ? null : days.localToGlobal(Offset(0, days.size.height), ancestor: paper).dy - _WeekBars.names(context);
+    if (at == _shelf || (at != null && _shelf != null && (at - _shelf!).abs() < 0.5)) return;
+    setState(() => _shelf = at);
+  }
+
   static String _greeting(DateTime now) {
     if (now.hour >= 4 && now.hour < 12) return 'Bom dia';
     if (now.hour >= 12 && now.hour < 18) return 'Boa tarde';
@@ -60,10 +74,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final runs = Periods.between(app.activities, from, DateTime(from.year, from.month, from.day + 7)).toList()
       ..sort((a, b) => a.start.compareTo(b.start));
     final sky = skyNow(app, now).sky;
+    final clear = Pal.of(context).clear;
+    if (clear) WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 
     return Scaffold(
       body: LayoutBuilder(builder: (context, c) {
-        final layout = WeekRoadLayout(c.maxWidth, MediaQuery.paddingOf(context).top);
+        final layout = WeekRoadLayout(c.maxWidth, MediaQuery.paddingOf(context).top), shelf = _shelf;
         return SceneScroll(
           sky: sky,
           sceneHeight: layout.height,
@@ -75,6 +91,13 @@ class _HomeScreenState extends State<HomeScreen> {
             sky: sky,
             layout: layout,
             depth: SceneScroll.depth(context, layout.height),
+            pads: !clear
+                ? const []
+                : layout.pads(
+                    shelf: layout.sheetTop + (shelf == null ? 176 : 26 + shelf),
+                    week: shelf != null,
+                    busy: {for (final a in runs) a.start.toLocal().weekday - 1},
+                  ),
             km: week.distanceM / 1000,
             goalKm: goal,
             pose: mood.pose,
@@ -92,7 +115,7 @@ class _HomeScreenState extends State<HomeScreen> {
               weather: app.weather,
             ),
           ),
-          sheet: app.allActivities.isEmpty ? const _FirstRun() : _Sheet(app: app, now: now, runs: runs, week: week),
+          sheet: KeyedSubtree(key: _paper, child: app.allActivities.isEmpty ? const _FirstRun() : _Sheet(app: app, now: now, runs: runs, week: week, days: _days)),
         );
       }),
     );
@@ -230,7 +253,8 @@ class _Sheet extends StatelessWidget {
   final DateTime now;
   final List<Activity> runs;
   final PeriodStats week;
-  const _Sheet({required this.app, required this.now, required this.runs, required this.week});
+  final Key days;
+  const _Sheet({required this.app, required this.now, required this.runs, required this.week, required this.days});
 
   void _open(BuildContext context, Activity a) =>
       Navigator.push(context, MaterialPageRoute(builder: (_) => ActivityDetailScreen(activityId: a.id!)));
@@ -248,7 +272,7 @@ class _Sheet extends StatelessWidget {
       children: [
         _GoalSentence(app: app, now: now, km: week.distanceM / 1000),
         const SizedBox(height: 18),
-        _WeekBars(now: now, runs: runs, onTap: (a) => _open(context, a)),
+        _WeekBars(key: days, now: now, runs: runs, onTap: (a) => _open(context, a)),
         const SizedBox(height: 14),
         Text(
           [
@@ -346,9 +370,12 @@ class _WeekBars extends StatelessWidget {
   final DateTime now;
   final List<Activity> runs;
   final void Function(Activity) onTap;
-  const _WeekBars({required this.now, required this.runs, required this.onTap});
+  const _WeekBars({super.key, required this.now, required this.runs, required this.onTap});
 
   static const _names = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'];
+
+  /// Altura dos nomes dos dias, embaixo das calhas.
+  static double names(BuildContext context) => 7 + 1.2 * MediaQuery.textScalerOf(context).scale(13);
 
   @override
   Widget build(BuildContext context) {
@@ -360,7 +387,7 @@ class _WeekBars extends StatelessWidget {
     final km = [for (final d in by) d.fold<double>(0, (s, a) => s + a.distanceM / 1000)];
     final top = math.max(8.0, km.reduce(math.max));
     const tall = 72.0;
-    return Row(
+    final row = Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         for (var i = 0; i < 7; i++) ...[
@@ -405,6 +432,10 @@ class _WeekBars extends StatelessWidget {
         ],
       ],
     );
+    // No translúcido o vão dos dias sem corrida é uma janela para o lago: tem sempre a
+    // mesma altura, até numa semana que ainda não começou.
+    if (!p.clear) return row;
+    return ConstrainedBox(constraints: BoxConstraints(minHeight: tall + 25 + names(context)), child: Align(alignment: Alignment.bottomCenter, heightFactor: 1, child: row));
   }
 }
 

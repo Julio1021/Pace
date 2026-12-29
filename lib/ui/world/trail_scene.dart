@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import '../widgets/pace_ui.dart';
 import 'birds.dart';
 import 'brush.dart';
+import 'scene_rise.dart';
 import 'scenery.dart';
 import 'sky.dart';
 import 'trail.dart';
@@ -213,8 +214,11 @@ class _TrailSceneState extends State<TrailScene> {
       final (a, b) = v.span ?? (v.cam(), v.cam());
       final names = scenesFor(sky, [...Trail.places(a, b - a + w), if (v.pads.isNotEmpty) 'regias']);
       final shallow = v.shallow;
-      // Tudo o que não é água fica na parte de cima.
-      Widget above(Widget child) => shallow == null ? child : Positioned(top: 0, left: 0, right: 0, height: shallow, child: child);
+      // Tudo o que não é água fica na parte de cima, e o que está longe ([lag]) fica
+      // um pouco para trás quando ela sobe.
+      Widget above(Widget child, {double lag = 0}) => shallow == null
+          ? child
+          : Positioned(top: 0, left: 0, right: 0, height: shallow, child: UpperScene(child: lag == 0 ? child : Lag(by: lag, child: child)));
       return SceneryBuilder(
         names: names,
         builder: (context, ready) {
@@ -235,9 +239,9 @@ class _TrailSceneState extends State<TrailScene> {
                   paintSky(g, s, v.horizon, sky, body: _bodyAt(s), weight: v.weight);
                   paintGround(g, s, v.horizon, sky.look, shore: v.ground + Trail.shore * v.scale);
                 },
-              )),
-              above(LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back)),
-              above(Rise(on: ready, child: land(_back))),
+              ), lag: 0.34),
+              above(LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back), lag: 0.30),
+              above(Rise(on: ready, child: land(_back)), lag: 0.20),
               // As revoadas passam entre a serra e as copas da trilha.
               if (v.birds)
                 above(IgnorePointer(
@@ -245,7 +249,7 @@ class _TrailSceneState extends State<TrailScene> {
                     running: v.running,
                     builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: FlockPainter(sky, top, v.ground - 104 * v.scale, sec))),
                   ),
-                )),
+                ), lag: 0.26),
               IgnorePointer(
                 child: Rise(
                   on: ready,
@@ -298,7 +302,7 @@ class _LakePainter extends CustomPainter {
   final ValueListenable<double> sec;
   final Object _key;
   _LakePainter(this.scene, this.sec, Listenable? tick)
-      : _key = (skyKey(scene.widget.sky), scene.widget.ground, scene.widget.scale, scene.widget.cam(), scene.widget.arch, scene.widget.shallow, scene.widget.pads.length),
+      : _key = (skyKey(scene.widget.sky), scene.widget.ground, scene.widget.scale, scene.widget.cam(), scene.widget.arch, scene.widget.shallow, Object.hashAll(scene.widget.pads)),
         super(repaint: tick == null ? sec : Listenable.merge([sec, tick]));
 
   @override

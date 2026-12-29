@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../widgets/pace_ui.dart';
+import 'noise.dart';
 import 'sky.dart';
 
 /// Paisagens do app (assets/cenas), abertas quando uma tela precisa. Cada lugar
@@ -23,6 +24,25 @@ class Scenery extends ChangeNotifier {
 
   /// Ondas do lago (null = aparelho sem suporte: a água fica parada).
   ui.FragmentProgram? water;
+
+  /// O ruído das ondas numa imagem, para o lago que segue atrás do vidro translúcido
+  /// (ver agua.frag): 64 × 64 valores, com uma volta de folga para não ter emenda.
+  ui.Image? grain;
+
+  static Future<ui.Image> _grain() {
+    const n = 64, w = n + 2;
+    final px = Uint8List(w * w * 4);
+    for (var y = 0; y < w; y++) {
+      for (var x = 0; x < w; x++) {
+        final v = (hash01(((y - 1) % n) * n + (x - 1) % n) * 255).round(), i = (y * w + x) * 4;
+        px[i] = px[i + 1] = px[i + 2] = v;
+        px[i + 3] = 255;
+      }
+    }
+    final done = Completer<ui.Image>();
+    ui.decodeImageFromPixels(px, w, w, ui.PixelFormat.rgba8888, done.complete);
+    return done.future;
+  }
 
   /// Memória ocupada agora pelas imagens abertas.
   int get bytes => _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
@@ -50,7 +70,9 @@ class Scenery extends ChangeNotifier {
 
   Future<void> _loadWater() async {
     try {
-      water = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
+      final program = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
+      grain = await _grain();
+      water = program;
     } catch (_) {
       _missing.add('agua'); // sem ondas: o reflexo aparece parado
     } finally {
@@ -267,11 +289,17 @@ void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {
     sec, unit, deep == null ? 0 : -deep,
     l.water.r, l.water.g, l.water.b, 0.86 - 0.30 * sky.overcast,
     l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
-    image.width * scale, image.height * scale, sky.wind,
+    image.width * scale, image.height * scale, sky.wind, math.min(area.height, 540),
   ]);
-  s
-    ..setImageSampler(0, image)
-    ..setImageSampler(1, image);
+  if (deep == null) {
+    s
+      ..setImageSampler(0, image)
+      ..setImageSampler(1, image);
+  } else {
+    s
+      ..setImageSampler(0, image, filterQuality: FilterQuality.low)
+      ..setImageSampler(1, Scenery.instance.grain ?? image, filterQuality: FilterQuality.low);
+  }
   g.drawRect(area, Paint()..shader = s);
 }
 
@@ -287,7 +315,7 @@ void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sk
     sec, area.width / 360, mist ? 2 : 1,
     l.water.r, l.water.g, l.water.b, horizon,
     l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
-    area.width, area.height, sky.wind,
+    area.width, area.height, sky.wind, 0,
   ]);
   s
     ..setImageSampler(0, scene)

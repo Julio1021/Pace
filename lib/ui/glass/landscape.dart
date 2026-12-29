@@ -172,7 +172,7 @@ class _NearState extends State<_Near> {
                   fit: StackFit.expand,
                   children: [
                     if (waves != null) RepaintBoundary(child: CustomPaint(painter: _WavePainter(_photo, waves, sky, horizon, sec))),
-                    RepaintBoundary(child: CustomPaint(painter: FlockPainter(sky, horizon * 0.56, horizon - 22, sec))),
+                    RepaintBoundary(child: CustomPaint(painter: FlockPainter(sky, horizon * 0.56, horizon - 22, sec, size: 0.6))),
                   ],
                 ),
               ),

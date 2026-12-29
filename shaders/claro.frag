@@ -24,7 +24,7 @@ uniform vec4 uTint;    // cor da peça; o alfa diz quanto ela pinta o vidro
 uniform vec4 uView;    // onde a paisagem está na tela: x, y, largura, altura
 uniform vec4 uEdge;    // cor da grossura do vidro na luz de agora
 uniform vec4 uSun;     // cor da luz de agora; a = de que lado ela vem (-1 a 1)
-uniform vec4 uDeep;    // o escuro do vidro nesta hora
+uniform vec4 uDeep;    // o escuro do vidro nesta hora; a = 1 com a foto nítida
 uniform sampler2D uBack;   // a paisagem desfocada e, ao lado, o véu
 uniform sampler2D uSharp;  // a paisagem nítida
 
@@ -63,7 +63,8 @@ vec4 veil(vec2 at) {
   return texture(uBack, vec2(0.5 + u.x * 0.5, u.y));
 }
 
-vec3 sharp(vec2 at) { return texture(uSharp, spot(at)).rgb; }
+// Sem a foto (ainda não chegou), a desfocada.
+vec3 sharp(vec2 at) { return uDeep.a < 0.5 ? behind(at) : texture(uSharp, spot(at)).rgb; }
 
 // Reflexo em diagonal, preso à tela (continua de uma peça para a outra): uma
 // faixa fina e, logo depois, uma larga que começa seca e some devagar.
@@ -80,14 +81,16 @@ float slide(vec2 p, vec2 at) {
 }
 
 // Página (6): o véu, de ponta a ponta. Névoa (7): a paisagem outra vez, por cima do
-// que rola, para ele se perder nela debaixo do título.
+// que rola, para ele se perder nela debaixo do título (desfocada onde a cena também
+// passa por ali com o que está escrito nela).
 vec4 page(vec2 p, vec2 at, float g) {
   vec4 v = veil(at);
   float light = ray(at) + g;
   if (uKind.x < 6.5) return vec4(v.rgb + light, v.a);
   float t = clamp((p.y - uShape.y) / (uShape.x - uShape.y), 0.0, 1.0);
   float a = t * t * (3.0 - 2.0 * t) * uKind.w;
-  return vec4((sharp(at) * (1.0 - v.a) + v.rgb + light) * a, a);
+  vec3 land = uKind.z > 0.5 ? behind(at) : sharp(at);
+  return vec4((land * (1.0 - v.a) + v.rgb + light) * a, a);
 }
 
 // A luz vem de cima, do lado em que o sol está.

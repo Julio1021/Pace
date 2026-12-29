@@ -3,7 +3,8 @@
 // Água do PACE. Três usos:
 //   0  lago visto de lado: uImage traz a paisagem de cima e aparece refletida.
 //      Negativo, ele continua bem mais fundo, por trás da folha de vidro
-//      translúcido: o número é a altura em que a parte de sempre termina;
+//      translúcido: o número é a altura em que a parte de sempre termina, e
+//      uMask traz o ruído pronto (é muita água para refazer a conta a cada ponto);
 //   1  lago dentro de um cenário: a própria imagem ondula onde uMask manda;
 //   2  mar de nuvens: a névoa escorre devagar.
 #include <flutter/runtime_effect.glsl>
@@ -18,6 +19,7 @@ uniform vec4 uWater;   // cor funda; a = força do reflexo (uso 0) ou horizonte 
 uniform vec4 uGlint;   // cor e força do brilho
 uniform vec2 uSource;  // tamanho da imagem, na escala da tela
 uniform float uWind;
+uniform float uFloor;  // uso 0 fundo: a altura em que a água chega ao mais escuro
 uniform sampler2D uImage;
 uniform sampler2D uMask;
 
@@ -41,14 +43,59 @@ float waves(vec2 p, float t) {
   return (noise(vec2(p.x * 0.35 + t * 0.30, p.y - t * 0.55)) + noise(vec2(p.x * 0.55 - t * 0.42, p.y * 1.9 + t * 0.38)) * 0.55 + noise(vec2(p.x * 1.3 + t * 0.7, p.y * 4.1 - t * 0.9)) * 0.22) / 1.77 - 0.5;
 }
 
+// O mesmo ruído, lido de uma imagem de 64 × 64 (com uma volta de folga na beirada).
+float quick(vec2 p) {
+  vec2 i = floor(p), f = fract(p);
+  f = f * f * (3.0 - 2.0 * f);
+  return texture(uMask, (mod(i, 64.0) + f + 1.5) / 66.0).r;
+}
+
+// As mesmas ondas; [fine] é quanto ainda há das miúdas.
+float ripple(vec2 p, float t, float fine) {
+  float v = quick(vec2(p.x * 0.35 + t * 0.30, p.y - t * 0.55)) + quick(vec2(p.x * 0.55 - t * 0.42, p.y * 1.9 + t * 0.38)) * 0.55 + 0.11;
+  if (fine > 0.0) v += (quick(vec2(p.x * 1.3 + t * 0.7, p.y * 4.1 - t * 0.9)) - 0.5) * 0.22 * fine;
+  return v / 1.77 - 0.5;
+}
+
+// O lago que segue por trás do vidro translúcido. Perto da margem é o de sempre; mais
+// fundo o reflexo dura mais, a água escurece devagar e as ondas ficam mansas.
+vec3 deepLake(vec2 p, vec2 q, float t) {
+  float base = -uKind, d = clamp(p.y / base, 0.0, 1.0);
+  float below = smoothstep(0.62, 1.20, p.y / base), near = 1.0 - below, low = clamp((p.y - base * 0.6) / (uFloor - base * 0.6), 0.0, 1.0);
+  float z = log(1.0 + q.y * 0.060) * 26.0;
+  vec2 w = vec2(q.x * mix(0.16, 0.055, d), z);
+  float b = ripple(w + vec2(7.3, 0.35), t, near), a = b;
+  if (near > 0.0) a = mix(b, ripple(w, t, near), near);
+  float amp = mix(0.8, 9.5, d) * uUnit;
+  vec2 uv = vec2(p.x + a * amp, uSource.y - p.y * 1.02 - 1.0 - abs(b) * amp * 0.9);
+  uv = clamp(uv, vec2(1.0), uSource - 1.0);
+  float mirror = mix(uWater.a * mix(1.0, 0.24, smoothstep(0.0, 1.0, d)), uWater.a * 0.52 * (1.0 - 0.40 * low), below);
+  mirror *= 1.0 - 0.30 * smoothstep(0.02, 0.20, b);
+  vec3 c = mix(uWater.rgb, texture(uImage, uv / uSource).rgb, mirror);
+  // Sombra do barranco na linha d'água.
+  c *= (1.0 - 0.45 * exp(-q.y * 0.42)) * (1.0 - 0.30 * low);
+  float spark = 0.0;
+  if (near > 0.0) spark = near * smoothstep(0.17, 0.30, a) * smoothstep(0.55, 0.95, quick(vec2(q.x * 0.45 + t * 0.6, z * 2.3 - t * 1.1))) * mix(0.55, 0.30, d);
+  if (below > 0.0) {
+    // De perto os brilhos são riscos finos, deitados e raros: há texto por cima deles.
+    float s = quick(vec2(q.x * 0.043 + t * 0.10, q.y * 0.56 - t * 0.22));
+    if (s > 0.80) spark += below * 0.17 * smoothstep(0.80, 0.94, s) * smoothstep(0.45, 0.85, quick(vec2(q.x * 0.18 - t * 0.2, q.y * 0.90)));
+  }
+  return c + uGlint.rgb * uGlint.a * spark;
+}
+
 void main() {
   vec2 p = FlutterFragCoord().xy - uArea.xy;
   vec2 q = p / uUnit;
   float t = uTime * (0.8 + 0.2 * uWind);
 
+  if (uKind < -0.5) {
+    fragColor = vec4(deepLake(p, q, t), 1.0);
+    return;
+  }
+
   if (uKind < 0.5) {
-    float deep = uKind < -0.5 ? 1.0 : 0.0, base = mix(uArea.w, -uKind, deep);
-    float d = clamp(p.y / base, 0.0, 1.0);
+    float d = clamp(p.y / uArea.w, 0.0, 1.0);
     // Linhas de onda: finas junto à margem, largas perto de quem olha.
     float z = log(1.0 + q.y * 0.060) * 26.0;
     vec2 w = vec2(q.x * mix(0.16, 0.055, d), z);
@@ -59,21 +106,13 @@ void main() {
     uv.y = clamp(uv.y, 1.0, uSource.y - 1.0);
     vec3 sky = texture(uImage, uv / uSource).rgb;
     // De perto se vê o fundo; ao longe, só o reflexo.
-    float mirror = uWater.a * mix(1.0, 0.24, smoothstep(0.0, 1.0, d)), low = 0.0, below = 0.0;
-    if (deep > 0.5) {
-      // Embaixo do vidro o reflexo fica mais tempo, e a água escurece devagar.
-      low = clamp((p.y - base * 0.6) / (uArea.w - base * 0.6), 0.0, 1.0);
-      below = smoothstep(0.62, 1.20, p.y / base);
-      mirror = mix(mirror, uWater.a * 0.52 * (1.0 - 0.40 * low), below);
-    }
+    float mirror = uWater.a * mix(1.0, 0.24, smoothstep(0.0, 1.0, d));
     mirror *= 1.0 - 0.30 * smoothstep(0.02, 0.20, b);
     vec3 c = mix(uWater.rgb, sky, mirror);
     // Sombra do barranco na linha d'água.
-    c *= (1.0 - 0.45 * exp(-q.y * 0.42)) * (1.0 - 0.30 * low);
-    float spark = smoothstep(0.17, 0.30, a) * smoothstep(0.55, 0.95, noise(vec2(q.x * 0.45 + t * 0.6, z * 2.3 - t * 1.1))) * mix(0.55, 0.30, d);
-    // De perto os brilhos são riscos finos, deitados e raros: há texto por cima deles.
-    if (below > 0.0) spark = mix(spark, 0.17 * smoothstep(0.80, 0.94, noise(vec2(q.x * 0.043 + t * 0.10, q.y * 0.56 - t * 0.22))) * smoothstep(0.45, 0.85, noise(vec2(q.x * 0.18 - t * 0.2, q.y * 0.90))), below);
-    c += uGlint.rgb * uGlint.a * spark;
+    c *= 1.0 - 0.45 * exp(-q.y * 0.42);
+    float spark = smoothstep(0.17, 0.30, a) * smoothstep(0.55, 0.95, noise(vec2(q.x * 0.45 + t * 0.6, z * 2.3 - t * 1.1)));
+    c += uGlint.rgb * uGlint.a * spark * mix(0.55, 0.30, d);
     fragColor = vec4(c, 1.0);
     return;
   }

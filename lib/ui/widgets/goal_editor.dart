@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
+import 'common.dart';
 import 'settings.dart';
 
 /// Editor da meta: número de placar (toque para digitar), botões − e +
@@ -67,7 +68,7 @@ class GoalEditor extends StatelessWidget {
               style: numStyle(34, color: Theme.of(c).colorScheme.onSurface),
               decoration: InputDecoration(
                 suffixText: byTime ? 'min' : 'km',
-                errorText: error,
+                error: fieldError(c, error),
                 hintText: byTime ? '45' : '7,5',
               ),
               onChanged: (_) {

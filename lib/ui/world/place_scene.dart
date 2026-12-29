@@ -57,6 +57,13 @@ void paintPlaceStill(Canvas g, Size s, SkyInfo sky, Place place, {required doubl
   // O sol e a lua ficam à direita, abaixo do título e longe dos números.
   final at = sky.bodyAt, body = Offset(s.width * (0.72 + 0.16 * at.x), horizon * at.y.clamp(0.56, 0.90));
   paintSky(g, s, horizon, sky, body: body);
+  // Uma névoa fina na frente deles: atrás de uma página, nada disputa com o texto.
+  final l = sky.look, r = s.width * 0.115, haze = mixC(l.mid, l.top, 0.25 + 0.40 * l.night);
+  g.drawCircle(
+    body,
+    r,
+    Paint()..shader = ui.Gradient.radial(body, r, [haze.withValues(alpha: 0.34 + 0.36 * l.night), haze.withValues(alpha: 0)], [0.30, 1]),
+  );
   paintGround(g, s, horizon, sky.look);
   paintSkyLife(g, s, horizon, sky, 6.5);
   paintClouds(g, s, horizon, sky, 6.5, top: clear, puffs: false);
