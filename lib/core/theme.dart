@@ -3,31 +3,25 @@ import 'package:flutter/services.dart';
 
 import '../ui/glass/glass.dart';
 import '../ui/glass/pieces.dart';
+import 'accent.dart';
 
-/// Paleta do PACE: a menta da faixa do Guará, a noite (verde quase preto), o
-/// papel (cinza-esverdeado claro) e o laranja do pelo dele, usado só para
-/// correr e marcar "você, agora": posição no caminho, dia de hoje, pausa.
+export 'accent.dart';
+
+/// Paleta do PACE: a noite (verde quase preto), o papel (cinza-esverdeado claro) e o
+/// laranja do pelo do Guará, usado só para correr e marcar "você, agora": posição no
+/// caminho, dia de hoje, pausa. O verde do app está em [Greens].
 class PaceColors {
+  /// A menta da faixa do Guará, para o que é do mundo dele e não muda de cor: placas da
+  /// trilha, papel picado. Nas telas, use [Pal] e [Greens].
   static const mint = Color(0xFF12B886);
-
-  /// Links e textos em menta sobre o vidro das folhas (≥ 4,5:1 em qualquer hora).
-  static const mintDark = Color(0xFF00714B);
   static const mintBright = Color(0xFF3DE0AE);
-  static const mintSoft = Color(0xFFCDF4E5);
+  static const mintInk = Color(0xFF0B7A57);
 
-  /// Botões: o que é para tocar brilha. Menta viva nas ações em geral; o laranja
-  /// do Guará só no que é correr (Correr, Iniciar, Fazer este treino, pausar).
-  /// Sobre os dois, texto da cor da noite (≥ 7:1).
-  static const vivid = Color(0xFF17D79C);
+  /// O que é correr brilha em laranja (Correr, Iniciar, Fazer este treino, pausar); as
+  /// outras ações, no verde do app. Sobre os dois, texto da cor da noite (≥ 7:1).
   static const go = Color(0xFFFF7A1F);
   static const goDeep = Color(0xFFD9560B);
   static const onVivid = bgDark;
-
-  /// Menta para gráficos e ícones sobre o papel (≥ 3:1).
-  static const mintDeep = Color(0xFF0E9F73);
-
-  /// Menta para fundos com texto branco (≥ 4,5:1).
-  static const mintInk = Color(0xFF0B7A57);
 
   /// "Você, agora".
   static const you = Color(0xFFF0690F);
@@ -50,35 +44,196 @@ class PaceColors {
   static const orange = Color(0xFFD9580D);
   static const pink = Color(0xFFC2255C);
   static const teal = Color(0xFF0EA5A4);
-
-  // Compatibilidade com nomes antigos.
-  static const blue = mint;
-  static const blueDark = mintDark;
-  static const lime = mintBright;
-  static const limeDark = mintDark;
-  static const graphite = ink;
-  static const grey = muted;
-  static const surfaceDark = cardDark;
 }
 
-/// De que vidro são as peças de uma tela (ver [GlassTone]).
+/// Um tom em cada vidro: no papel (fosco), na noite e no translúcido.
+typedef Tones = (int day, int night, int clear);
+
+/// Todos os tons de um verde. O limão é bem mais claro que a menta: por cima dele a letra
+/// é escura, e o que precisa ser escuro (links no papel, fundo de letra branca) puxa para
+/// o verde de folha, para não virar oliva.
+@immutable
+class Greens {
+  final Accent accent;
+
+  // Mudam com o vidro: ver os nomes em [Pal].
+  final Tones main, text, soft, mid, step, pale, bar, chosen, gel, gelPale, onGel, track;
+
+  /// Cheio do que é para tocar, com letra da cor da noite (≥ 7:1).
+  final Color vivid;
+
+  /// Sobre o escuro: corrida ao vivo, placares, anel da semana, adesivo. O anel da volta
+  /// vai dele até [ring].
+  final Color bright, ring;
+
+  /// Traço sobre o mapa (≥ 3:1 no branco) e letra no branco (≥ 4,5:1; [darker] para o que
+  /// fica sobre um fundo mais escuro que o papel).
+  final Color deep, dark, darker;
+
+  /// Fundo de letra branca (≥ 4,5:1).
+  final Color fill;
+
+  /// Chapado grande (cartaz, pódio) e o que se escreve por cima dele; [low] é o degrau
+  /// mais escuro.
+  final Color solid, onSolid, low;
+
+  /// Tarja do número de peito e a letra dela.
+  final Color band, onBand;
+
+  /// A montanha do ano, do alto ao pé: na retrospectiva e, em [ridge], na Evolução.
+  /// [ground] é o chão do cartão, abaixo dela.
+  final (Color, Color) peak, ridge;
+  final Color ground;
+
+  /// Barra de fundo de uma lista, com letra escura por cima.
+  final Color wash;
+
+  /// Esforço médio no desenho do treino.
+  final Color level;
+
+  /// A pedra verde dos menus.
+  final Color leaf;
+
+  /// Do mais lento ao mais rápido.
+  final List<Color> ramp;
+
+  const Greens._({
+    required this.accent,
+    required this.main,
+    required this.text,
+    required this.soft,
+    required this.mid,
+    required this.step,
+    required this.pale,
+    required this.bar,
+    required this.chosen,
+    required this.gel,
+    required this.gelPale,
+    required this.onGel,
+    required this.track,
+    required this.vivid,
+    required this.bright,
+    required this.ring,
+    required this.deep,
+    required this.dark,
+    required this.darker,
+    required this.fill,
+    required this.solid,
+    required this.onSolid,
+    required this.low,
+    required this.band,
+    required this.onBand,
+    required this.peak,
+    required this.ridge,
+    required this.ground,
+    required this.wash,
+    required this.level,
+    required this.leaf,
+    required this.ramp,
+  });
+
+  static Greens of(Accent a) => a == Accent.lime ? lime : mint;
+
+  static const mint = Greens._(
+    accent: Accent.mint,
+    main: (0xFF12B886, 0xFF3DE0AE, 0xFF22CF98),
+    text: (0xFF00714B, 0xFF3DE0AE, 0xFFA8F5D4),
+    soft: (0xFFCDF4E5, 0xFF16402F, 0xFF1C5B4D),
+    mid: (0xFFA9DEC9, 0xFF1F6A50, 0xFF4FA88C),
+    step: (0xFF5ED0A5, 0xFF2BAE82, 0xFF36BE92),
+    pale: (0xFFA6DCC7, 0xFF1F6A50, 0xFF62AF97),
+    bar: (0xFF0E9F73, 0xFF2FB98C, 0xFF7DEBC3),
+    chosen: (0xFF17D79C, 0xFF3DE0AE, 0xFF17D79C),
+    gel: (0xFF12B886, 0xFF12B886, 0xFF12B886),
+    gelPale: (0xFFA9DEC9, 0xFFA9DEC9, 0xFFA9DEC9),
+    onGel: (0xFF10201C, 0xFFF2FAF6, 0xFFFBFFFE),
+    track: (0xFF14C790, 0xFF3DE0AE, 0xFF14C790),
+    vivid: Color(0xFF17D79C),
+    bright: PaceColors.mintBright,
+    ring: PaceColors.mint,
+    deep: Color(0xFF0E9F73),
+    dark: Color(0xFF00714B),
+    darker: Color(0xFF005C3C),
+    fill: PaceColors.mintInk,
+    solid: PaceColors.mint,
+    onSolid: Colors.white,
+    low: Color(0xFF0F8F69),
+    band: PaceColors.mintInk,
+    onBand: Colors.white,
+    peak: (Color(0xFF4BE8B8), Color(0xFF0B7A57)),
+    ridge: (Color(0xFF4BE8B8), Color(0xFF0C8A66)),
+    ground: Color(0xFF0B5B43),
+    wash: Color(0xFFBCE6D5),
+    level: Color(0xFF86DBBE),
+    leaf: Color(0xFF12B07F),
+    ramp: [Color(0xFFFF8A3D), Color(0xFFFFC46B), Color(0xFF8FE3BE), Color(0xFF24CE9A), Color(0xFF0EA377)],
+  );
+
+  static const lime = Greens._(
+    accent: Accent.lime,
+    main: (0xFF77C121, 0xFFB4FF52, 0xFF9EF02D),
+    text: (0xFF326C10, 0xFFB4FF52, 0xFFCFFE8D),
+    soft: (0xFFE7F8C8, 0xFF253F14, 0xFF345820),
+    mid: (0xFFC5E599, 0xFF416B20, 0xFF6EA444),
+    step: (0xFF9AD454, 0xFF76B331, 0xFF85CC37),
+    pale: (0xFFC3E29A, 0xFF416B20, 0xFF7FAB5E),
+    bar: (0xFF559B1B, 0xFF89CB3A, 0xFFB9FC5B),
+    chosen: (0xFF9EE82E, 0xFFB4FF52, 0xFFA4FC29),
+    gel: (0xFF7CC621, 0xFF8CDB24, 0xFF8CDB24),
+    gelPale: (0xFFC9E898, 0xFFC9E898, 0xFFC9E898),
+    onGel: (0xFF10201C, 0xFF07140F, 0xFF07140F),
+    track: (0xFF87D01F, 0xFFB4FF52, 0xFF93E626),
+    vivid: Color(0xFFA4FC29),
+    bright: Color(0xFFB4FF52),
+    ring: Color(0xFF7FCF1F),
+    deep: Color(0xFF569D1A),
+    dark: Color(0xFF346E12),
+    darker: Color(0xFF265A0E),
+    fill: Color(0xFF3E8315),
+    solid: Color(0xFF9EE832),
+    onSolid: PaceColors.ink,
+    low: Color(0xFF6CB125),
+    band: Color(0xFFA4EC33),
+    onBand: PaceColors.ink,
+    peak: (Color(0xFFBFFA54), Color(0xFF3C821D)),
+    ridge: (Color(0xFFBFFA54), Color(0xFF499220)),
+    ground: Color(0xFF286213),
+    wash: Color(0xFFDAF1B2),
+    level: Color(0xFFBDEA78),
+    leaf: Color(0xFF5BAB27),
+    ramp: [Color(0xFFFF8A3D), Color(0xFFFFC04D), Color(0xFFD6E255), Color(0xFFA6E22B), Color(0xFF4F9E0B)],
+  );
+}
+
+/// De que vidro são as peças de uma tela (ver [GlassTone]) e qual é o verde dela.
 class PaceLook extends ThemeExtension<PaceLook> {
   final GlassTone tone;
-  const PaceLook(this.tone);
+  final Greens greens;
+  const PaceLook(this.tone, [this.greens = Greens.mint]);
 
   @override
-  PaceLook copyWith({GlassTone? tone}) => PaceLook(tone ?? this.tone);
+  PaceLook copyWith({GlassTone? tone, Greens? greens}) => PaceLook(tone ?? this.tone, greens ?? this.greens);
   @override
   PaceLook lerp(PaceLook? other, double t) => t < 0.5 ? this : other ?? this;
 }
 
 /// Cores que mudam entre o vidro fosco (papel, letra escura), a noite e o vidro
-/// translúcido (letra clara sobre a paisagem).
+/// translúcido (letra clara sobre a paisagem), no verde escolhido.
+@immutable
 class Pal {
   final GlassTone tone;
-  const Pal(this.tone);
+  final Greens greens;
+  const Pal(this.tone, [this.greens = Greens.mint]);
 
-  static Pal of(BuildContext context) => Pal(Theme.of(context).extension<PaceLook>()?.tone ?? GlassTone.day);
+  static Pal of(BuildContext context) {
+    final look = Theme.of(context).extension<PaceLook>();
+    return Pal(look?.tone ?? GlassTone.day, look?.greens ?? Greens.mint);
+  }
+
+  @override
+  bool operator ==(Object other) => other is Pal && other.tone == tone && other.greens == greens;
+  @override
+  int get hashCode => Object.hash(tone, greens);
 
   /// Letra clara sobre fundo escuro.
   bool get dark => tone != GlassTone.day;
@@ -87,6 +242,7 @@ class Pal {
   bool get clear => tone == GlassTone.clear;
 
   Color _c(int day, int night, int clear) => Color(switch (tone) { GlassTone.day => day, GlassTone.clear => clear, _ => night });
+  Color _t(Tones t) => _c(t.$1, t.$2, t.$3);
 
   Color get bg => _c(0xFFF2F6F4, 0xFF07140F, 0xFF0B2830);
   Color get card => _c(0xFFFFFFFF, 0xFF10281F, 0xFF17383F);
@@ -101,22 +257,35 @@ class Pal {
   /// Texto sobre vidro menos branco: a barra de baixo, com a paisagem passando
   /// atrás, e os trilhos cavados.
   Color get onFloat => _c(0xFF3B4E47, 0xFFD5E6DE, 0xFFEDF6F4);
-  Color get mint => _c(0xFF12B886, 0xFF3DE0AE, 0xFF22CF98);
-  Color get mintText => _c(0xFF00714B, 0xFF3DE0AE, 0xFFA8F5D4);
-  Color get mintSoft => _c(0xFFCDF4E5, 0xFF16402F, 0xFF1C5B4D);
-  Color get mintMid => _c(0xFFA9DEC9, 0xFF1F6A50, 0xFF4FA88C);
 
-  /// O degrau entre [mintMid] e [mint], nos mosaicos.
-  Color get mintStep => _c(0xFF5ED0A5, 0xFF2BAE82, 0xFF36BE92);
+  /// O verde do app, cheio: progresso, mosaicos, desenho dos treinos.
+  Color get green => _t(greens.main);
+
+  /// Links, valores escolhidos e ganhos, em letra (≥ 4,5:1).
+  Color get greenText => _t(greens.text);
+  Color get greenSoft => _t(greens.soft);
+  Color get greenMid => _t(greens.mid);
+
+  /// O degrau entre [greenMid] e [green], nos mosaicos.
+  Color get greenStep => _t(greens.step);
 
   /// Barras apagadas de um gráfico: existem, mas não são a escolhida.
-  Color get mintPale => _c(0xFFA6DCC7, 0xFF1F6A50, 0xFF62AF97);
+  Color get greenPale => _t(greens.pale);
 
-  /// Barras e linhas de gráfico (≥ 3:1 sobre o fundo).
-  Color get mintBar => _c(0xFF0E9F73, 0xFF2FB98C, 0xFF7DEBC3);
+  /// Traços finos de gráfico e de trajeto (≥ 3:1 sobre o fundo).
+  Color get greenBar => _t(greens.bar);
 
   /// Cor cheia de quem está escolhido.
-  Color get chosen => tone == GlassTone.day || tone == GlassTone.clear ? PaceColors.vivid : PaceColors.mintBright;
+  Color get chosen => _t(greens.chosen);
+
+  /// Barras de gel dos gráficos e dias do calendário: o mais forte, o mais fraco e o que
+  /// se escreve por cima.
+  Color get gel => _t(greens.gel);
+  Color get gelPale => _t(greens.gelPale);
+  Color get onGel => _t(greens.onGel);
+
+  /// Chave ligada.
+  Color get track => _t(greens.track);
 
   /// "Você, agora" em desenho e em texto.
   Color get you => _c(0xFFF0690F, 0xFFFF9C55, 0xFFFF9C55);
@@ -197,19 +366,19 @@ SystemUiOverlayStyle systemBars({required bool lightStatus, required Color nav})
 }
 
 /// Um tema para cada vidro: fosco ([GlassTone.day]), noite e translúcido.
-ThemeData buildTheme(GlassTone tone) {
-  final pal = Pal(tone), dark = pal.dark, clear = pal.clear, b = dark ? Brightness.dark : Brightness.light;
+ThemeData buildTheme(GlassTone tone, [Greens greens = Greens.mint]) {
+  final pal = Pal(tone, greens), dark = pal.dark, clear = pal.clear, b = dark ? Brightness.dark : Brightness.light;
   final action = pal.chosen;
   final onPrimary = dark ? PaceColors.bgDark : Colors.white;
-  final scheme = ColorScheme.fromSeed(seedColor: PaceColors.mint, brightness: b).copyWith(
-    primary: pal.mintText,
+  final scheme = ColorScheme.fromSeed(seedColor: greens.solid, brightness: b).copyWith(
+    primary: pal.greenText,
     onPrimary: onPrimary,
-    primaryContainer: pal.mintSoft,
-    onPrimaryContainer: pal.mintText,
-    secondary: pal.mintText,
+    primaryContainer: pal.greenSoft,
+    onPrimaryContainer: pal.greenText,
+    secondary: pal.greenText,
     onSecondary: onPrimary,
-    secondaryContainer: pal.mintSoft,
-    onSecondaryContainer: pal.mintText,
+    secondaryContainer: pal.greenSoft,
+    onSecondaryContainer: pal.greenText,
     tertiary: pal.youText,
     surface: pal.card,
     surfaceContainerLowest: pal.card,
@@ -257,7 +426,7 @@ ThemeData buildTheme(GlassTone tone) {
     labelSmall: body(12, w: FontWeight.w600, h: 1.2),
   );
   return base.copyWith(
-    extensions: [PaceLook(tone)],
+    extensions: [PaceLook(tone, greens)],
     textTheme: text,
     primaryTextTheme: text,
     appBarTheme: AppBarTheme(
@@ -307,7 +476,7 @@ ThemeData buildTheme(GlassTone tone) {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: pal.mintText,
+        foregroundColor: pal.greenText,
         minimumSize: const Size(48, 48),
         shape: const StadiumBorder(),
         textStyle: body(15, w: FontWeight.w700, h: 1.15),
@@ -319,21 +488,21 @@ ThemeData buildTheme(GlassTone tone) {
       filled: false,
       contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 15),
       labelStyle: body(15, c: pal.muted),
-      floatingLabelStyle: body(15, c: pal.mintText, w: FontWeight.w600),
+      floatingLabelStyle: body(15, c: pal.greenText, w: FontWeight.w600),
       hintStyle: body(15, c: pal.muted),
       helperStyle: body(13, c: pal.muted),
       border: WellBorder(tone: tone),
       enabledBorder: WellBorder(tone: tone),
       disabledBorder: WellBorder(tone: tone),
-      focusedBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.mintText, width: 2)),
+      focusedBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.greenText, width: 2)),
       errorBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.bad, width: 1.4)),
       focusedErrorBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.bad, width: 2)),
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: Colors.transparent,
-      selectedColor: pal.mintSoft,
+      selectedColor: pal.greenSoft,
       labelStyle: body(14, w: FontWeight.w600, h: 1.2),
-      secondaryLabelStyle: body(14, w: FontWeight.w700, h: 1.2, c: pal.mintText),
+      secondaryLabelStyle: body(14, w: FontWeight.w700, h: 1.2, c: pal.greenText),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       shape: const StadiumBorder(),
       side: BorderSide(color: clear ? const Color(0x66FFFFFF) : (dark ? const Color(0xFF48695D) : const Color(0xFFC3D2CC))),
@@ -342,7 +511,7 @@ ThemeData buildTheme(GlassTone tone) {
     switchTheme: SwitchThemeData(
       thumbColor: WidgetStateProperty.resolveWith((s) => s.contains(WidgetState.selected) && dark ? PaceColors.bgDark : Colors.white),
       trackColor: WidgetStateProperty.resolveWith(
-          (s) => s.contains(WidgetState.selected) ? (dark ? PaceColors.mintBright : const Color(0xFF12C28C)) : (dark ? const Color(0xFF3A5A4E) : const Color(0xFFAEBFB8))),
+          (s) => s.contains(WidgetState.selected) ? pal.track : (dark ? const Color(0xFF3A5A4E) : const Color(0xFFAEBFB8))),
       trackOutlineColor: WidgetStateProperty.all(Colors.transparent),
       thumbIcon: WidgetStateProperty.all(const Icon(Icons.circle, color: Colors.transparent)),
     ),
@@ -372,7 +541,7 @@ ThemeData buildTheme(GlassTone tone) {
       behavior: SnackBarBehavior.floating,
       backgroundColor: clear ? const Color(0xFF17383F) : Colors.white,
       contentTextStyle: body(15, c: clear ? pal.ink : PaceColors.ink, w: FontWeight.w600),
-      actionTextColor: clear ? pal.mintText : PaceColors.mintDark,
+      actionTextColor: clear ? pal.greenText : greens.dark,
       elevation: 0,
       insetPadding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
       shape: GlassShape(borderRadius: BorderRadius.circular(20), night: clear),
@@ -383,7 +552,7 @@ ThemeData buildTheme(GlassTone tone) {
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       margin: const EdgeInsets.symmetric(horizontal: 20),
     ),
-    progressIndicatorTheme: ProgressIndicatorThemeData(color: pal.mint, linearTrackColor: pal.faint, circularTrackColor: Colors.transparent),
-    sliderTheme: base.sliderTheme.copyWith(activeTrackColor: pal.mintBar, thumbColor: pal.mintBar, inactiveTrackColor: pal.faint),
+    progressIndicatorTheme: ProgressIndicatorThemeData(color: pal.green, linearTrackColor: pal.faint, circularTrackColor: Colors.transparent),
+    sliderTheme: base.sliderTheme.copyWith(activeTrackColor: pal.greenBar, thumbColor: pal.greenBar, inactiveTrackColor: pal.faint),
   );
 }

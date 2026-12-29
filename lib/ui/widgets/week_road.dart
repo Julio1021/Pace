@@ -333,7 +333,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
             child: Semantics(
               label: 'Caminho da semana: ${widget.format(widget.km)} ${widget.caption}',
               child: RepaintBoundary(
-                child: CustomPaint(size: size, painter: _LanePainter(this, _run, MediaQuery.textScalerOf(context).scale(10) / 10)),
+                child: CustomPaint(size: size, painter: _LanePainter(this, _run, MediaQuery.textScalerOf(context).scale(10) / 10, Pal.of(context).greens)),
               ),
             ),
           ),
@@ -382,7 +382,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
                     Text(_line ?? '', style: const TextStyle(fontSize: 14.5, height: 1.3, color: PaceColors.ink, fontWeight: FontWeight.w600)),
                     if (widget.action != null) ...[
                       const SizedBox(height: 5),
-                      Text(widget.action!, style: const TextStyle(fontSize: 14, color: PaceColors.mintDark, fontWeight: FontWeight.w700)),
+                      Text(widget.action!, style: TextStyle(fontSize: 14, color: Pal.of(context).greens.dark, fontWeight: FontWeight.w700)),
                     ],
                   ],
                 ),
@@ -399,7 +399,8 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
 class _LanePainter extends CustomPainter {
   final WeekRoadState s;
   final double textScale;
-  _LanePainter(this.s, Listenable tick, this.textScale) : super(repaint: tick);
+  final Greens greens;
+  _LanePainter(this.s, Listenable tick, this.textScale, this.greens) : super(repaint: tick);
 
   @override
   void paint(Canvas g, Size size) {
@@ -423,7 +424,7 @@ class _LanePainter extends CustomPainter {
       if (part >= 0.98) last = i;
       g.save();
       g.clipRect(Rect.fromLTRB(r.left - 2, r.top - 4, r.left - 1 + (r.width + 2) * part, r.bottom + 4));
-      _pad(g, k, r, beyond ? PaceColors.gold : PaceColors.mintBright, beyond: beyond);
+      _pad(g, k, r, beyond ? PaceColors.gold : greens.bright, beyond: beyond);
       g.restore();
     }
     // A última completa ganha uma flor.

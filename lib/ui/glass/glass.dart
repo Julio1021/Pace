@@ -770,7 +770,7 @@ void _plainClear(Canvas g, Size s, GlassSpec spec, Backdrop land) {
       if (spec.tint != null) g.drawRRect(rr, Paint()..color = spec.tint!);
       rim(0.14);
     case GlassKind.gem:
-      final c = spec.tint ?? PaceColors.vivid;
+      final c = spec.tint ?? Greens.mint.vivid;
       if (spec.thick > 0) g.drawRRect(rr.shift(Offset(0, spec.thick)), Paint()..color = Color.lerp(c, Colors.black, 0.36)!);
       g.drawRRect(rr, Paint()..color = c.withValues(alpha: spec.cover));
       rim(0.4);
@@ -816,7 +816,7 @@ void _plain(Canvas g, Size s, GlassSpec spec, Backdrop land) {
       if (spec.tint != null) g.drawRRect(rr, Paint()..color = spec.tint!);
       rim(dark ? const Color(0x59000000) : const Color(0x1F000000), dark ? const Color(0x2EFFFFFF) : const Color(0xE6FFFFFF));
     case GlassKind.gem:
-      final c = spec.tint ?? PaceColors.vivid;
+      final c = spec.tint ?? Greens.mint.vivid;
       if (spec.thick > 0) g.drawRRect(rr.shift(Offset(0, spec.thick)), Paint()..color = Color.lerp(c, Colors.black, 0.36)!);
       g.drawRRect(rr, Paint()..shader = down(Color.lerp(c, Colors.white, 0.2)!, c));
       rim(const Color(0x99FFFFFF), const Color(0x00FFFFFF));

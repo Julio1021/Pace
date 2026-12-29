@@ -153,8 +153,8 @@ void main() {
     ]);
     final out = milky(src, w, h);
     expect(out.length, w * 2 * h * 4);
-    const pal = Pal(GlassTone.day);
-    final inks = [pal.muted, pal.mintText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
+    const pal = Pal(GlassTone.day), lime = Pal(GlassTone.day, Greens.lime);
+    final inks = [pal.muted, pal.greenText, lime.greenText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
     var least = 99.0;
     for (var y = 0; y < h; y++) {
       for (var x = w; x < 2 * w; x++) {
@@ -174,8 +174,8 @@ void main() {
     final src = Uint8List.fromList([
       for (var i = 0; i < w * h; i++) ...[for (var c = 0; c < 3; c++) i < 27 ? (i ~/ math.pow(3, c)) % 3 * 127 : r.nextInt(256), 255],
     ]);
-    const pal = Pal(GlassTone.clear);
-    final inks = [pal.muted, pal.mintText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
+    const pal = Pal(GlassTone.clear), lime = Pal(GlassTone.clear, Greens.lime);
+    final inks = [pal.muted, pal.greenText, lime.greenText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
     var least = 99.0, light = 0.0;
     for (final look in SkyLook.looks.values) {
       final l = look.water, deep = Color.from(alpha: 1, red: l.r * 0.40, green: l.g * 0.40 + 0.01, blue: l.b * 0.40 + 0.02);

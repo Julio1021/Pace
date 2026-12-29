@@ -41,7 +41,7 @@ class YearReviewScreen extends StatefulWidget {
 /// Uma parte: o texto no céu e o desenho embaixo.
 class _Part {
   final Widget text;
-  final YearArt Function(Animation<double> anim)? art;
+  final YearArt Function(Animation<double> anim, Greens greens)? art;
   final Widget? widget;
   final bool road;
   final int seconds;
@@ -179,7 +179,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
       _Part(
         seconds: 6,
         text: const _Say(before: null, title: 'Retrospectiva', after: 'O seu ano, corrida a corrida, contado num dia só.'),
-        art: (a) => CoverArt(s, a),
+        art: (a, k) => CoverArt(s, a, k),
       ),
       if (r.runs > 0) ...[
         _Part(
@@ -193,7 +193,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
               if (vs != null) vs >= 0 ? 'Foram ${(vs * 100).round()}% a mais que em ${r.year - 1}.' : 'Em ${r.year - 1} tinham sido ${Fmt.integer(r.prevYearKm!)} km.',
             ].join(' '),
           ),
-          art: r.marathons >= 1 ? (a) => FlagsArt(s, a) : null,
+          art: r.marathons >= 1 ? (a, k) => FlagsArt(s, a, k) : null,
           widget: r.marathons >= 1 ? null : const _Runner(),
         ),
         _Part(
@@ -204,7 +204,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             unit: r.activeDays == 1 ? 'dia' : 'dias',
             after: '${Fmt.integer(r.runs)} ${r.runs == 1 ? 'corrida' : 'corridas'} e ${Fmt.integer(hours)} ${hours.round() == 1 ? 'hora' : 'horas'} na rua. Cada ponto aceso é um dia.',
           ),
-          art: (a) => DaysArt(s, a),
+          art: (a, k) => DaysArt(s, a, k),
         ),
         _Part(
           text: _Say(
@@ -212,7 +212,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             title: m,
             after: '${Fmt.km(r.kmByMonth[r.bestMonth] * 1000, decimals: 0)} km só nesse mês.',
           ),
-          art: (a) => MonthArt(s, a),
+          art: (a, k) => MonthArt(s, a, k),
         ),
         _Part(
           text: _Say(
@@ -220,7 +220,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
             title: day,
             after: 'Quase sempre de ${YearReview.dayParts[r.favoriteDayPart]}.',
           ),
-          art: (a) => AvenueArt(s, a),
+          art: (a, k) => AvenueArt(s, a, k),
         ),
         if (r.longest != null)
           _Part(
@@ -246,7 +246,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
               unit: 'semanas',
               after: 'seguidas correndo pelo menos uma vez.',
             ),
-            art: (a) => StreakArt(s, a),
+            art: (a, k) => StreakArt(s, a, k),
           ),
       ],
       if (r.rides > 0)
@@ -263,7 +263,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
       _Part(
         seconds: 8,
         text: _Say(before: 'O seu título de ${r.year}', title: r.title.name, after: r.title.why),
-        art: (a) => PodiumArt(s, a),
+        art: (a, k) => PodiumArt(s, a, k),
       ),
     ];
   }
@@ -315,7 +315,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
                   child: KeyedSubtree(
                     key: ValueKey(_i),
                     child: part.widget == null
-                        ? CustomPaint(size: Size.infinite, painter: part.art?.call(_art))
+                        ? CustomPaint(size: Size.infinite, painter: part.art?.call(_art, Pal.of(context).greens))
                         : (part.widget is _Longest ? _sculpture() : part.widget!),
                   ),
                 ),
@@ -429,7 +429,7 @@ class _YearReviewScreenState extends State<YearReviewScreen> with TickerProvider
               width: double.infinity,
               child: GemButton(
                 onPressed: _sharing ? null : _share,
-                style: gemStyle(PaceColors.mintBright),
+                style: gemStyle(Pal.of(context).greens.bright),
                 child: Text(_sharing ? 'Preparando a imagem' : 'Compartilhar o meu ano'),
               ),
             ),
@@ -543,7 +543,7 @@ class _ShareCard extends StatelessWidget {
         height: 640,
         child: Stack(
           children: [
-            Positioned.fill(child: CustomPaint(painter: _CardPainter(s))),
+            Positioned.fill(child: CustomPaint(painter: _CardPainter(s, Pal.of(context).greens))),
             Positioned(
               left: 24,
               right: 24,
@@ -608,7 +608,8 @@ class _CardPainter extends CustomPainter {
   /// Hora do dia do cartão: o sol acabou de se pôr.
   static const moment = 0.89;
   final YearStory s;
-  _CardPainter(this.s);
+  final Greens greens;
+  _CardPainter(this.s, this.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -617,12 +618,12 @@ class _CardPainter extends CustomPainter {
     paintClouds(g, z, z.height * 0.70, sky, 6.5, top: z.height * 0.33);
     paintRange(g, z, z.height * 0.70, sky);
     final base = z.height * 0.735;
-    YearPeak(s, width: z.width, base: base, bottom: z.height, amp: 158).paint(g, base, 158);
-    g.drawRect(Rect.fromLTWH(0, base, z.width, z.height - base), Paint()..color = const Color(0xFF0B5B43));
+    YearPeak(s, width: z.width, base: base, bottom: z.height, amp: 158).paint(g, base, 158, greens);
+    g.drawRect(Rect.fromLTWH(0, base, z.width, z.height - base), Paint()..color = greens.ground);
   }
 
   @override
-  bool shouldRepaint(_CardPainter o) => o.s != s;
+  bool shouldRepaint(_CardPainter o) => o.s != s || o.greens != greens;
 }
 
 /// Ano padrão da retrospectiva: o atual a partir de novembro; antes disso, o anterior.
@@ -648,12 +649,13 @@ class YearReviewBanner extends StatelessWidget {
     final sky = skyNow(app, DateTime.now()).sky;
     final story = YearStory.of(year, app.allActivities);
     final k = MediaQuery.textScalerOf(context).scale(10) / 10;
+    final p = Pal.of(context);
     return Semantics(
       button: true,
       label: 'Abrir a retrospectiva $year',
       // A imagem emoldurada por uma lâmina de vidro.
       child: GlassPiece(
-        spec: GlassSpec(GlassKind.pane, tone: Pal.of(context).tone),
+        spec: GlassSpec(GlassKind.pane, tone: p.tone),
         padding: const EdgeInsets.all(4),
         onTap: () => _open(context, year),
         child: ClipRRect(
@@ -664,7 +666,7 @@ class YearReviewBanner extends StatelessWidget {
               children: [
                 Positioned.fill(
                   child: StillScene(
-                    sceneKey: (skyKey(sky), year, app.allActivities.length),
+                    sceneKey: (skyKey(sky), year, app.allActivities.length, p.greens),
                     paint: (g, s) {
                       final base = s.height * 0.90, amp = s.height * 0.46;
                       paintSky(g, s, s.height * 0.95, sky, body: Offset(s.width * 0.50, s.height * 0.64), weight: 0.44);
@@ -677,7 +679,7 @@ class YearReviewBanner extends StatelessWidget {
                       tp.paint(g, Offset.zero);
                       g.restore();
                       tp.dispose();
-                      YearPeak(story, width: s.width, base: base, bottom: s.height, amp: amp).paint(g, base, amp);
+                      YearPeak(story, width: s.width, base: base, bottom: s.height, amp: amp).paint(g, base, amp, p.greens);
                     },
                   ),
                 ),

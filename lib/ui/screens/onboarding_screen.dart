@@ -364,7 +364,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final p = Pal.of(context);
     String num(double v) => (v % 1 == 0 ? v.round().toString() : v.toStringAsFixed(1)).replaceAll('.', ',');
     Widget value(String? v, String unit) => v == null
-        ? Text('Informar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.mintText))
+        ? Text('Informar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.greenText))
         : Text.rich(numSpan('$v$unit', 24, color: p.ink, unit: 0.6));
     final empty = _birth == null && _height == null && _weight == null;
     return _layout(

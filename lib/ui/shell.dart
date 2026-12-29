@@ -310,7 +310,7 @@ class PaceNavBar extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            PaceGlyph(glyph, size: 25, color: on ? (p.clear ? p.mintText : p.mintBar) : p.onFloat, solid: on),
+            PaceGlyph(glyph, size: 25, color: on ? (p.clear ? p.greenText : p.greenBar) : p.onFloat, solid: on),
             const SizedBox(height: 3),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -320,7 +320,7 @@ class PaceNavBar extends StatelessWidget {
                   name,
                   maxLines: 1,
                   textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15),
-                  style: TextStyle(fontSize: 11.5, height: 1.15, letterSpacing: -0.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.mintText : p.onFloat),
+                  style: TextStyle(fontSize: 11.5, height: 1.15, letterSpacing: -0.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? p.greenText : p.onFloat),
                 ),
               ),
             ),

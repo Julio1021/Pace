@@ -310,7 +310,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
               title: _ghostRunLabel ?? 'Escolher treino',
               subtitle: 'Você vê quem está na frente, e o fantasma corre no mapa',
               onTap: () => _pickGhostRun(upd),
-              trailing: Text('Trocar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.mintText)),
+              trailing: Text('Trocar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700, color: p.greenText)),
             ),
           ]),
         if (_ghostMode == 2)
@@ -947,7 +947,7 @@ class _Notice extends StatelessWidget {
 /// menos branco que nos cartões.
 Color _link(BuildContext context) {
   final p = Pal.of(context);
-  return p.clear ? p.mintText : const Color(0xFF005C3C);
+  return p.clear ? p.greenText : p.greens.darker;
 }
 
 /// Sombra leve nos ícones soltos: na estrada, eles passam por cima da faixa amarela.
@@ -1102,7 +1102,7 @@ class _PaceStep extends StatelessWidget {
                 onTap!();
               }
             : null,
-        child: SizedBox.square(dimension: 58, child: Icon(icon, size: 28, color: on ? p.mintText : p.muted.withValues(alpha: 0.5))),
+        child: SizedBox.square(dimension: 58, child: Icon(icon, size: 28, color: on ? p.greenText : p.muted.withValues(alpha: 0.5))),
       ),
     );
   }

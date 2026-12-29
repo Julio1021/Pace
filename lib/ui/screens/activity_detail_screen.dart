@@ -356,7 +356,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
     final profile = _profile;
     final top = MediaQuery.paddingOf(context).top + 56, clear = Pal.of(context).clear;
     return Theme(
-      data: nightTheme,
+      data: nightTheme(context),
       child: Stack(
         clipBehavior: Clip.none,
         children: [
@@ -511,7 +511,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                           width: 56,
                           height: 6,
                           margin: const EdgeInsets.symmetric(horizontal: 7),
-                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), gradient: const LinearGradient(colors: effortRamp)),
+                          decoration: BoxDecoration(borderRadius: BorderRadius.circular(3), gradient: LinearGradient(colors: Pal.of(context).greens.ramp)),
                         ),
                         const Text('rápido', style: soft),
                       ],
@@ -551,7 +551,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
   Widget _readout(RouteProfile profile, bool bike) => ValueListenableBuilder<double>(
         valueListenable: _cursor,
         builder: (context, f, _) {
-          final q = profile.at(f);
+          final q = profile.at(f), greens = Pal.of(context).greens;
           return Row(
             children: [
               ValueListenableBuilder<bool>(
@@ -560,7 +560,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                   button: true,
                   label: on ? 'Pausar' : 'Refazer o percurso',
                   child: GlassTap(
-                    spec: const GlassSpec.gem(PaceColors.mintBright, tone: GlassTone.night),
+                    spec: GlassSpec.gem(greens.bright, tone: GlassTone.night),
                     onTap: _toggleReplay,
                     child: SizedBox.square(dimension: 50, child: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30, color: PaceColors.onVivid)),
                   ),
@@ -570,8 +570,8 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
               Expanded(child: Figure(value: Fmt.km(q.km * 1000), label: 'km', size: 30)),
               Expanded(
                 child: bike
-                    ? Figure(value: Fmt.kmh(3600 / q.pace), label: 'km/h', size: 30, color: effortColor(profile.effort(q.pace)))
-                    : Figure(value: Fmt.pace(q.pace), label: 'por km', size: 30, color: effortColor(profile.effort(q.pace))),
+                    ? Figure(value: Fmt.kmh(3600 / q.pace), label: 'km/h', size: 30, color: effortColor(profile.effort(q.pace), greens.ramp))
+                    : Figure(value: Fmt.pace(q.pace), label: 'por km', size: 30, color: effortColor(profile.effort(q.pace), greens.ramp)),
               ),
               Expanded(child: Figure(value: q.alt == null ? '–' : '${q.alt!.round()}', label: 'm de altitude', size: 30)),
             ],
@@ -722,7 +722,7 @@ class _Splits extends StatelessWidget {
                               height: 34 * k.clamp(1.0, 1.4),
                               child: Gel(
                                 radius: 22,
-                                color: best ? PaceColors.vivid : const Color(0xFFBCE6D5),
+                                color: best ? p.greens.vivid : p.greens.wash,
                                 child: inside ? Container(alignment: Alignment.centerRight, padding: const EdgeInsets.symmetric(horizontal: 13), child: text) : null,
                               ),
                             ),
@@ -736,7 +736,7 @@ class _Splits extends StatelessWidget {
                       child: Text(
                         bike ? Fmt.duration(s.sec) : (diff == null ? '' : (diff == 0 ? 'igual' : '${diff > 0 ? '+' : '−'}${diff.abs()} s')),
                         textAlign: TextAlign.end,
-                        style: numStyle(18, color: bike || diff == null || diff == 0 ? p.muted : (diff < 0 ? p.mintText : p.youText), weight: FontWeight.w500),
+                        style: numStyle(18, color: bike || diff == null || diff == 0 ? p.muted : (diff < 0 ? p.greenText : p.youText), weight: FontWeight.w500),
                       ),
                     ),
                   ],
@@ -871,7 +871,7 @@ class _Line extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 7),
       child: Row(
         children: [
-          SizedBox(width: 7, height: 38, child: Gel(color: gold ? PaceColors.gold : PaceColors.mint, radius: 4)),
+          SizedBox(width: 7, height: 38, child: Gel(color: gold ? PaceColors.gold : p.gel, radius: 4)),
           const SizedBox(width: 12),
           Expanded(
             child: Column(

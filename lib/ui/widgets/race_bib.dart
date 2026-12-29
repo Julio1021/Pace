@@ -46,7 +46,7 @@ class RaceBib extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final l = layout, s = since?.toLocal();
+    final l = layout, s = since?.toLocal(), greens = Pal.of(context).greens;
     const soft = Color(0xFF51645D);
     return Semantics(
       button: true,
@@ -56,7 +56,7 @@ class RaceBib extends StatelessWidget {
         width: l.width - BibLayout.side * 2,
         height: l.height,
         child: CustomPaint(
-          painter: _BibPainter(l),
+          painter: _BibPainter(l, greens.band),
           child: Material(
             type: MaterialType.transparency,
             child: InkWell(
@@ -73,7 +73,7 @@ class RaceBib extends StatelessWidget {
                         fit: BoxFit.scaleDown,
                         child: Text(
                           s == null ? 'A primeira corrida vem aí' : 'Na rua desde ${Fmt.month(s)} de ${s.year}',
-                          style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: Colors.white),
+                          style: TextStyle(fontSize: 15.5, fontWeight: FontWeight.w600, color: greens.onBand),
                         ),
                       ),
                     ),
@@ -119,7 +119,7 @@ class RaceBib extends StatelessWidget {
                             ),
                           ),
                           const SizedBox(width: 10),
-                          const Icon(Icons.edit_rounded, size: 21, color: PaceColors.mintDark),
+                          Icon(Icons.edit_rounded, size: 21, color: greens.dark),
                         ],
                       ),
                     ),
@@ -136,7 +136,8 @@ class RaceBib extends StatelessWidget {
 
 class _BibPainter extends CustomPainter {
   final BibLayout l;
-  _BibPainter(this.l);
+  final Color band;
+  _BibPainter(this.l, this.band);
 
   @override
   void paint(Canvas g, Size s) {
@@ -149,7 +150,7 @@ class _BibPainter extends CustomPainter {
     g.drawPath(paper, Paint()..color = Colors.white);
     g.save();
     g.clipPath(paper);
-    g.drawRect(Rect.fromLTWH(0, 0, s.width, l.band), Paint()..color = PaceColors.mintInk);
+    g.drawRect(Rect.fromLTWH(0, 0, s.width, l.band), Paint()..color = band);
     g.restore();
     // Picote do canhoto.
     final y = s.height - l.stub;
@@ -163,7 +164,7 @@ class _BibPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BibPainter o) => o.l.k != l.k || o.l.width != l.width;
+  bool shouldRepaint(_BibPainter o) => o.l.k != l.k || o.l.width != l.width || o.band != band;
 }
 
 /// O Guará atrás do número de peito: espia por cima, segura a borda e se

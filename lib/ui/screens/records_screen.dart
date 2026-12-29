@@ -382,7 +382,7 @@ class _HistoryPainter extends CustomPainter {
     g.clipRect(Rect.fromLTWH(0, 0, s.width * t + 8, s.height));
     for (final e in h.all) {
       if (e.sec > slow) continue;
-      g.drawCircle(Offset(x(e.when), y(e.sec.toDouble())), 2.5, Paint()..color = p.mintMid);
+      g.drawCircle(Offset(x(e.when), y(e.sec.toDouble())), 2.5, Paint()..color = p.greenMid);
     }
     final line = Path();
     for (final (i, r) in h.records.indexed) {
@@ -403,12 +403,12 @@ class _HistoryPainter extends CustomPainter {
         ..strokeWidth = 2.4
         ..strokeJoin = StrokeJoin.round
         ..strokeCap = StrokeCap.round
-        ..color = p.mintText,
+        ..color = p.greenText,
     );
     for (final (i, r) in h.records.indexed) {
       final o = Offset(x(r.when), y(r.sec.toDouble()));
       final last = i == h.records.length - 1;
-      g.drawCircle(o, last ? 7 : 4.4, Paint()..color = last ? PaceColors.gold : p.mintText);
+      g.drawCircle(o, last ? 7 : 4.4, Paint()..color = last ? PaceColors.gold : p.greenText);
       if (last) {
         g.drawCircle(o, 7, Paint()
           ..style = PaintingStyle.stroke

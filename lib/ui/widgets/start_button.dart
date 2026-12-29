@@ -43,7 +43,7 @@ class _StartButtonState extends State<StartButton> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
-    final tone = Pal.of(context).tone;
+    final p = Pal.of(context), tone = p.tone;
     return Semantics(
       button: true,
       label: widget.semantics,
@@ -72,7 +72,7 @@ class _StartButtonState extends State<StartButton> with SingleTickerProviderStat
                     children: [
                       // Um aro de vidro grosso; a rotatória fica cavada nele.
                       Positioned.fill(child: GlassLayer(GlassSpec(GlassKind.float, radius: 99, thick: 5, bevel: 5, tone: tone))),
-                      Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _RoadPainter(widget.progress.clamp(0.0, 1.0), tone)))),
+                      Positioned.fill(child: RepaintBoundary(child: CustomPaint(painter: _RoadPainter(widget.progress.clamp(0.0, 1.0), p)))),
                       _stone(4.2 * v, tone),
                     ],
                   ),
@@ -143,15 +143,15 @@ class _WavePainter extends CustomPainter {
 /// cima dela, o quanto da semana já foi.
 class _RoadPainter extends CustomPainter {
   final double progress;
-  final GlassTone tone;
-  _RoadPainter(this.progress, this.tone) : super(repaint: Glass.ready);
+  final Pal p;
+  _RoadPainter(this.progress, this.p) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
     final c = s.center(Offset.zero), r = s.width / 2;
     g.save();
     g.translate(6, 6);
-    Glass.paint(g, Size.square(s.width - 12), GlassSpec.well(tint: const Color(0xFF3B4A51), tone: tone));
+    Glass.paint(g, Size.square(s.width - 12), GlassSpec.well(tint: const Color(0xFF3B4A51), tone: p.tone));
     g.restore();
     final ring = Rect.fromCircle(center: c, radius: r - 17);
     final dash = Paint()
@@ -172,11 +172,11 @@ class _RoadPainter extends CustomPainter {
           ..style = PaintingStyle.stroke
           ..strokeCap = progress < 1 ? StrokeCap.round : StrokeCap.butt
           ..strokeWidth = 8.5
-          ..color = PaceColors.mintBright,
+          ..color = p.greens.bright,
       );
     }
   }
 
   @override
-  bool shouldRepaint(_RoadPainter o) => o.progress != progress || o.tone != tone;
+  bool shouldRepaint(_RoadPainter o) => o.progress != progress || o.p != p;
 }

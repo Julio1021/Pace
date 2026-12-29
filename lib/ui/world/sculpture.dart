@@ -13,13 +13,11 @@ import '../widgets/pace_ui.dart';
 import 'guara_rig.dart';
 import 'noise.dart';
 
-/// Do mais lento ao mais rápido.
-const effortRamp = [Color(0xFFFF8A3D), Color(0xFFFFC46B), Color(0xFF8FE3BE), Color(0xFF24CE9A), Color(0xFF0EA377)];
-
-Color effortColor(double t) {
-  final x = t.clamp(0.0, 1.0) * (effortRamp.length - 1);
-  final i = math.min(x.floor(), effortRamp.length - 2);
-  return Color.lerp(effortRamp[i], effortRamp[i + 1], x - i)!;
+/// Cor do ritmo, de 0 (o mais lento) a 1 (o mais rápido), na escala [Greens.ramp].
+Color effortColor(double t, List<Color> ramp) {
+  final x = t.clamp(0.0, 1.0) * (ramp.length - 1);
+  final i = math.min(x.floor(), ramp.length - 2);
+  return Color.lerp(ramp[i], ramp[i + 1], x - i)!;
 }
 
 /// O percurso como uma maquete sobre um pedestal: a parede sobe com a
@@ -47,7 +45,7 @@ class _RouteSculptureState extends State<RouteSculpture> with TickerProviderStat
   late final AnimationController _yaw = AnimationController.unbounded(vsync: this);
   late final Ticker _ticker = createTicker((d) => _sec.value = d.inMicroseconds / 1e6);
   final _sec = ValueNotifier<double>(0);
-  late _Mesh _mesh = _Mesh(widget.profile);
+  late _Mesh _mesh;
   bool _started = false;
 
   @override
@@ -59,8 +57,13 @@ class _RouteSculptureState extends State<RouteSculpture> with TickerProviderStat
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_started) return;
+    final ramp = Pal.of(context).greens.ramp;
+    if (_started) {
+      if (ramp != _mesh.ramp) _mesh = _Mesh(widget.profile, ramp);
+      return;
+    }
     _started = true;
+    _mesh = _Mesh(widget.profile, ramp);
     final best = _mesh.bestYaw;
     if (motionOn(context)) {
       _yaw.value = best - 0.9;
@@ -80,7 +83,7 @@ class _RouteSculptureState extends State<RouteSculpture> with TickerProviderStat
       old.running.removeListener(_sync);
       widget.running.addListener(_sync);
     }
-    if (old.profile != widget.profile) _mesh = _Mesh(widget.profile);
+    if (old.profile != widget.profile) _mesh = _Mesh(widget.profile, _mesh.ramp);
   }
 
   /// O corpo do Guará só se mexe enquanto corre (ou comemora).
@@ -131,6 +134,7 @@ class _RouteSculptureState extends State<RouteSculpture> with TickerProviderStat
 /// Geometria pronta: posições normalizadas (raio 1), alturas e cores.
 class _Mesh {
   final RouteProfile p;
+  final List<Color> ramp;
   late final Float64List x, y, h;
 
   /// Pé da parede (0 = chão). Com voltas repetidas, cada volta é uma faixa
@@ -140,7 +144,7 @@ class _Mesh {
   late final List<(int, String)> marks;
   final Map<String, TextPainter> _labels = {}, _halos = {};
 
-  _Mesh(this.p) {
+  _Mesh(this.p, this.ramp) {
     final n = p.s.length;
     final r = p.radius;
     x = Float64List(n);
@@ -160,7 +164,7 @@ class _Mesh {
       y[i] = p.s[i].y / r + ny * off;
       h[i] = p.lift(i);
       if (p.height == RouteHeight.laps) foot[i] = math.max(0.0, h[i] - 0.94 / p.passes);
-      color[i] = effortColor(p.effort(p.s[i].pace));
+      color[i] = effortColor(p.effort(p.s[i].pace), ramp);
       dark[i] = Color.lerp(const Color(0xFF0B2A20), color[i], 0.30)!;
     }
     final step = p.km <= 14 ? 1 : (p.km <= 32 ? 5 : 10);

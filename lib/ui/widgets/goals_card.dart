@@ -82,7 +82,7 @@ class _GoalRow extends StatelessWidget {
         ),
         if (!off) ...[
           const SizedBox(height: 10),
-          LaneBar(progress: g.progress, pacer: g.done ? null : g.elapsed, color: g.done ? PaceColors.gold : PaceColors.mint),
+          LaneBar(progress: g.progress, pacer: g.done ? null : g.elapsed, color: g.done ? PaceColors.gold : p.gel),
         ],
         const SizedBox(height: 8),
         Text(hint, style: TextStyle(fontSize: 14, height: 1.35, color: p.muted)),

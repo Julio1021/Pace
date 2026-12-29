@@ -96,7 +96,7 @@ class ChangeBadge extends StatelessWidget {
     final good = higherIsBetter ? v > 0 : v < 0;
     final neutral = v == 0;
     final cs = Theme.of(context).colorScheme;
-    final color = neutral ? cs.onSurfaceVariant : (good ? Pal.of(context).mintText : Pal.of(context).bad);
+    final color = neutral ? cs.onSurfaceVariant : (good ? Pal.of(context).greenText : Pal.of(context).bad);
     final icon = neutral ? Icons.remove_rounded : (v > 0 ? Icons.arrow_upward_rounded : Icons.arrow_downward_rounded);
     return Semantics(
       label: neutral ? 'sem variação' : '${v > 0 ? 'subiu' : 'caiu'} ${_label(r, v)}$suffix',

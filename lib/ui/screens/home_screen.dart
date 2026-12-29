@@ -409,7 +409,7 @@ class _WeekBars extends StatelessWidget {
                   SizedBox(
                     height: has ? 16 + (tall - 16) * km[i] / top : 7,
                     width: double.infinity,
-                    child: has ? Gel(color: today ? PaceColors.go : PaceColors.mint) : (today ? const Gel(color: PaceColors.go, radius: 4) : const Gel(color: null, radius: 4)),
+                    child: has ? Gel(color: today ? PaceColors.go : p.gel) : (today ? const Gel(color: PaceColors.go, radius: 4) : const Gel(color: null, radius: 4)),
                   ),
                   const SizedBox(height: 7),
                   Text(_names[i],
@@ -512,7 +512,7 @@ class LastRunCard extends StatelessWidget {
                 SizedBox(
                   width: big ? 104 : 124,
                   height: big ? 104 : 124,
-                  child: CustomPaint(painter: RoutePainter(a.previewPoints, PaceColors.mint, 4.5, pad: 10, ends: true, lifted: true)),
+                  child: CustomPaint(painter: RoutePainter(a.previewPoints, p.gel, 4.5, pad: 10, ends: true, lifted: true)),
                 ),
             ],
           ),

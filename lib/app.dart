@@ -11,8 +11,8 @@ import 'ui/glass/tilt.dart';
 import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
-import 'ui/widgets/finish_picker.dart';
 import 'ui/widgets/guara.dart';
+import 'ui/widgets/look_change.dart';
 import 'ui/world/scenery.dart';
 import 'ui/world/sky.dart';
 import 'ui/world/trail.dart';
@@ -21,19 +21,19 @@ import 'ui/world/trail_scene.dart';
 class PaceApp extends StatelessWidget {
   const PaceApp({super.key});
 
-  static final _themes = {GlassFinish.clear: buildTheme(GlassTone.clear), GlassFinish.frosted: buildTheme(GlassTone.day)};
+  static final _themes = <(GlassFinish, Accent), ThemeData>{};
 
   @override
   Widget build(BuildContext context) {
-    final finish = context.select<AppState, GlassFinish>((a) => a.finish);
+    final (finish, accent) = context.select<AppState, (GlassFinish, Accent)>((a) => (a.finish, a.accent));
     Backdrop.clear = finish == GlassFinish.clear;
     return MaterialApp(
       title: 'PACE',
       debugShowCheckedModeBanner: false,
-      theme: _themes[finish],
-      // Quem faz a passagem de um vidro para o outro é o [FinishFade].
+      theme: _themes[(finish, accent)] ??= buildTheme(finish == GlassFinish.clear ? GlassTone.clear : GlassTone.day, Greens.of(accent)),
+      // Quem faz a passagem de um visual para o outro é o [LookChange].
       themeAnimationDuration: Duration.zero,
-      builder: (context, child) => FinishFade(finish: finish, child: child!),
+      builder: (context, child) => LookChange(finish: finish, accent: accent, child: child!),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: const [

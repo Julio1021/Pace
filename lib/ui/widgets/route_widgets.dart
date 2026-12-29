@@ -30,7 +30,7 @@ class RouteThumbnail extends StatelessWidget {
     }
     return SizedBox.square(
       dimension: size,
-      child: CustomPaint(painter: RoutePainter(points, color ?? p.mintBar, strokeWidth, pad: size * 0.08)),
+      child: CustomPaint(painter: RoutePainter(points, color ?? p.greenBar, strokeWidth, pad: size * 0.08)),
     );
   }
 }
@@ -131,7 +131,7 @@ class RouteMap extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dark = Theme.of(context).brightness == Brightness.dark;
+    final dark = Theme.of(context).brightness == Brightness.dark, greens = Pal.of(context).greens;
     final center = current ?? (points.isNotEmpty ? points.last : const LatLng(-15.78, -47.93));
     final fit = points.length >= 2 && current == null
         ? CameraFit.coordinates(coordinates: points, padding: const EdgeInsets.all(28), maxZoom: 17)
@@ -160,7 +160,7 @@ class RouteMap extends StatelessWidget {
               Polyline(
                 points: points,
                 strokeWidth: 5.5,
-                color: PaceColors.mintDeep,
+                color: greens.deep,
                 borderStrokeWidth: 2.5,
                 borderColor: Colors.white,
               ),
@@ -169,7 +169,7 @@ class RouteMap extends StatelessWidget {
         MarkerLayer(
           markers: [
             if (points.isNotEmpty && current == null)
-              Marker(point: points.first, width: 18, height: 18, child: _dot(PaceColors.mintDark)),
+              Marker(point: points.first, width: 18, height: 18, child: _dot(greens.dark)),
             if (points.length >= 2 && current == null)
               Marker(point: points.last, width: 18, height: 18, child: _dot(PaceColors.you)),
             if (ghost != null)

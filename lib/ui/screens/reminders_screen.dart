@@ -83,7 +83,7 @@ class RemindersScreen extends StatelessWidget {
                         ),
                         Padding(
                           padding: const EdgeInsets.only(bottom: 13),
-                          child: Text('Mudar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.mintText)),
+                          child: Text('Mudar', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: p.greenText)),
                         ),
                       ],
                     ),
@@ -170,7 +170,7 @@ class _Day extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 1,
           child: GlassTap(
-            spec: on ? GlassSpec.gem(PaceColors.vivid, thick: 2.5, tone: p.tone) : GlassSpec.blade(tone: p.tone),
+            spec: on ? GlassSpec.gem(p.chosen, thick: 2.5, tone: p.tone) : GlassSpec.blade(tone: p.tone),
             onTap: () {
               HapticFeedback.selectionClick();
               onTap();

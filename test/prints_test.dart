@@ -56,6 +56,7 @@ import 'package:pace/ui/screens/onboarding_screen.dart';
 import 'package:pace/ui/screens/run_setup_screen.dart';
 import 'package:pace/ui/shell.dart';
 import 'package:pace/ui/widgets/medal_rack.dart';
+import 'package:pace/ui/widgets/look_change.dart';
 import 'package:pace/ui/widgets/route_widgets.dart';
 import 'package:pace/ui/world/place_scene.dart';
 import 'package:pace/ui/world/scenery.dart';
@@ -70,13 +71,14 @@ import 'helpers.dart';
 const _enabled = bool.fromEnvironment('PRINTS');
 const _flutterRoot = String.fromEnvironment('FLUTTER_ROOT');
 
-/// Prints com o vidro fosco: --dart-define=VIDRO=fosco.
+/// Prints com o vidro fosco: --dart-define=VIDRO=fosco. No verde-limão: COR=limao.
 final _finish = GlassFinishX.parse(const String.fromEnvironment('VIDRO'));
+final _accent = AccentX.parse(const String.fromEnvironment('COR'));
 
-/// O vidro destes prints (os da troca de vidro mudam no meio).
-ThemeData _look(GlassFinish f) {
+/// O visual destes prints (os das trocas mudam no meio).
+ThemeData _look(GlassFinish f, Accent a) {
   Backdrop.clear = f == GlassFinish.clear;
-  return buildTheme(f == GlassFinish.clear ? GlassTone.clear : GlassTone.day);
+  return buildTheme(f == GlassFinish.clear ? GlassTone.clear : GlassTone.day, Greens.of(a));
 }
 
 Future<void> _loadFonts() async {
@@ -174,7 +176,9 @@ Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfi
       await app.saveProfile(app.profile);
     }
     final rec = Recorder(db: () => app.db, weightKg: () => app.profile.weightForCalc);
-    app.finish = _finish;
+    app
+      ..finish = _finish
+      ..accent = _accent;
     env = _Env(app, rec);
   });
   return env;
@@ -206,16 +210,17 @@ Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
 }
 
-Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1, bool still = true}) => MultiProvider(
+Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double textScale = 1, bool still = true, bool change = false}) => MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: env.app),
         ChangeNotifierProvider.value(value: env.rec),
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: _look(env.app.finish),
-        darkTheme: buildTheme(GlassTone.night),
+        theme: _look(env.app.finish, env.app.accent),
+        darkTheme: buildTheme(GlassTone.night, Greens.of(env.app.accent)),
         themeMode: mode,
+        themeAnimationDuration: Duration.zero,
         locale: const Locale('pt', 'BR'),
         supportedLocales: const [Locale('pt', 'BR')],
         localizationsDelegates: const [
@@ -226,7 +231,7 @@ Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double te
         // Prints sem animação (mostra o estado final de cada efeito).
         builder: (c, child) => MediaQuery(
           data: MediaQuery.of(c).copyWith(disableAnimations: still, textScaler: TextScaler.linear(textScale)),
-          child: child!,
+          child: change ? LookChange(finish: env.app.finish, accent: env.app.accent, child: child!) : child!,
         ),
         home: home,
       ),
@@ -1185,7 +1190,7 @@ void main() {
   testWidgets('75 troca do vidro', (tester) async {
     final env = await _makeEnv(tester, years: true);
     addTearDown(tester.view.reset);
-    addTearDown(() => _look(_finish));
+    addTearDown(() => _look(_finish, _accent));
     tester.view
       ..physicalSize = const Size(720, 1520)
       ..devicePixelRatio = 2
@@ -1220,6 +1225,49 @@ void main() {
     await _settle(tester);
     await _tab(tester, 'Início');
     await shot('d-inicio-translucido');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  // A chave do verde-limão no Perfil: a cor se espalha a partir do dedo, e volta.
+  testWidgets('77 troca do verde', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> shot(String name) => _shot(tester, '77-$name', width: 360, height: 760);
+    Future<void> frame(String name) => expectLater(find.byType(MaterialApp), matchesGoldenFile('prints/77-$name.png'));
+
+    env.app.accent = Accent.mint;
+    await tester.pumpWidget(ListenableBuilder(listenable: env.app, builder: (_, __) => _wrap(env, const HomeShell(), still: false, change: true)));
+    await _settle(tester);
+    await _tab(tester, 'Perfil');
+    await tester.ensureVisible(find.text('Verde-limão'));
+    await _settle(tester);
+    await shot('a-menta');
+    await tester.runAsync(() async => tester.tap(find.text('Verde-limão')));
+    expect(env.app.accent, Accent.lime);
+    await tester.pump();
+    for (final (i, ms) in const [90, 120, 130, 160].indexed) {
+      await tester.pump(Duration(milliseconds: ms));
+      await frame('b-onda-${i + 1}');
+    }
+    await tester.pump(const Duration(seconds: 1));
+    await _settle(tester);
+    await shot('c-limao');
+    await _tab(tester, 'Evolução');
+    await shot('d-evolucao');
+    await _tab(tester, 'Início');
+    await shot('e-inicio');
+    await _tab(tester, 'Perfil');
+    await tester.runAsync(() async => tester.tap(find.text('Verde-limão')));
+    expect(env.app.accent, Accent.mint);
+    await tester.pump(const Duration(seconds: 1));
+    await _settle(tester);
+    await shot('f-de-volta');
     await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 20));
   }, skip: !_enabled);

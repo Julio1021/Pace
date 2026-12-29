@@ -77,9 +77,9 @@ class ShareCard extends StatelessWidget {
           child: ClipRect(
             child: switch (style) {
               ShareStyle.night => _model(),
-              ShareStyle.sunset => _landscape(),
-              ShareStyle.mint => _poster(),
-              ShareStyle.sticker => _sticker(),
+              ShareStyle.sunset => _landscape(Pal.of(context).greens),
+              ShareStyle.mint => _poster(Pal.of(context).greens),
+              ShareStyle.sticker => _sticker(Pal.of(context).greens),
             },
           ),
         ),
@@ -192,7 +192,7 @@ class ShareCard extends StatelessWidget {
 
   // ---------------- Paisagem ----------------
 
-  Widget _landscape() {
+  Widget _landscape(Greens greens) {
     final pts = activity.previewPoints;
     final at = pts.isEmpty ? null : pts.first;
     final sky = SkyInfo.at(activity.start.toLocal(), lat: at?[0] ?? SkyInfo.defaultLat, lon: at?[1] ?? SkyInfo.defaultLon);
@@ -214,7 +214,7 @@ class ShareCard extends StatelessWidget {
             right: 24,
             top: top,
             height: horizon - top - (_story ? 66 : 37),
-            child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A))),
+            child: CustomPaint(painter: _RoutePainter(pts, Colors.white, 5, halo: const Color(0x2606201A), start: greens.fill)),
           ),
         if (showGuara) Positioned(right: 26, bottom: height - ground - Trail.feet - (_story ? 8 : 5), child: Guara(pose: GuaraPose.run, size: _story ? 124 : 100)),
         Positioned(left: 24, right: 24, top: _story ? 44 : 20, child: _brand(Colors.white, soft)),
@@ -247,7 +247,8 @@ class ShareCard extends StatelessWidget {
 
   // ---------------- Cartaz ----------------
 
-  Widget _poster() {
+  /// Fundo chapado no verde do app. No limão, que é claro, o trajeto vai em tinta escura.
+  Widget _poster(Greens greens) {
     final a = activity;
     final pts = a.previewPoints;
     const ink = PaceColors.ink;
@@ -263,7 +264,7 @@ class ShareCard extends StatelessWidget {
           ),
         );
     return ColoredBox(
-      color: PaceColors.mint,
+      color: greens.solid,
       child: Stack(
         children: [
           Positioned(
@@ -299,7 +300,11 @@ class ShareCard extends StatelessWidget {
               right: showGuara ? (_story ? 126 : 112) : 24,
               top: _story ? 272 : 206,
               bottom: strip + (_story ? (showGuara ? 100 : 34) : (highlight == null ? 14 : 24)),
-              child: CustomPaint(painter: _RoutePainter(pts, Colors.white, _story ? 9 : 7.5, end: ink)),
+              child: CustomPaint(
+                painter: greens.onSolid == Colors.white
+                    ? _RoutePainter(pts, Colors.white, _story ? 9 : 7.5, start: greens.fill, end: ink)
+                    : _RoutePainter(pts, ink, _story ? 9 : 7.5, start: greens.solid, end: Colors.white),
+              ),
             ),
           Positioned(
             left: 0,
@@ -331,7 +336,7 @@ class ShareCard extends StatelessWidget {
 
   // ---------------- Adesivo ----------------
 
-  Widget _sticker() {
+  Widget _sticker(Greens greens) {
     final pts = activity.previewPoints;
     const shadow = [Shadow(color: Color(0xB3000000), blurRadius: 10), Shadow(color: Color(0x66000000), blurRadius: 3, offset: Offset(0, 1))];
     return Stack(
@@ -342,7 +347,7 @@ class ShareCard extends StatelessWidget {
             right: showGuara ? 88 : 24,
             top: 24,
             bottom: _story ? 210 : 172,
-            child: CustomPaint(painter: _RoutePainter(pts, PaceColors.mintBright, 6, outline: Colors.white, halo: const Color(0x73000000))),
+            child: CustomPaint(painter: _RoutePainter(pts, greens.bright, 6, outline: Colors.white, halo: const Color(0x73000000), start: greens.fill)),
           ),
         if (showGuara) Positioned(right: 10, bottom: _story ? 168 : 130, child: Guara(pose: GuaraPose.run, size: 108, shadow: false)),
         Positioned(
@@ -399,8 +404,8 @@ class _RoutePainter extends CustomPainter {
   final Color color;
   final double stroke;
   final Color? halo, outline;
-  final Color end;
-  _RoutePainter(this.pts, this.color, this.stroke, {this.halo, this.outline, this.end = PaceColors.you});
+  final Color start, end;
+  _RoutePainter(this.pts, this.color, this.stroke, {this.halo, this.outline, required this.start, this.end = PaceColors.you});
 
   @override
   void paint(Canvas g, Size s) {
@@ -428,7 +433,7 @@ class _RoutePainter extends CustomPainter {
       final a = m.getTangentForOffset(0)?.position, b = m.getTangentForOffset(m.length)?.position;
       if (a != null) {
         g.drawCircle(a, stroke * 1.35, Paint()..color = outline ?? color);
-        g.drawCircle(a, stroke * 0.72, Paint()..color = PaceColors.mintInk);
+        g.drawCircle(a, stroke * 0.72, Paint()..color = start);
       }
       if (b != null) {
         g.drawCircle(b, stroke * 1.6, Paint()..color = outline ?? color);
@@ -439,7 +444,7 @@ class _RoutePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RoutePainter o) => o.pts != pts || o.color != color || o.stroke != stroke;
+  bool shouldRepaint(_RoutePainter o) => o.pts != pts || o.color != color || o.stroke != stroke || o.start != start || o.end != end;
 }
 
 /// Xadrez discreto: mostra que o adesivo não tem fundo.

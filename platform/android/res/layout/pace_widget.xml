@@ -35,6 +35,7 @@
             android:textStyle="bold" />
 
         <TextView
+            android:id="@+id/widget_name"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="PACE"
@@ -86,6 +87,17 @@
         android:max="100"
         android:progress="0"
         android:progressDrawable="@drawable/widget_progress" />
+
+    <ProgressBar
+        android:id="@+id/widget_progress_lime"
+        style="@android:style/Widget.ProgressBar.Horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="7dp"
+        android:layout_marginTop="8dp"
+        android:max="100"
+        android:progress="0"
+        android:progressDrawable="@drawable/widget_progress_lime"
+        android:visibility="gone" />
 
     <LinearLayout
         android:layout_width="match_parent"

@@ -178,7 +178,7 @@ class PlanDetailScreen extends StatelessWidget {
         for (final w in weeks.entries) ...[
           SectionTitle(
             'Semana ${w.key}',
-            trailing: active != null && w.value.every((e) => active.done.containsKey(e.$1)) ? Text('completa', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: p.mintText)) : null,
+            trailing: active != null && w.value.every((e) => active.done.containsKey(e.$1)) ? Text('completa', style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w600, color: p.greenText)) : null,
           ),
           SettingGroup(
             children: [

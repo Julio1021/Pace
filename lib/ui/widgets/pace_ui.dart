@@ -13,8 +13,14 @@ export '../glass/pieces.dart';
 /// Animações ligadas? (respeita "remover animações" da acessibilidade).
 bool motionOn(BuildContext context) => !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
 
-/// Tema da noite: tela ao vivo, maquete do percurso, painéis sobre o céu.
-final ThemeData nightTheme = buildTheme(GlassTone.night);
+/// Tema da noite: tela ao vivo, maquete do percurso, painéis sobre o céu. Vai no mesmo
+/// verde da tela em volta.
+ThemeData nightTheme(BuildContext context) {
+  final g = Pal.of(context).greens;
+  return _nights[g] ??= buildTheme(GlassTone.night, g);
+}
+
+final _nights = <Greens, ThemeData>{};
 
 /// Cartão: uma lâmina de vidro claro, grossa, que flutua sobre a folha.
 class Panel extends StatelessWidget {
@@ -61,7 +67,7 @@ class Slab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Theme(
-        data: nightTheme,
+        data: nightTheme(context),
         child: GlassPiece(
           spec: GlassSpec(GlassKind.pane, radius: radius, tone: GlassTone.smoked),
           padding: padding,
@@ -335,7 +341,7 @@ class LaneBar extends StatelessWidget {
     final v = progress.clamp(0.0, 1.0);
     Widget bar(double v) => CustomPaint(
           size: Size.fromHeight(height),
-          painter: _LaneBarPainter(v, color ?? p.mint, pacer, p),
+          painter: _LaneBarPainter(v, color ?? p.green, pacer, p),
         );
     if (!animate || !motionOn(context)) return bar(v);
     return TweenAnimationBuilder<double>(
@@ -370,7 +376,7 @@ class _LaneBarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.pacer != pacer || o.p.tone != p.tone;
+  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.pacer != pacer || o.p != p;
 }
 
 /// Trabalhando, sem saber quanto falta: o gel vai e volta na canaleta.
@@ -420,11 +426,11 @@ class _LaneBusyPainter extends CustomPainter {
     Glass.paint(g, s, GlassSpec.well(tone: p.tone));
     final gap = s.height >= 10 ? 1.5 : 1.0, h = s.height - gap * 2, w = math.max(h, s.width * 0.34);
     final x = gap + (s.width - gap * 2 - w) * Curves.easeInOut.transform(at.value);
-    paintGel(g, Rect.fromLTWH(x, gap, w, h), p.mint, radius: h / 2, tone: p.tone);
+    paintGel(g, Rect.fromLTWH(x, gap, w, h), p.green, radius: h / 2, tone: p.tone);
   }
 
   @override
-  bool shouldRepaint(_LaneBusyPainter o) => o.at != at || o.p.tone != p.tone;
+  bool shouldRepaint(_LaneBusyPainter o) => o.at != at || o.p != p;
 }
 
 /// Barra de gráfico ou de progresso: gel colorido, com volume e sem grossura.
@@ -541,7 +547,7 @@ class YearMosaic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final levels = [p.faint, p.mintMid, p.mintStep, p.mint];
+    final levels = [p.faint, p.greenMid, p.greenStep, p.green];
     final t = DateTime(today.year, today.month, today.day);
     final lastMonday = t.subtract(Duration(days: t.weekday - 1));
     final first = lastMonday.subtract(Duration(days: 7 * (weeks - 1)));

@@ -104,11 +104,13 @@ class YearRange extends StatefulWidget {
 class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixin {
   late final AnimationController _rise = AnimationController(vsync: this, duration: const Duration(milliseconds: 1500));
   late _Relief _relief = _Relief(widget.data, widget.layout);
+  Greens _greens = Greens.mint;
   bool _started = false;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _greens = Pal.of(context).greens;
     if (_started) return;
     _started = true;
     motionOn(context) ? _rise.forward() : _rise.value = 1;
@@ -173,7 +175,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
   Widget _range() => RepaintBoundary(
         child: CustomPaint(
           size: Size(widget.layout.width, widget.layout.height),
-          painter: _RangePainter(_relief, widget.data, widget.layout, widget.sky, widget.selected, _rise, scroll: widget.depth == null ? null : SceneRise.of(context)?.rise),
+          painter: _RangePainter(_relief, widget.data, widget.layout, widget.sky, widget.selected, _rise, _greens, scroll: widget.depth == null ? null : SceneRise.of(context)?.rise),
         ),
       );
 
@@ -183,7 +185,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
 
   /// Foto da serra e do céu, para o reflexo; refeita enquanto ela sobe.
   ui.Image _reflection() {
-    final l = widget.layout, key = (_relief, widget.selected, skyKey(widget.sky), (_rise.value * 60).round(), l.shore);
+    final l = widget.layout, key = (_relief, widget.selected, skyKey(widget.sky), (_rise.value * 60).round(), l.shore, _greens);
     if (_mirror == null || key != _mirrorKey) {
       final old = _mirror, k = _rise.isAnimating ? 0.6 : 1.6, s = Size(l.width, l.shore);
       final rec = ui.PictureRecorder(), g = Canvas(rec)..scale(k);
@@ -191,7 +193,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
       // Na água os contornos se desmancham.
       g.saveLayer(null, Paint()..imageFilter = ui.ImageFilter.blur(sigmaX: 1.1, sigmaY: 2.0, tileMode: TileMode.clamp));
       paintSky(g, s, l.horizon, widget.sky, body: widget.body);
-      _RangePainter(_relief, widget.data, l, widget.sky, widget.selected, _rise, mirror: true).paint(g, Size(l.width, l.height));
+      _RangePainter(_relief, widget.data, l, widget.sky, widget.selected, _rise, _greens, mirror: true).paint(g, Size(l.width, l.height));
       g.restore();
       paintCalmTop(g, l.width, widget.sky);
       final pic = rec.endRecording();
@@ -274,6 +276,7 @@ class _RangePainter extends CustomPainter {
   final SkyInfo sky;
   final int selected;
   final Animation<double> rise;
+  final Greens greens;
 
   /// É o reflexo no lago: sem os anos e sem o contorno branco.
   final bool mirror;
@@ -281,7 +284,7 @@ class _RangePainter extends CustomPainter {
   /// Quanto a cena já subiu com a rolagem: as serras de trás descem um pouco por trás
   /// das da frente.
   final ValueListenable<double>? scroll;
-  _RangePainter(this.r, this.d, this.l, this.sky, this.selected, this.rise, {this.mirror = false, this.scroll}) : super(repaint: scroll == null ? rise : Listenable.merge([rise, scroll]));
+  _RangePainter(this.r, this.d, this.l, this.sky, this.selected, this.rise, this.greens, {this.mirror = false, this.scroll}) : super(repaint: scroll == null ? rise : Listenable.merge([rise, scroll]));
 
   @override
   void paint(Canvas g, Size s) {
@@ -311,7 +314,7 @@ class _RangePainter extends CustomPainter {
             Offset(0, top),
             Offset(0, low),
             on
-                ? const [Color(0xFF4BE8B8), Color(0xFF0C8A66)]
+                ? [greens.ridge.$1, greens.ridge.$2]
                 : [mixC(col, look.sun, 0.22 * (1 - t * 0.7)), mixC(col, mixC(look.far, look.mist, 0.3), 0.38 * (1 - t))],
           ),
       );
@@ -346,5 +349,5 @@ class _RangePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RangePainter o) => o.r != r || o.selected != selected || o.sky.look != sky.look || o.scroll != scroll;
+  bool shouldRepaint(_RangePainter o) => o.r != r || o.selected != selected || o.sky.look != sky.look || o.scroll != scroll || o.greens != greens;
 }
