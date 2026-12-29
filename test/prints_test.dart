@@ -1200,7 +1200,7 @@ void main() {
     }
 
     env.app.finish = GlassFinish.clear;
-    await tester.pumpWidget(ListenableBuilder(listenable: env.app, builder: (_, _) => _wrap(env, const HomeShell())));
+    await tester.pumpWidget(ListenableBuilder(listenable: env.app, builder: (_, __) => _wrap(env, const HomeShell())));
     await _settle(tester);
     await _tab(tester, 'Perfil');
     await tap(find.text('Vidro das telas'));

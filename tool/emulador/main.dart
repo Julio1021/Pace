@@ -157,8 +157,8 @@ Future<void> main() async {
         frames.clear();
         return {...r, 'luz': [Glass.tilt.value.dx, Glass.tilt.value.dy], 'vidro': Glass.ready.value};
       case '/vidro':
-        // Sem o programa, vale o desenho simples: serve para comparar o custo.
-        Glass.ready.value = q['liga'] != '0';
+        // O acabamento das telas: translúcido ou fosco.
+        await state.setFinish(GlassFinishX.parse(q['qual']));
       case '/teste':
         final now = DateTime.now(), min = n('min').round();
         final s = 'teste-${now.millisecondsSinceEpoch}';

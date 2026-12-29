@@ -916,11 +916,12 @@ class Cena:
             self.mede(nome, api("/quadros", tries=3))
             self.foto(nome)
 
-        for liga, fim in ((1, ""), (0, "-simples")):
-            api("/vidro", liga=liga)
+        for qual, fim in (("translucido", ""), ("fosco", "-fosco")):
+            api("/vidro", qual=qual)
             self.toca_parte("Início")
-            time.sleep(3)
+            time.sleep(5)
             trecho("inicio" + fim, False)
+            trecho("inicio-rolando" + fim, True)
             for aba, nome in (("Histórico", "historico"), ("Evolução", "evolucao"), ("Perfil", "perfil")):
                 self.toca_parte(aba)
                 time.sleep(3)
@@ -928,7 +929,7 @@ class Cena:
             self.toca_parte("Correr", ultimo=True)
             time.sleep(4)
             trecho("correr" + fim, False)
-        api("/vidro", liga=1)
+        api("/vidro", qual="translucido")
         self.toca_parte("Perfil")
         time.sleep(3)
         sh("input swipe 360 1050 360 350 350")
