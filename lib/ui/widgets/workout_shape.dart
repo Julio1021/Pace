@@ -34,7 +34,7 @@ class _ShapePainter extends CustomPainter {
     var x = 0.0;
     for (final b in blocks) {
       final w = room * b.min / total, h = s.height * (0.14 + 0.86 * b.level);
-      final col = b.level >= 0.8 ? p.mint : (b.level >= 0.45 ? const Color(0xFF86DBBE) : p.mintMid);
+      final col = b.level >= 0.8 ? p.green : (b.level >= 0.45 ? p.greens.level : p.greenMid);
       final r = Rect.fromLTWH(x, s.height - h, w, h), round = (w / 2).clamp(0.0, big ? 5.0 : 2.6);
       if (big && w > 6 && !dim) {
         paintGel(g, r, col, radius: round, tone: p.tone);
@@ -46,7 +46,7 @@ class _ShapePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ShapePainter o) => o.blocks != blocks || o.dim != dim;
+  bool shouldRepaint(_ShapePainter o) => o.blocks != blocks || o.dim != dim || o.p != p;
 }
 
 /// Carga do plano, semana a semana, em barras.
@@ -81,11 +81,11 @@ class _LoadPainter extends CustomPainter {
     final w = (s.width - gap * (week.length - 1)) / week.length;
     for (final (i, v) in week.indexed) {
       final h = s.height * (v / top).clamp(0.12, 1.0);
-      final color = now == i + 1 ? PaceColors.go : (now != null && i + 1 < now! ? p.mint : p.mintMid);
+      final color = now == i + 1 ? PaceColors.go : (now != null && i + 1 < now! ? p.green : p.greenMid);
       paintGel(g, Rect.fromLTWH(i * (w + gap), s.height - h, w, h), color, radius: 5, tone: p.tone);
     }
   }
 
   @override
-  bool shouldRepaint(_LoadPainter o) => o.plan.id != plan.id || o.now != now;
+  bool shouldRepaint(_LoadPainter o) => o.plan.id != plan.id || o.now != now || o.p != p;
 }

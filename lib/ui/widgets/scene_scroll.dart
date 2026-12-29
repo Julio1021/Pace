@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -150,7 +148,7 @@ class _SceneScrollState extends State<SceneScroll> {
       ],
     );
     if (widget.onRefresh != null) {
-      list = RefreshIndicator(color: p.mintText, backgroundColor: p.card, edgeOffset: top, onRefresh: widget.onRefresh!, child: list);
+      list = RefreshIndicator(color: p.greenText, backgroundColor: p.card, edgeOffset: top, onRefresh: widget.onRefresh!, child: list);
     }
     return SceneGlass(
       sky: widget.sky,

@@ -1,4 +1,10 @@
 # Compila só o necessário para ver as telas da reforma de design (sem APK).
+# Na mensagem do commit:
+#   [prints: 02|05]           só as telas escolhidas (sem isso, todas, em quatro partes)
+#   [visual: menta|limao]     um conjunto para cada visual: menta, limao, menta-fosco, limao-fosco
+#   [antes: abc1234]          com "antes-menta" entre os visuais, sai também o app daquele commit
+#   [testes]                  também os testes do app
+# Cada conjunto vai para a branch "saida-<visual>-<parte>"; a análise, para "saida-design".
 name: Prints do design
 
 on:
@@ -13,11 +19,35 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  prints:
+  plano:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    outputs:
+      jobs: ${{ steps.p.outputs.jobs }}
+      ok: ${{ steps.a.outputs.ok }}
     steps:
       - uses: actions/checkout@v4
+
+      - id: p
+        env:
+          MSG: ${{ github.event.head_commit.message }}
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, os, re
+          msg = os.environ["MSG"]
+          def tag(n):
+              m = re.search(r"\[%s: *([^\]]*)\]" % n, msg)
+              return m.group(1).strip() if m else ""
+          partes = [
+              "01 boas|02 in|50 fonte|04 hist|05 correr|06 evo",
+              "05b|05c|05d|07 perfil|08 det|09 det|10 corrida|10b|10c|03 corrida|20 etapa|32 retro",
+              "02b|34 backup|33 tela|29 todas|51 telas|70 celular|30 compart|40 pedal",
+              "71 janelas|73 estados|72 vidro|74 folha|75 troca|76 luz|77 troca|60 quadros|12 in|13 abert|14 carr|11 import",
+          ]
+          nomes = [tag("prints")] if tag("prints") else partes
+          inc = [{"visual": v.strip(), "parte": i + 1, "nomes": n, "ref": tag("antes") if v.strip().startswith("antes") else ""} for v in (tag("visual") or "menta").split("|") for i, n in enumerate(nomes)]
+          print("jobs=" + json.dumps({"include": inc}))
+          PY
 
       - uses: subosito/flutter-action@v2
         with:
@@ -28,39 +58,69 @@ jobs:
         run: flutter pub get
 
       - name: Análise do código
+        id: a
         run: |
           mkdir -p /tmp/saida
           set +e
           flutter analyze --no-fatal-infos --no-fatal-warnings > /tmp/saida/analise.txt 2>&1
-          echo "saida=$?" >> "$GITHUB_ENV"
+          S=$?
           tail -40 /tmp/saida/analise.txt
-
-      # Na mensagem do commit, "[prints: 02|05]" gera só as telas escolhidas; com
-      # "[fosco]", elas saem com o vidro fosco.
-      - name: Prints das telas
-        if: env.saida == '0'
-        env:
-          MSG: ${{ github.event.head_commit.message }}
-        run: |
-          F=$(printf '%s' "$MSG" | sed -n 's/.*\[prints: *\([^]]*\)\].*/\1/p' | head -1)
-          V=""; case "$MSG" in *"[fosco]"*) V=fosco;; esac
-          set -o pipefail
-          if [ -n "$F" ]; then
-            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=VIDRO="$V" --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" --name "$F" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
-          else
-            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=VIDRO="$V" --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
-          fi
+          [ $S = 0 ] && echo "ok=sim" >> "$GITHUB_OUTPUT"
+          exit 0
 
       - name: Testes
-        if: env.saida == '0' && contains(github.event.head_commit.message, '[testes]')
+        if: steps.a.outputs.ok == 'sim' && contains(github.event.head_commit.message, '[testes]')
         run: flutter test 2>&1 | tee /tmp/saida/testes.txt || echo "testes com falha"
 
       - name: Guardar na branch "saida-design"
         if: always()
         run: |
-          cp test/prints/*.png /tmp/saida/ 2>/dev/null || true
           cd /tmp/saida
           git init -q -b saida-design
           git -c user.name="github-actions" -c user.email="actions@github.com" add -A
-          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Prints ${{ github.sha }}" --allow-empty
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Análise ${{ github.sha }}" --allow-empty
           git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" saida-design
+
+  prints:
+    needs: plano
+    if: needs.plano.outputs.ok == 'sim'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJson(needs.plano.outputs.jobs) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Dependências
+        run: flutter pub get
+
+      - name: Prints das telas
+        env:
+          NOMES: ${{ matrix.nomes }}
+          VISUAL: ${{ matrix.visual }}
+        run: |
+          mkdir -p /tmp/saida
+          V=""; case "$VISUAL" in *fosco*) V=fosco;; esac
+          C=""; case "$VISUAL" in *limao*) C=limao;; esac
+          set -o pipefail
+          flutter test --update-goldens --dart-define=PRINTS=true --dart-define=VIDRO="$V" --dart-define=COR="$C" --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" --name "$NOMES" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
+
+      - name: Guardar
+        if: always()
+        env:
+          RAMO: saida-${{ matrix.visual }}-${{ matrix.parte }}
+        run: |
+          cp test/prints/*.png /tmp/saida/ 2>/dev/null || true
+          cd /tmp/saida
+          git init -q -b "$RAMO"
+          git -c user.name="github-actions" -c user.email="actions@github.com" add -A
+          git -c user.name="github-actions" -c user.email="actions@github.com" commit -qm "Prints ${{ github.sha }}" --allow-empty
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}" "$RAMO"

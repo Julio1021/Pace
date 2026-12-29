@@ -88,7 +88,7 @@ class _BarsPainter extends CustomPainter {
       if (km > 0) {
         final h = math.max(w * 0.6, (base - head) * km / top);
         final on = sel == null || sel == i;
-        paintGel(g, Rect.fromLTWH(cx - w / 2, base - h, w, h), on ? PaceColors.mint : p.mintPale, radius: math.min(w / 2, 9), tone: p.tone);
+        paintGel(g, Rect.fromLTWH(cx - w / 2, base - h, w, h), on ? p.gel : p.greenPale, radius: math.min(w / 2, 9), tone: p.tone);
         // O valor vai na barra: em todas se couber; senão, na maior e na tocada.
         if (roomy || i == sel || (sel == null && i == maxI)) {
           final t = text(km >= 99.5 ? Fmt.integer(km) : Fmt.kmShort(km * 1000), numStyle((i == sel ? 19 : 16) * k, color: on ? p.ink : p.muted, height: 1));
@@ -114,5 +114,5 @@ class _BarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarsPainter o) => o.data != data || o.sel != sel || o.k != k || o.p.tone != p.tone;
+  bool shouldRepaint(_BarsPainter o) => o.data != data || o.sel != sel || o.k != k || o.p != p;
 }

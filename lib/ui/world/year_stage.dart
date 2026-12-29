@@ -15,16 +15,17 @@ import 'world_paint.dart';
 import 'year_range.dart';
 
 /// Desenhos da retrospectiva, todos feitos com os dados do ano. Cada um pinta
-/// a parte de baixo da cena; [t] vai de 0 a 1 enquanto ele se forma.
+/// a parte de baixo da cena, no verde do app; [t] vai de 0 a 1 enquanto ele se forma.
 abstract class YearArt extends CustomPainter {
   final YearStory s;
   final Animation<double> anim;
-  YearArt(this.s, this.anim) : super(repaint: anim);
+  final Greens greens;
+  YearArt(this.s, this.anim, this.greens) : super(repaint: anim);
 
   double get t => anim.value;
 
   @override
-  bool shouldRepaint(YearArt o) => o.s != s;
+  bool shouldRepaint(YearArt o) => o.s != s || o.greens != greens;
 }
 
 List<double> _smoothed(List<double> v) {
@@ -76,8 +77,8 @@ class YearPeak {
     return YearPeak._(edge, body, top);
   }
 
-  void paint(Canvas g, double base, double amp) {
-    g.drawPath(body, Paint()..shader = ui.Gradient.linear(Offset(0, base - amp), Offset(0, base + amp * 0.35), const [Color(0xFF4BE8B8), Color(0xFF0B7A57)]));
+  void paint(Canvas g, double base, double amp, Greens greens) {
+    g.drawPath(body, Paint()..shader = ui.Gradient.linear(Offset(0, base - amp), Offset(0, base + amp * 0.35), [greens.peak.$1, greens.peak.$2]));
     g.drawPath(
       edge,
       Paint()
@@ -91,7 +92,7 @@ class YearPeak {
 
 /// Capa: o ano escrito no céu, atrás da montanha que você fez.
 class CoverArt extends YearArt {
-  CoverArt(super.s, super.anim);
+  CoverArt(super.s, super.anim, super.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -108,13 +109,13 @@ class CoverArt extends YearArt {
     tp.paint(g, Offset.zero);
     g.restore();
     tp.dispose();
-    YearPeak(s, width: z.width, base: base, bottom: z.height, amp: amp, up: up).paint(g, base, amp);
+    YearPeak(s, width: z.width, base: base, bottom: z.height, amp: amp, up: up).paint(g, base, amp, greens);
   }
 }
 
 /// Quilômetros: uma bandeira de chegada para cada maratona que coube no ano.
 class FlagsArt extends YearArt {
-  FlagsArt(super.s, super.anim);
+  FlagsArt(super.s, super.anim, super.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -158,7 +159,7 @@ class FlagsArt extends YearArt {
 
 /// Cada ponto é um dia do ano; os acesos são os que tiveram corrida.
 class DaysArt extends YearArt {
-  DaysArt(super.s, super.anim);
+  DaysArt(super.s, super.anim, super.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -177,7 +178,7 @@ class DaysArt extends YearArt {
 
 /// O mês mais forte: o Guará finca a bandeira no pico.
 class MonthArt extends YearArt {
-  MonthArt(super.s, super.anim);
+  MonthArt(super.s, super.anim, super.greens);
 
   static const _letters = ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'];
 
@@ -185,11 +186,11 @@ class MonthArt extends YearArt {
   void paint(Canvas g, Size z) {
     final base = z.height * 0.86, amp = z.height * 0.24;
     final up = Curves.easeOutCubic.transform((t * 1.4).clamp(0.0, 1.0));
-    final peak = YearPeak(s, width: z.width, base: base, bottom: z.height, amp: amp, side: 10, up: up)..paint(g, base, amp);
+    final peak = YearPeak(s, width: z.width, base: base, bottom: z.height, amp: amp, side: 10, up: up)..paint(g, base, amp, greens);
     final m = s.review.bestMonth;
     for (var i = 0; i < 12; i++) {
       final tp = TextPainter(
-        text: TextSpan(text: _letters[i], style: numStyle(i == m ? 24 : 18, color: Colors.white.withValues(alpha: i == m ? 1 : 0.75), height: 1)),
+        text: TextSpan(text: _letters[i], style: numStyle(i == m ? 24 : 18, color: Colors.white.withValues(alpha: i == m ? 1 : (greens.accent == Accent.lime ? 0.92 : 0.75)), height: 1)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(g, Offset(10 + (z.width - 20) * (i + 0.5) / 12 - tp.width / 2, base + 22 - (i == m ? 3 : 0)));
@@ -224,7 +225,7 @@ class MonthArt extends YearArt {
 /// Corrida dos dias da semana numa avenida: cada faixa é um dia, e o que mais
 /// teve treino vai na frente.
 class AvenueArt extends YearArt {
-  AvenueArt(super.s, super.anim);
+  AvenueArt(super.s, super.anim, super.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -256,7 +257,7 @@ class AvenueArt extends YearArt {
       if (w > 1) {
         g.drawRRect(
           RRect.fromRectAndRadius(Rect.fromLTWH(x0, cy - lane * 0.24, w, lane * 0.48), Radius.circular(lane * 0.24)),
-          Paint()..color = i == win ? PaceColors.gold : PaceColors.mintBright.withValues(alpha: 0.80),
+          Paint()..color = i == win ? PaceColors.gold : greens.bright.withValues(alpha: 0.80),
         );
       }
       final count = TextPainter(
@@ -279,7 +280,7 @@ class AvenueArt extends YearArt {
 /// A maior sequência de semanas: cada barra é uma semana, e as douradas são
 /// as que vieram uma atrás da outra.
 class StreakArt extends YearArt {
-  StreakArt(super.s, super.anim);
+  StreakArt(super.s, super.anim, super.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -306,7 +307,7 @@ class StreakArt extends YearArt {
 
 /// Pódio com o título do ano.
 class PodiumArt extends YearArt {
-  PodiumArt(super.s, super.anim);
+  PodiumArt(super.s, super.anim, super.greens);
 
   @override
   void paint(Canvas g, Size z) {
@@ -314,15 +315,15 @@ class PodiumArt extends YearArt {
     void block(double x, double h, String n, Color c) {
       final r = Rect.fromLTRB(x - w / 2, ground - h, x + w / 2, ground);
       g.drawRRect(RRect.fromRectAndCorners(r, topLeft: const Radius.circular(8), topRight: const Radius.circular(8)), Paint()..color = c);
-      final tp = TextPainter(text: TextSpan(text: n, style: numStyle(52, color: Colors.white, height: 1)), textDirection: TextDirection.ltr)..layout();
+      final tp = TextPainter(text: TextSpan(text: n, style: numStyle(52, color: greens.onSolid, height: 1)), textDirection: TextDirection.ltr)..layout();
       tp.paint(g, Offset(x - tp.width / 2, r.top + 14));
       tp.dispose();
     }
 
     g.drawOval(Rect.fromCenter(center: Offset(cx, ground), width: w * 3.3, height: 18), Paint()..color = const Color(0x4006201A));
-    block(cx - w, 78, '2', const Color(0xFF0F8F69));
-    block(cx + w, 58, '3', const Color(0xFF0F8F69));
-    block(cx, 116, '1', PaceColors.mint);
+    block(cx - w, 78, '2', greens.low);
+    block(cx + w, 58, '3', greens.low);
+    block(cx, 116, '1', greens.solid);
     final jump = Curves.easeOutBack.transform((t * 1.5).clamp(0.0, 1.0));
     g.save();
     g.translate(cx - 4, ground - 116 - 60 * (1 - jump));

@@ -17,7 +17,8 @@ class LapRing extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    Widget ring(double v) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: LapRingPainter(v, paused, inset)));
+    final greens = Pal.of(context).greens;
+    Widget ring(double v) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: LapRingPainter(v, paused, inset, greens)));
     if (!motionOn(context)) return ring(km);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: km, end: km),
@@ -32,7 +33,8 @@ class LapRingPainter extends CustomPainter {
   final double km;
   final bool paused;
   final EdgeInsets inset;
-  LapRingPainter(this.km, this.paused, this.inset);
+  final Greens greens;
+  LapRingPainter(this.km, this.paused, this.inset, [this.greens = Greens.mint]);
 
   static const width = 13.0;
   static const _radius = 42.0;
@@ -70,11 +72,11 @@ class LapRingPainter extends CustomPainter {
       g.drawPath(mid, stroke(PaceColors.gold.withValues(alpha: 1 - p / 0.05), width));
     }
     final top = inset.top, bottom = s.height - inset.bottom;
-    final fill = stroke(PaceColors.mint, width);
+    final fill = stroke(greens.solid, width);
     if (paused) {
       fill.color = const Color(0xFF5E7A70);
     } else {
-      fill.shader = const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [PaceColors.mintBright, PaceColors.mint])
+      fill.shader = LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [greens.bright, greens.ring])
           .createShader(Rect.fromLTRB(0, top, s.width, bottom));
     }
     if (p > 0) g.drawPath(m.extractPath(0, m.length * p), fill);
@@ -107,13 +109,13 @@ class LapRingPainter extends CustomPainter {
       const Radius.circular(6),
     );
     g.drawRRect(board.inflate(1.8), Paint()..color = Colors.white);
-    g.drawRRect(board, Paint()..color = paused ? const Color(0xFF5E7A70) : const Color(0xFF0B7A57));
+    g.drawRRect(board, Paint()..color = paused ? const Color(0xFF5E7A70) : greens.fill);
     tp.paint(g, board.center - Offset(tp.width / 2, tp.height / 2));
     tp.dispose();
   }
 
   @override
-  bool shouldRepaint(LapRingPainter o) => o.km != km || o.paused != paused || o.inset != inset;
+  bool shouldRepaint(LapRingPainter o) => o.km != km || o.paused != paused || o.inset != inset || o.greens != greens;
 }
 
 /// Régua que desliza sob um ponteiro fixo: o agora no centro, e um marcador
@@ -129,8 +131,9 @@ class EffortRuler extends StatelessWidget {
   Widget build(BuildContext context) {
     final v = value ?? reference;
     if (v == null) return const SizedBox(height: 46);
+    final green = Pal.of(context).greens.bright;
     Widget paint(double x) => ExcludeSemantics(
-          child: RepaintBoundary(child: CustomPaint(size: const Size.fromHeight(46), painter: _RulerPainter(x, reference, speed, value != null))),
+          child: RepaintBoundary(child: CustomPaint(size: const Size.fromHeight(46), painter: _RulerPainter(x, reference, speed, value != null, green))),
         );
     if (!motionOn(context)) return paint(v);
     return TweenAnimationBuilder<double>(
@@ -147,7 +150,8 @@ class _RulerPainter extends CustomPainter {
   final double? ref;
   final bool speed;
   final bool live;
-  _RulerPainter(this.v, this.ref, this.speed, this.live);
+  final Color green;
+  _RulerPainter(this.v, this.ref, this.speed, this.live, this.green);
 
   String _label(double x) => speed ? '${x.round()}' : '${x ~/ 60}:${(x % 60).round().toString().padLeft(2, '0')}';
 
@@ -183,7 +187,7 @@ class _RulerPainter extends CustomPainter {
     if (r != null && live) {
       final x = xOf(r).clamp(4.0, s.width - 4);
       final better = speed ? v >= r : v <= r;
-      g.drawRect(Rect.fromLTRB(math.min(x, cx), 0, math.max(x, cx), 4), Paint()..color = better ? PaceColors.mintBright : PaceColors.youBright);
+      g.drawRect(Rect.fromLTRB(math.min(x, cx), 0, math.max(x, cx), 4), Paint()..color = better ? green : PaceColors.youBright);
       g.drawPath(
         Path()
           ..moveTo(x, 20)
@@ -200,7 +204,7 @@ class _RulerPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_RulerPainter o) => o.v != v || o.ref != ref || o.live != live || o.speed != speed;
+  bool shouldRepaint(_RulerPainter o) => o.v != v || o.ref != ref || o.live != live || o.speed != speed || o.green != green;
 }
 
 /// Botão em cápsula que só dispara depois de segurado; o preenchimento

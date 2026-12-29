@@ -134,7 +134,7 @@ class _LiveRunScreenState extends State<LiveRunScreen> {
     final ring = EdgeInsets.fromLTRB(9, mq.padding.top + 9, 9, 9 + foot);
 
     return Theme(
-      data: nightTheme,
+      data: nightTheme(context),
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: systemBars(lightStatus: true, nav: PaceColors.bgDark),
         child: PopScope(
@@ -292,9 +292,10 @@ class _Numbers extends StatelessWidget {
     final ref = ghost != null && ghost.isPace ? ghost.paceSecPerKm : rec.avgPace;
     final cur = rec.currentPace;
     // Cor só quando há contra o que comparar.
+    final green = Pal.of(context).greens.bright;
     Color paceColor = Colors.white;
     if (ghost != null && ghost.isPace && cur != null && ref != null) {
-      if (cur <= ref - 3) paceColor = PaceColors.mintBright;
+      if (cur <= ref - 3) paceColor = green;
       if (cur >= ref + 6) paceColor = PaceColors.youBright;
     }
     final away = rec.elapsed - rec.moving;
@@ -329,7 +330,7 @@ class _Numbers extends StatelessWidget {
                 if (goal != null)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 9, 18, 0),
-                    child: LaneBar(progress: goal, height: 8, color: goal >= 1 ? PaceColors.gold : PaceColors.mintBright),
+                    child: LaneBar(progress: goal, height: 8, color: goal >= 1 ? PaceColors.gold : green),
                   ),
               ],
             ),
@@ -465,10 +466,10 @@ class _Slot extends StatelessWidget {
         child: const Text('Ative as notificações para ver o treino com a tela bloqueada.', style: _slotText),
       );
     } else if (rec.litForGps) {
-      child = const _Capsule(
-        key: ValueKey('bolso'),
-        leading: Icon(Icons.brightness_low_rounded, color: PaceColors.mintBright),
-        child: Text('O celular corta o GPS com a tela apagada. Ela fica acesa, bem fraca.', style: _slotText),
+      child = _Capsule(
+        key: const ValueKey('bolso'),
+        leading: Icon(Icons.brightness_low_rounded, color: Pal.of(context).greens.bright),
+        child: const Text('O celular corta o GPS com a tela apagada. Ela fica acesa, bem fraca.', style: _slotText),
       );
     } else {
       child = const SizedBox(key: ValueKey('vazio'), width: double.infinity);
@@ -540,7 +541,7 @@ class _Controls extends StatelessWidget {
             action: 'Desbloquear',
             icon: Icons.lock_rounded,
             color: const Color(0xFF1C4435),
-            fill: PaceColors.mintInk,
+            fill: Pal.of(context).greens.fill,
             ink: Colors.white,
             onDone: onLock,
             onHint: (m) => _hint(context, m),
@@ -676,7 +677,7 @@ class _GhostBoard extends StatelessWidget {
     final done = rec.ghostDone;
     final ahead = d != null && d < 0;
     final even = d == null || d.abs() < 3;
-    final color = even ? Colors.white : (ahead ? PaceColors.mintBright : PaceColors.youBright);
+    final color = even ? Colors.white : (ahead ? Pal.of(context).greens.bright : PaceColors.youBright);
     final gap = (rec.distance - (rec.ghostDistance ?? rec.distance)).round();
     final String big, state;
     if (d == null) {

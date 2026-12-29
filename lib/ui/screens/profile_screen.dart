@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
@@ -228,11 +229,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
               trailing: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(app.finish.label, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: p.mintText)),
+                  Text(app.finish.label, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: p.greenText)),
                   const SizedBox(width: 2),
                   Icon(Icons.unfold_more_rounded, size: 20, color: p.muted),
                 ],
               ),
+            ),
+            SettingSwitch(
+              leading: GemIcon(Icons.eco_rounded, Greens.lime.vivid, ink: PaceColors.onVivid),
+              title: 'Verde-limão',
+              subtitle: 'Troca o verde dos gráficos, trajetos e botões',
+              value: app.accent == Accent.lime,
+              onChanged: (v) {
+                HapticFeedback.mediumImpact();
+                app.setAccent(v ? Accent.lime : Accent.mint);
+              },
             ),
             SettingChoice<IntroMode>(
               leading: const GemIcon(Icons.auto_awesome_rounded, Bloom.goldIpe),

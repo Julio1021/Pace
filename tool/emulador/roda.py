@@ -954,6 +954,129 @@ class Cena:
         time.sleep(3)
         self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
 
+    def verde(self):
+        """A chave do verde-limão tocada de verdade: a cor que se espalha, o custo dela, se a escolha fica guardada e se o widget da tela inicial acompanha."""
+        sh("wm size 720x1520")
+        sh("wm density 320")
+        self.prepara()
+        for a in ("transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 1")
+        sh(f"am force-stop {PKG}")
+
+        def muda(b):
+            agora = int(time.time() * 1000)
+            for i in range(24):
+                km, n = 3 + (i * 37 % 60) / 10, int((3 + (i * 37 % 60) / 10) * 320)
+                ini = agora - (i * 2) * 86400000 - 5400000
+                b.execute("INSERT INTO activities (start, end_time, moving_sec, elapsed_sec, distance_m, type, source, status) VALUES (?,?,?,?,?,?,?,?)",
+                          (ini, ini + n * 1000, n, n, km * 1000, "Corrida livre", "gravada", "concluida"))
+
+        self.banco(muda)
+        self.abre()
+        self.situ(tries=60, wait=1)
+        time.sleep(10)
+        menta, limao = bytes((0x3D, 0xE0, 0xAE, 255)), bytes((0xB4, 0xFF, 0x52, 255))
+
+        def crua():
+            return subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout
+
+        def acha():
+            """Meio da linha da chave na tela do Perfil."""
+            for _ in range(10):
+                m = re.search(r'(?:text|content-desc)="Verde-limão[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', self.arvore())
+                if m and int(m.group(4)) < 1240 and int(m.group(4)) - int(m.group(2)) > 60:
+                    a, b, c, d = map(int, m.groups())
+                    return (a + c) // 2, (b + d) // 2
+                sh("input swipe 360 1000 360 620 500")
+                time.sleep(1.2)
+            return None
+
+        def widget(nome, cor, outra):
+            time.sleep(2)
+            sh(f"am start -n {PKG}/.VitrineDoWidget")
+            time.sleep(3)
+            t = crua()
+            self.foto("widget-" + nome)
+            self.ok(f"widget no verde {nome}", t.count(cor) > 400 and t.count(outra) < 40, f"{t.count(cor)} pontos nele, {t.count(outra)} no outro")
+            sh("input keyevent 4")
+            time.sleep(1.5)
+
+        self.toca_parte("Perfil")
+        time.sleep(3)
+        p = acha()
+        self.ok("achou a chave", p)
+        if not p:
+            return
+        self.ok("começa na menta", self.situ()["verde"] == "menta")
+        self.foto("0-antes")
+        widget("menta", menta, limao)
+        # A onda, seis vezes mais devagar, em quatro fotos.
+        api("/lento", x=6)
+        sh(f"input tap {p[0]} {p[1]}")
+        for i in range(4):
+            self.foto(f"1-onda-{i + 1}")
+            time.sleep(0.5)
+        time.sleep(4)
+        api("/lento", x=1)
+        self.ok("a chave ligou o limão", self.situ()["verde"] == "limao")
+        self.foto("2-depois")
+        widget("limao", limao, menta)
+        # O custo da troca, no tempo certo, ao lado do da mesma tela rolando.
+        api("/quadros", tries=3)
+        for _ in range(2):
+            sh("input swipe 360 900 360 860 600")
+            sh("input swipe 360 860 360 900 600")
+        self.mede("sem_trocar", api("/quadros", tries=3))
+        custos = []
+        for i in range(6):
+            api("/quadros", tries=3)
+            sh(f"input tap {p[0]} {p[1]}")
+            time.sleep(1.3)
+            custos.append(api("/quadros", tries=3))
+        self.mede("trocas", custos)
+        self.ok("trocou seis vezes e voltou ao limão", self.situ()["verde"] == "limao")
+        # Dois toques seguidos, no meio da onda, e o vidro trocado por cima dela.
+        api("/lento", x=4)
+        sh(f"input tap {p[0]} {p[1]}; sleep 0.7; input tap {p[0]} {p[1]}")
+        time.sleep(0.6)
+        self.foto("2-dois-toques")
+        api("/vidro", qual="fosco")
+        time.sleep(0.8)
+        self.foto("2-vidro-no-meio")
+        time.sleep(3)
+        api("/lento", x=1)
+        self.ok("dois toques: voltou ao mesmo verde", self.situ()["verde"] == "limao")
+
+        def clara():
+            """Quanto da tela é papel claro (o fosco), de 0 a 1."""
+            t = crua()[16:]
+            passo = 4 * 997
+            c = [t[i] > 200 and t[i + 1] > 200 and t[i + 2] > 190 for i in range(0, len(t) - 4, passo)]
+            return sum(c) / max(1, len(c))
+
+        # A tela de antes tem de sair de cima da nova, sempre.
+        tempos = []
+        for qual in ("fosco", "translucido", "fosco", "translucido"):
+            api("/vidro", qual=qual)
+            fosco = qual == "fosco"
+            n = self.ate(lambda: (clara() > 0.35) == fosco, 40, passo=0.3)
+            tempos.append((qual, n))
+            time.sleep(1.5)
+            self.ok(f"a troca para o {qual} terminou", n is not None and (clara() > 0.35) == fosco, f"em {n} s")
+            self.foto("2-" + qual)
+        self.mede("trocas_do_vidro", tempos)
+        for aba in ("Início", "Histórico", "Evolução"):
+            self.toca_parte(aba)
+            time.sleep(3)
+            self.foto("3-" + aba.lower().translate(str.maketrans("íóçã", "ioca")))
+        sh(f"am force-stop {PKG}")
+        self.abre()
+        s = self.situ(tries=60, wait=1)
+        self.ok("continua no limão depois de fechar", s and s["verde"] == "limao", s and s["verde"])
+        time.sleep(5)
+        self.foto("4-reaberto")
+        self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
+
     def banco(self, muda=None):
         """Lê o banco do app (parado). Com [muda], altera e devolve ao celular."""
         d, f = f"/data/data/{PKG}/databases", f"{OUT}/pace.db"

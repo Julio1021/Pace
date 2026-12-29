@@ -267,7 +267,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           children: [
             Expanded(child: Text('Cada quadrado é um dia', style: TextStyle(fontSize: 13.5, color: p.muted))),
             Text('menos', style: TextStyle(fontSize: 13.5, color: p.muted)),
-            for (final c in [p.faint, p.mintMid, p.mintStep, p.mint])
+            for (final c in [p.faint, p.greenMid, p.greenStep, p.green])
               Container(
                 width: 13,
                 height: 13,

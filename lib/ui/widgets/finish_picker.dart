@@ -1,7 +1,4 @@
-import 'dart:ui' as ui;
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -88,14 +85,14 @@ class _Sample extends StatelessWidget {
                       padding: const EdgeInsets.all(3),
                       decoration: BoxDecoration(
                         borderRadius: BorderRadius.circular(Radii.panel + 3),
-                        border: Border.all(color: on ? (p.clear ? PaceColors.vivid : PaceColors.mintDark) : p.border, width: on ? 2.5 : 1),
+                        border: Border.all(color: on ? (p.clear ? p.greens.vivid : p.greens.dark) : p.border, width: on ? 2.5 : 1),
                       ),
                       child: Stack(
                         fit: StackFit.expand,
                         children: [
                           ClipRRect(
                             borderRadius: BorderRadius.circular(Radii.panel - 1),
-                            child: Image.asset('assets/vidro/${finish.key}.webp', fit: BoxFit.cover, alignment: Alignment.bottomCenter, excludeFromSemantics: true, filterQuality: FilterQuality.medium),
+                            child: Image.asset('assets/vidro/${finish.key}${p.greens.accent == Accent.lime ? '-limao' : ''}.webp', fit: BoxFit.cover, alignment: Alignment.bottomCenter, excludeFromSemantics: true, filterQuality: FilterQuality.medium),
                           ),
                           Positioned(
                             top: 8,
@@ -123,68 +120,4 @@ class _Sample extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Quando o vidro muda, a tela de antes se desfaz por cima da nova.
-class FinishFade extends StatefulWidget {
-  final GlassFinish finish;
-  final Widget child;
-  const FinishFade({super.key, required this.finish, required this.child});
-
-  @override
-  State<FinishFade> createState() => _FinishFadeState();
-}
-
-class _FinishFadeState extends State<FinishFade> with SingleTickerProviderStateMixin {
-  final _key = GlobalKey();
-  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 620))
-    ..addStatusListener((s) {
-      if (s == AnimationStatus.completed && mounted) setState(_drop);
-    });
-  ui.Image? _before;
-
-  void _drop() {
-    _before?.dispose();
-    _before = null;
-  }
-
-  @override
-  void didUpdateWidget(FinishFade old) {
-    super.didUpdateWidget(old);
-    if (old.finish == widget.finish || !motionOn(context)) return;
-    final box = _key.currentContext?.findRenderObject();
-    if (box is! RenderRepaintBoundary || !box.hasSize) return;
-    try {
-      _drop();
-      _before = box.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
-      _c.forward(from: 0);
-    } catch (_) {
-      _before = null; // sem a foto, a troca é direta
-    }
-  }
-
-  @override
-  void dispose() {
-    _c.dispose();
-    _before?.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => Stack(
-        textDirection: TextDirection.ltr,
-        fit: StackFit.passthrough,
-        children: [
-          RepaintBoundary(key: _key, child: widget.child),
-          if (_before != null)
-            Positioned.fill(
-              child: IgnorePointer(
-                child: FadeTransition(
-                  opacity: Tween(begin: 1.0, end: 0.0).animate(CurvedAnimation(parent: _c, curve: const Interval(0.12, 1, curve: Curves.easeInOutCubic))),
-                  child: RawImage(image: _before, fit: BoxFit.fill),
-                ),
-              ),
-            ),
-        ],
-      );
 }

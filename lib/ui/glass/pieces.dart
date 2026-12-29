@@ -120,7 +120,7 @@ class RoundGlass extends StatelessWidget {
       offset: Offset(0, by),
       child: DecoratedBox(
         decoration: GlassDeco(on ? spec.press(by) : GlassSpec.well(tone: p.tone)),
-        child: SizedBox.square(dimension: size, child: Icon(icon, size: size * 0.48, color: on ? p.mintText : p.muted.withValues(alpha: 0.5))),
+        child: SizedBox.square(dimension: size, child: Icon(icon, size: size * 0.48, color: on ? p.greenText : p.muted.withValues(alpha: 0.5))),
       ),
     );
   }
@@ -130,7 +130,7 @@ class RoundGlass extends StatelessWidget {
 // Ligar e desligar
 // ---------------------------------------------------------------------------
 
-/// Chave: um rebaixo que enche de menta, com uma bolha de vidro que corre nele.
+/// Chave: um rebaixo que enche de verde, com uma bolha de vidro que corre nele.
 class GlassSwitch extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
@@ -158,7 +158,7 @@ class GlassSwitch extends StatelessWidget {
               tween: Tween(end: value ? 1 : 0),
               duration: Duration(milliseconds: motionOn(context) ? 260 : 0),
               curve: Curves.easeOutCubic,
-              builder: (context, v, _) => CustomPaint(size: const Size(54, 32), painter: _SwitchPainter(v, p.tone)),
+              builder: (context, v, _) => CustomPaint(size: const Size(54, 32), painter: _SwitchPainter(v, p)),
             ),
           ),
         ),
@@ -169,16 +169,17 @@ class GlassSwitch extends StatelessWidget {
 
 class _SwitchPainter extends CustomPainter {
   final double v;
-  final GlassTone tone;
-  _SwitchPainter(this.v, this.tone) : super(repaint: Glass.ready);
+  final Pal p;
+  _SwitchPainter(this.v, this.p) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
+    final tone = p.tone;
     // O gel enche o rebaixo todo; a sombra da beirada cai por cima dele.
     if (v > 0) {
       g.save();
       g.clipRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2)));
-      Glass.paint(g, s, GlassSpec.gem(tone == GlassTone.night ? PaceColors.mintBright : const Color(0xFF14C790), thick: 0, power: 0, cover: v, tone: tone));
+      Glass.paint(g, s, GlassSpec.gem(p.track, thick: 0, power: 0, cover: v, tone: tone));
       g.restore();
     }
     Glass.paint(g, s, GlassSpec.well(tone: tone, tint: const Color(0xFF51645D).withValues(alpha: 0.2 * (1 - v))));
@@ -190,14 +191,15 @@ class _SwitchPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_SwitchPainter o) => o.v != v || o.tone != tone;
+  bool shouldRepaint(_SwitchPainter o) => o.v != v || o.p != p;
 }
 
 // ---------------------------------------------------------------------------
 // Ícones
 // ---------------------------------------------------------------------------
 
-/// As cores que florescem na trilha, para as pedras de vidro dos menus.
+/// As cores que florescem na trilha, para as pedras de vidro dos menus. A da folha é
+/// trocada pelo verde escolhido ([GemIcon]).
 class Bloom {
   static const leaf = Color(0xFF12B07F);
   static const lake = Color(0xFF12A3B8);
@@ -214,21 +216,32 @@ class GemIcon extends StatelessWidget {
   final Color color;
   final double size;
   final bool round;
-  const GemIcon(this.icon, this.color, {super.key, this.size = 38, this.round = false});
+
+  /// Cor do ícone: escura sobre uma pedra clara.
+  final Color ink;
+  const GemIcon(this.icon, this.color, {super.key, this.size = 38, this.round = false, this.ink = Colors.white});
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-        child: DecoratedBox(
-          decoration: GlassDeco(GlassSpec.gem(color, radius: size * (round ? 0.5 : 0.32), thick: size < 32 ? 2 : 2.5, power: 0.8, tone: Pal.of(context).tone)),
-          child: SizedBox.square(
-            dimension: size,
-            child: Icon(icon, size: size * (round ? 0.66 : 0.56), color: Colors.white, shadows: [Shadow(color: Color.lerp(color, Colors.black, 0.45)!.withValues(alpha: 0.55), offset: const Offset(0, 1), blurRadius: 2)]),
+  Widget build(BuildContext context) {
+    final p = Pal.of(context), c = color == Bloom.leaf ? p.greens.leaf : color;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        decoration: GlassDeco(GlassSpec.gem(c, radius: size * (round ? 0.5 : 0.32), thick: size < 32 ? 2 : 2.5, power: 0.8, tone: p.tone)),
+        child: SizedBox.square(
+          dimension: size,
+          child: Icon(
+            icon,
+            size: size * (round ? 0.66 : 0.56),
+            color: ink,
+            shadows: ink == Colors.white ? [Shadow(color: Color.lerp(c, Colors.black, 0.45)!.withValues(alpha: 0.55), offset: const Offset(0, 1), blurRadius: 2)] : null,
           ),
         ),
-      );
+      ),
+    );
+  }
 }
 
-/// Opção de uma lista: um encaixe no vidro, e a pedra de menta na escolhida.
+/// Opção de uma lista: um encaixe no vidro, e a pedra verde na escolhida.
 class CheckGem extends StatelessWidget {
   final bool on;
   final double size;
@@ -239,9 +252,9 @@ class CheckGem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tone = Pal.of(context).tone, c = hint;
+    final p = Pal.of(context), tone = p.tone, c = hint;
     return DecoratedBox(
-      decoration: GlassDeco(on ? GlassSpec.gem(PaceColors.vivid, thick: 2, power: 0.7, tone: tone) : GlassSpec.well(tone: tone, tint: c?.withValues(alpha: 0.18))),
+      decoration: GlassDeco(on ? GlassSpec.gem(p.greens.vivid, thick: 2, power: 0.7, tone: tone) : GlassSpec.well(tone: tone, tint: c?.withValues(alpha: 0.18))),
       child: SizedBox.square(
         dimension: size,
         child: on

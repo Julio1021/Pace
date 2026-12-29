@@ -40,7 +40,7 @@ class EffortChart extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                RepaintBoundary(child: CustomPaint(painter: _ChartPainter(profile, alt))),
+                RepaintBoundary(child: CustomPaint(painter: _ChartPainter(profile, alt, Pal.of(context).greens))),
                 CustomPaint(painter: _CursorPainter(profile, cursor, alt)),
               ],
             ),
@@ -71,7 +71,8 @@ class _Geo {
 class _ChartPainter extends CustomPainter {
   final RouteProfile p;
   final bool alt;
-  _ChartPainter(this.p, this.alt);
+  final Greens greens;
+  _ChartPainter(this.p, this.alt, this.greens);
 
   @override
   void paint(Canvas g, Size s) {
@@ -94,7 +95,7 @@ class _ChartPainter extends CustomPainter {
       a
         ..lineTo(k.x(1), k.base)
         ..close();
-      g.drawPath(a, Paint()..shader = ui.Gradient.linear(const Offset(0, 0), Offset(0, k.base), const [Color(0x553DE0AE), Color(0x083DE0AE)]));
+      g.drawPath(a, Paint()..shader = ui.Gradient.linear(const Offset(0, 0), Offset(0, k.base), [greens.bright.withAlpha(0x55), greens.bright.withAlpha(0x08)]));
     }
     // Eixo: um risco por quilômetro.
     final step = p.km <= 12 ? 1 : (p.km <= 30 ? 5 : 10);
@@ -121,7 +122,7 @@ class _ChartPainter extends CustomPainter {
         Offset(k.x(i / (n - 1)), k.paceY(p.s[i].pace)),
         Offset(k.x((i + 1) / (n - 1)), k.paceY(p.s[i + 1].pace)),
         Paint()
-          ..color = effortColor(p.effort(p.s[i].pace))
+          ..color = effortColor(p.effort(p.s[i].pace), greens.ramp)
           ..strokeWidth = 3
           ..strokeCap = StrokeCap.round,
       );
@@ -129,7 +130,7 @@ class _ChartPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_ChartPainter o) => o.p != p || o.alt != alt;
+  bool shouldRepaint(_ChartPainter o) => o.p != p || o.alt != alt || o.greens != greens;
 }
 
 class _CursorPainter extends CustomPainter {

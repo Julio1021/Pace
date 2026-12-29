@@ -201,7 +201,7 @@ class _TestCard extends StatelessWidget {
       Align(
         alignment: Alignment.centerLeft,
         child: TextButton(
-          style: TextButton.styleFrom(padding: EdgeInsets.zero, foregroundColor: PaceColors.mintBright),
+          style: TextButton.styleFrom(padding: EdgeInsets.zero),
           onPressed: test.cancel,
           child: const Text('Cancelar o teste'),
         ),
@@ -225,7 +225,6 @@ class _TestCard extends StatelessWidget {
       _button('Fazer de novo'),
       const SizedBox(height: 4),
       TextButton(
-        style: TextButton.styleFrom(foregroundColor: PaceColors.mintBright),
         onPressed: onShare,
         child: const Text('Enviar os detalhes'),
       ),
@@ -335,7 +334,7 @@ class _Strip extends StatelessWidget {
           SizedBox(
             height: 34,
             width: double.infinity,
-            child: CustomPaint(painter: _StripPainter(sat, all, to.difference(from).inSeconds ~/ DarkResult.slice.inSeconds)),
+            child: CustomPaint(painter: _StripPainter(sat, all, to.difference(from).inSeconds ~/ DarkResult.slice.inSeconds, Pal.of(context).greens.bright)),
           ),
           const SizedBox(height: 6),
           Row(
@@ -351,14 +350,15 @@ class _Strip extends StatelessWidget {
 class _StripPainter extends CustomPainter {
   final List<double> sat, all;
   final int count;
-  const _StripPainter(this.sat, this.all, this.count);
+  final Color green;
+  const _StripPainter(this.sat, this.all, this.count, this.green);
 
   @override
   void paint(Canvas canvas, Size size) {
     if (count <= 0) return;
     final step = size.width / count, w = step * 0.62;
     final rail = Paint()..color = const Color(0xFF1D4034);
-    final good = Paint()..color = PaceColors.mintBright;
+    final good = Paint()..color = green;
     final poor = Paint()..color = PaceColors.youBright;
     final other = Paint()..color = _wifi;
     for (var i = 0; i < count; i++) {
@@ -380,7 +380,7 @@ class _StripPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_StripPainter old) => old.count != count || !identical(old.all, all) || !identical(old.sat, sat);
+  bool shouldRepaint(_StripPainter old) => old.count != count || old.green != green || !identical(old.all, all) || !identical(old.sat, sat);
 }
 
 /// De onde veio cada posição.
@@ -405,7 +405,7 @@ class _Legend extends StatelessWidget {
       spacing: 18,
       runSpacing: 6,
       children: [
-        item(good ? PaceColors.mintBright : PaceColors.youBright, 'Satélite: ${r.sat}'),
+        item(good ? Pal.of(context).greens.bright : PaceColors.youBright, 'Satélite: ${r.sat}'),
         item(_wifi, 'Wi-Fi e torres: ${r.other}'),
       ],
     );

@@ -151,7 +151,7 @@ class _RunCalendarState extends State<RunCalendar> {
                                               FractionallySizedBox(
                                                 widthFactor: frac * 0.94,
                                                 heightFactor: frac * 0.94,
-                                                child: Gel(radius: 99, color: on ? PaceColors.mintInk : Color.lerp(const Color(0xFFA9DEC9), PaceColors.mint, ((frac - 0.5) * 2).clamp(0.0, 1.0))),
+                                                child: Gel(radius: 99, color: on ? p.greens.fill : Color.lerp(p.gelPale, p.gel, ((frac - 0.5) * 2).clamp(0.0, 1.0))),
                                               ),
                                             if (today)
                                               FractionallySizedBox(
@@ -162,7 +162,7 @@ class _RunCalendarState extends State<RunCalendar> {
                                             Text(
                                               '$d',
                                               textScaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.2),
-                                              style: numStyle(18, color: on ? Colors.white : (km > 0 ? p.ink : p.muted), weight: km > 0 || today ? FontWeight.w700 : FontWeight.w500, height: 1),
+                                              style: numStyle(18, color: on ? Colors.white : (km > 0 ? p.onGel : p.muted), weight: km > 0 || today ? FontWeight.w700 : FontWeight.w500, height: 1),
                                             ),
                                           ],
                                         ),

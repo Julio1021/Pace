@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 
+import '../core/accent.dart';
 import '../data/database.dart';
 import '../domain/achievements.dart';
 import '../domain/coach.dart';
@@ -132,6 +133,17 @@ class AppState extends ChangeNotifier {
     finish = v;
     notifyListeners();
     await db.setKv('glass_finish', v.key);
+  }
+
+  /// O verde dos gráficos, trajetos e botões: a menta de sempre ou o limão.
+  Accent accent = Accent.mint;
+
+  Future<void> setAccent(Accent v) async {
+    if (v == accent) return;
+    accent = v;
+    HomeWidget.lime = v == Accent.lime;
+    notifyListeners();
+    await db.setKv('accent', v.key);
   }
 
   /// A luz do vidro acompanha a inclinação do celular.
@@ -383,6 +395,8 @@ class AppState extends ChangeNotifier {
       bikeVoiceEveryKm = int.tryParse(await db.getKv('bike_voice_every_km') ?? '') ?? 5;
       priorityMode = (await db.getKv('priority_mode')) != '0';
       finish = GlassFinishX.parse(await db.getKv('glass_finish'));
+      accent = AccentX.parse(await db.getKv('accent'));
+      HomeWidget.lime = accent == Accent.lime;
       movingLight = (await db.getKv('moving_light')) != '0';
       introMode = IntroModeX.parse(await db.getKv('intro_mode'), legacyEnabled: await db.getKv('intro_enabled'));
       try {

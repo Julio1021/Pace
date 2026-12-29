@@ -154,7 +154,7 @@ class SettingChoice<T> extends StatelessWidget {
         children: [
           ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 130),
-            child: Text(cur.label, textAlign: TextAlign.end, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: p.mintText)),
+            child: Text(cur.label, textAlign: TextAlign.end, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: p.greenText)),
           ),
           const SizedBox(width: 2),
           Icon(Icons.unfold_more_rounded, size: 20, color: p.muted),

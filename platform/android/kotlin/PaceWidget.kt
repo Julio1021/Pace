@@ -66,12 +66,17 @@ class PaceWidget : AppWidgetProvider() {
             rv.setTextViewText(R.id.widget_sub, p.getString("sub", "Abra o PACE para começar"))
             rv.setTextViewText(R.id.widget_foot, p.getString("foot", "Bora correr?"))
             rv.setTextViewText(R.id.widget_button, p.getString("button", "Correr"))
+            // Uma barra de cada verde: antes do Android 12 o widget não deixa mudar a cor dela.
+            val lime = p.getBoolean("lime", false)
+            val bar = if (lime) R.id.widget_progress_lime else R.id.widget_progress
+            rv.setTextColor(R.id.widget_name, if (lime) 0xFFB4FF52.toInt() else 0xFF3DE0AE.toInt())
+            rv.setViewVisibility(if (lime) R.id.widget_progress else R.id.widget_progress_lime, View.GONE)
             val progress = p.getInt("progress", -1)
             if (progress < 0) {
-                rv.setViewVisibility(R.id.widget_progress, View.GONE)
+                rv.setViewVisibility(bar, View.GONE)
             } else {
-                rv.setViewVisibility(R.id.widget_progress, View.VISIBLE)
-                rv.setProgressBar(R.id.widget_progress, 100, progress.coerceIn(0, 100), false)
+                rv.setViewVisibility(bar, View.VISIBLE)
+                rv.setProgressBar(bar, 100, progress.coerceIn(0, 100), false)
             }
             rv.setOnClickPendingIntent(R.id.widget_root, pending(context, ACTION_OPEN, 1))
             rv.setOnClickPendingIntent(R.id.widget_button, pending(context, ACTION_RUN, 2))
