@@ -40,12 +40,14 @@ void main() {
       return x > y ? x / y : y / x;
     }
 
-    for (final fill in const [PaceColors.vivid, PaceColors.go, PaceColors.mintBright]) {
-      expect(contrast(fill, PaceColors.onVivid), greaterThan(7));
+    expect(contrast(PaceColors.go, PaceColors.onVivid), greaterThan(7));
+    for (final g in const [Greens.mint, Greens.lime]) {
+      expect(contrast(g.vivid, PaceColors.onVivid), greaterThan(7));
+      expect(contrast(g.bright, PaceColors.onVivid), greaterThan(7));
+      expect(contrast(g.dark, const Color(0xFFFFFFFF)), greaterThan(4.5));
+      expect(contrast(g.dark, PaceColors.bgLight), greaterThan(4.5));
+      expect(contrast(Pal(GlassTone.day, g).greenSoft, PaceColors.ink), greaterThan(7));
     }
-    expect(contrast(PaceColors.mintDark, const Color(0xFFFFFFFF)), greaterThan(4.5));
-    expect(contrast(PaceColors.mintDark, PaceColors.bgLight), greaterThan(4.5));
-    expect(contrast(PaceColors.mintSoft, PaceColors.ink), greaterThan(7));
   });
 
   // Na fonte dos testes cada letra tem a largura do corpo (10).
