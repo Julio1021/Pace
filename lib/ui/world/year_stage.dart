@@ -190,7 +190,7 @@ class MonthArt extends YearArt {
     final m = s.review.bestMonth;
     for (var i = 0; i < 12; i++) {
       final tp = TextPainter(
-        text: TextSpan(text: _letters[i], style: numStyle(i == m ? 24 : 18, color: Colors.white.withValues(alpha: i == m ? 1 : 0.75), height: 1)),
+        text: TextSpan(text: _letters[i], style: numStyle(i == m ? 24 : 18, color: Colors.white.withValues(alpha: i == m ? 1 : (greens.accent == Accent.lime ? 0.92 : 0.75)), height: 1)),
         textDirection: TextDirection.ltr,
       )..layout();
       tp.paint(g, Offset(10 + (z.width - 20) * (i + 0.5) / 12 - tp.width / 2, base + 22 - (i == m ? 3 : 0)));

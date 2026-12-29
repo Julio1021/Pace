@@ -1021,7 +1021,12 @@ class Cena:
         self.ok("a chave ligou o limão", self.situ()["verde"] == "limao")
         self.foto("2-depois")
         widget("limao", limao, menta)
-        # O custo da troca, no tempo certo.
+        # O custo da troca, no tempo certo, ao lado do da mesma tela rolando.
+        api("/quadros", tries=3)
+        for _ in range(2):
+            sh("input swipe 360 900 360 860 600")
+            sh("input swipe 360 860 360 900 600")
+        self.mede("sem_trocar", api("/quadros", tries=3))
         custos = []
         for i in range(6):
             api("/quadros", tries=3)
