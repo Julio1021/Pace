@@ -154,7 +154,7 @@ class _SceneScrollState extends State<SceneScroll> {
     }
     return SceneGlass(
       sky: widget.sky,
-      builder: (context, scene) => ValueListenableBuilder<bool>(
+      builder: (context, scene) => GlassEntrance(child: ValueListenableBuilder<bool>(
         valueListenable: _onPaper,
         builder: (context, paper, child) => AnnotatedRegion<SystemUiOverlayStyle>(
           value: systemBars(lightStatus: p.clear || !paper, nav: p.bg),
@@ -162,7 +162,7 @@ class _SceneScrollState extends State<SceneScroll> {
             children: [
               child!,
               // Com a folha no topo, o que rola some na névoa antes da barra.
-              Positioned(top: 0, left: 0, right: 0, child: GlassMist(solid: widget.bar == null ? top : top + 48, on: paper, soft: true)),
+              Positioned(top: 0, left: 0, right: 0, child: GlassMist(solid: widget.bar == null ? top : top + 48, on: paper, soft: widget.bar != null)),
               if (widget.bar != null)
                 Positioned(
                   top: 0,
@@ -193,7 +193,7 @@ class _SceneScrollState extends State<SceneScroll> {
             ValueListenableBuilder<bool>(valueListenable: _low, builder: (context, on, _) => FootMist(on: on)),
           ],
         ),
-      ),
+      )),
     );
   }
 }

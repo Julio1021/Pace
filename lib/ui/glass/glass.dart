@@ -100,6 +100,9 @@ class Glass {
   /// Inclinação do celular (-1 a 1): a luz e a paisagem de trás acompanham.
   static final tilt = ValueNotifier<Offset>(Offset.zero);
 
+  /// O reflexo que ainda está entrando ([GlassEntrance]): zero quando já chegou.
+  static final gleam = ValueNotifier<double>(0);
+
   static Size get _screen {
     final v = WidgetsBinding.instance.platformDispatcher.views.first;
     return v.physicalSize / v.devicePixelRatio;
@@ -110,9 +113,9 @@ class Glass {
   /// Desenha uma peça com o canto em (0,0). [at] é onde ela está na tela, e
   /// [view], onde está o canto da paisagem de trás. [within]: a peça é translúcida e
   /// está dentro de uma janela, não sobre a paisagem.
-  static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset? view, Backdrop? back, double? px, Size? screen, bool within = false}) {
+  static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset? view, Backdrop? back, double? px, Size? screen, bool within = false, double shine = 0}) {
     if (s.isEmpty) return;
-    final clear = spec.clear, sh = clear ? _clear : _frosted, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value;
+    final clear = spec.clear, sh = clear ? _clear : _frosted, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value + Offset(shine, 0);
     if (sh == null) return _plain(g, s, spec, land);
     final o = at ?? Offset(0, all.height * 0.45), c = spec.tint, looks = clear && spec.kind != GlassKind.well && spec.kind != GlassKind.gem && spec.kind != GlassKind.blade;
     final from = view ?? (looks ? land.at(null) : Offset.zero);
@@ -156,7 +159,7 @@ class GlassLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final moves = <Listenable>[Glass.ready, Glass.tilt];
+    final moves = <Listenable>[Glass.ready, Glass.tilt, if (spec.clear) Glass.gleam];
     // O poço e a gema não deixam ver a paisagem (e o botão translúcido só tem o véu):
     // não precisam seguir nada.
     final loose = spec.kind == GlassKind.well || spec.kind == GlassKind.gem || (spec.clear && spec.kind == GlassKind.blade);
@@ -244,7 +247,7 @@ class _RenderGlass extends RenderBox {
     if (host != null) at += w.rest.alongOffset(Offset(w.screen.width - host.size.width, w.screen.height - host.size.height));
     g.save();
     g.translate(offset.dx, offset.dy);
-    Glass.paint(g, size, w.spec, at: at, view: w.back.at(w.over ? null : host), back: w.back, px: 1 / w.dpr, screen: w.screen, within: w.over);
+    Glass.paint(g, size, w.spec, at: at, view: w.back.at(w.over ? null : host), back: w.back, px: 1 / w.dpr, screen: w.screen, within: w.over, shine: w.spec.clear ? Glass.gleam.value : 0);
     g.restore();
   }
 }
@@ -429,6 +432,62 @@ class GlassSheet extends StatelessWidget {
   }
 }
 
+/// Quando uma tela de vidro translúcido aparece, a luz passa por ela: o reflexo entra
+/// pela esquerda e escorrega até o lugar dele, acendendo as beiradas no caminho.
+class GlassEntrance extends StatefulWidget {
+  final Widget child;
+  const GlassEntrance({super.key, required this.child});
+
+  @override
+  State<GlassEntrance> createState() => _GlassEntranceState();
+}
+
+class _GlassEntranceState extends State<GlassEntrance> with SingleTickerProviderStateMixin {
+  /// A tela que está passando a luz agora: só ela mexe em [Glass.gleam].
+  static _GlassEntranceState? _now;
+
+  late final AnimationController _c;
+  bool _shown = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1250))
+      ..addListener(() {
+        if (identical(_now, this)) Glass.gleam.value = -2.6 * (1 - Curves.easeOutCubic.transform(_c.value));
+      });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final on = TickerMode.valuesOf(context).enabled;
+    if (on == _shown) return;
+    _shown = on;
+    if (!on) return _stop();
+    if (!Pal.of(context).clear || !motionOn(context)) return;
+    _now = this;
+    _c.forward(from: 0);
+  }
+
+  void _stop() {
+    _c.stop();
+    if (!identical(_now, this)) return;
+    _now = null;
+    Glass.gleam.value = 0;
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Fundo das páginas sem cenário: a paisagem de agora atrás do vidro. No fosco, só as
 /// cores dela, lá longe; no translúcido, ela mesma, com o lago se mexendo.
 class GlassPage extends StatelessWidget {
@@ -448,7 +507,7 @@ class GlassPage extends StatelessWidget {
     );
     return BackdropScope(
       backdrop: Backdrop.hour,
-      child: clear ? LandscapePage(back: Backdrop.hour, child: page) : page,
+      child: GlassEntrance(child: clear ? LandscapePage(back: Backdrop.hour, child: page) : page),
     );
   }
 }

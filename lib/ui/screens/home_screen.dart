@@ -96,6 +96,7 @@ class _HomeScreenState extends State<HomeScreen> {
                 : layout.pads(
                     shelf: layout.sheetTop + (shelf == null ? 176 : 26 + shelf),
                     week: shelf != null,
+                    text: MediaQuery.textScalerOf(context).scale(10) / 10,
                     busy: {for (final a in runs) a.start.toLocal().weekday - 1},
                   ),
             km: week.distanceM / 1000,

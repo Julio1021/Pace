@@ -38,8 +38,8 @@ class WeekRoadLayout {
   /// Vitórias-régias no lago que aparece atrás da folha translúcida. Elas ficam no vazio
   /// dos dias sem corrida ([busy] são os outros), por cima das calhas, que descansam em
   /// [shelf]: a semana vai enchendo e elas vão dando lugar. Mais abaixo só há folhas, à
-  /// direita, longe dos títulos.
-  List<Pad> pads({required double shelf, required Set<int> busy, bool week = true}) {
+  /// direita, longe dos títulos. [text] é o tamanho da letra em relação ao normal.
+  List<Pad> pads({required double shelf, required Set<int> busy, bool week = true, double text = 1}) {
     final k = unit, step = (width - 33) / 7;
     double day(double i) => 20 + (step - 7) / 2 + step * i;
     final out = <Pad>[];
@@ -76,10 +76,11 @@ class WeekRoadLayout {
         }
       }
     }
-    put(PadKind.leaf, width - 68 * k, -76, 48);
-    put(PadKind.leaf, width - 58 * k, -152, 52, flip: true);
-    put(PadKind.leaf, width - 104 * k, -164, 40);
-    put(PadKind.leaf, width - 40 * k, -330, 46);
+    // A primeira, no vão entre a frase da semana e o que vem depois dela.
+    put(PadKind.leaf, width - 68 * k, -(24 + 57 * text) / k, 48);
+    put(PadKind.leaf, width - 58 * k, -152 * text, 52, flip: true);
+    put(PadKind.leaf, width - 104 * k, -164 * text, 40);
+    put(PadKind.leaf, width - 40 * k, -330 * text, 46);
     return out;
   }
 }
