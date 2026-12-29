@@ -711,10 +711,10 @@ class _Splits extends StatelessWidget {
                     SizedBox(width: 40 * k, child: Text(name, style: numStyle(20, color: p.muted))),
                     Expanded(
                       child: LayoutBuilder(builder: (context, c) {
-                        final text = Text(bike ? Fmt.kmh(3600 / pace) : Fmt.pace(pace), style: numStyle(21, color: PaceColors.ink, height: 1));
                         final w = c.maxWidth * frac;
                         // Faixa curta demais para o número: ele vai ao lado.
                         final inside = w >= 72 * k;
+                        final text = Text(bike ? Fmt.kmh(3600 / pace) : Fmt.pace(pace), style: numStyle(21, color: inside ? PaceColors.ink : p.ink, height: 1));
                         return Row(
                           children: [
                             SizedBox(

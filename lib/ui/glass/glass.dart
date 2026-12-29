@@ -108,16 +108,18 @@ class Glass {
   static double get pixel => 1 / WidgetsBinding.instance.platformDispatcher.views.first.devicePixelRatio;
 
   /// Desenha uma peça com o canto em (0,0). [at] é onde ela está na tela, e
-  /// [view], onde está o canto da paisagem de trás.
-  static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset? view, Backdrop? back, double? px, Size? screen}) {
+  /// [view], onde está o canto da paisagem de trás. [within]: a peça é translúcida e
+  /// está dentro de uma janela, não sobre a paisagem.
+  static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset? view, Backdrop? back, double? px, Size? screen, bool within = false}) {
     if (s.isEmpty) return;
     final clear = spec.clear, sh = clear ? _clear : _frosted, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value;
     if (sh == null) return _plain(g, s, spec, land);
-    final o = at ?? Offset(0, all.height * 0.45), c = spec.tint, from = view ?? (clear ? land.at(null) : Offset.zero);
+    final o = at ?? Offset(0, all.height * 0.45), c = spec.tint, looks = clear && spec.kind != GlassKind.well && spec.kind != GlassKind.gem && spec.kind != GlassKind.blade;
+    final from = view ?? (looks ? land.at(null) : Offset.zero);
     final v = [
       s.width, s.height, o.dx, o.dy, all.width, all.height, t.dx, t.dy, //
       spec.radius, spec.thick, spec.bevel, px ?? pixel,
-      spec.kind.index.toDouble(), spec.power, clear ? (spec.over ? 1.0 : 0.0) : (spec.night ? (spec.smoked ? 2.0 : 1.0) : 0.0), spec.cover,
+      spec.kind.index.toDouble(), spec.power, clear ? (spec.over ? 1.0 : (within ? 2.0 : 0.0)) : (spec.night ? (spec.smoked ? 2.0 : 1.0) : 0.0), spec.cover,
       c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, c?.a ?? 0,
       from.dx, from.dy, land.area.width, land.area.height,
       land.edge.r, land.edge.g, land.edge.b, 1.0,
@@ -242,7 +244,7 @@ class _RenderGlass extends RenderBox {
     if (host != null) at += w.rest.alongOffset(Offset(w.screen.width - host.size.width, w.screen.height - host.size.height));
     g.save();
     g.translate(offset.dx, offset.dy);
-    Glass.paint(g, size, w.spec, at: at, view: w.back.at(w.over ? null : host), back: w.back, px: 1 / w.dpr, screen: w.screen);
+    Glass.paint(g, size, w.spec, at: at, view: w.back.at(w.over ? null : host), back: w.back, px: 1 / w.dpr, screen: w.screen, within: w.over);
     g.restore();
   }
 }
@@ -504,7 +506,7 @@ class GlassBlur extends StatelessWidget {
   /// vê o que passa.
   const GlassBlur({super.key, required this.radius, this.bar = false});
 
-  static final _window = _dusk(22, 0.50, 7), _bar = _dusk(8, 0.80, 3);
+  static final _window = _dusk(22, 0.92, 6), _bar = _dusk(8, 0.80, 3);
 
   static ui.ImageFilter _dusk(double blur, double light, double lift) {
     // Cores 25% mais vivas, com a luz já reduzida.

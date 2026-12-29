@@ -370,7 +370,7 @@ ThemeData buildTheme(GlassTone tone) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: clear ? const Color(0xF217383F) : Colors.white,
+      backgroundColor: clear ? const Color(0xFF17383F) : Colors.white,
       contentTextStyle: body(15, c: clear ? pal.ink : PaceColors.ink, w: FontWeight.w600),
       actionTextColor: clear ? pal.mintText : PaceColors.mintDark,
       elevation: 0,

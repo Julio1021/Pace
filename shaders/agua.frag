@@ -70,8 +70,10 @@ void main() {
     vec3 c = mix(uWater.rgb, sky, mirror);
     // Sombra do barranco na linha d'água.
     c *= (1.0 - 0.45 * exp(-q.y * 0.42)) * (1.0 - 0.30 * low);
-    float spark = smoothstep(0.17, 0.30, a) * smoothstep(0.55, 0.95, noise(vec2(q.x * 0.45 + t * 0.6, z * 2.3 - t * 1.1)));
-    c += uGlint.rgb * uGlint.a * spark * mix(0.55, 0.30, d) * (1.0 - 0.55 * below);
+    float spark = smoothstep(0.17, 0.30, a) * smoothstep(0.55, 0.95, noise(vec2(q.x * 0.45 + t * 0.6, z * 2.3 - t * 1.1))) * mix(0.55, 0.30, d);
+    // De perto os brilhos são riscos finos, deitados e raros: há texto por cima deles.
+    if (below > 0.0) spark = mix(spark, 0.17 * smoothstep(0.80, 0.94, noise(vec2(q.x * 0.043 + t * 0.10, q.y * 0.56 - t * 0.22))) * smoothstep(0.45, 0.85, noise(vec2(q.x * 0.18 - t * 0.2, q.y * 0.90))), below);
+    c += uGlint.rgb * uGlint.a * spark;
     fragColor = vec4(c, 1.0);
     return;
   }

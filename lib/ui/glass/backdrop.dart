@@ -530,7 +530,7 @@ class _SceneBackdrop extends Backdrop {
   }
 
   RenderRepaintBoundary? get box {
-    final o = scene.currentContext?.findRenderObject();
+    final c = scene.currentContext, o = c != null && c.mounted ? c.findRenderObject() : null;
     return o is RenderRepaintBoundary && o.attached && o.hasSize && !o.size.isEmpty ? o : null;
   }
 

@@ -182,7 +182,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
   ui.Image _reflection() {
     final l = widget.layout, key = (_relief, widget.selected, skyKey(widget.sky), (_rise.value * 60).round(), l.shore);
     if (_mirror == null || key != _mirrorKey) {
-      final old = _mirror, k = _rise.isAnimating ? 0.6 : 1.0, s = Size(l.width, l.shore);
+      final old = _mirror, k = _rise.isAnimating ? 0.6 : 1.6, s = Size(l.width, l.shore);
       final rec = ui.PictureRecorder(), g = Canvas(rec)..scale(k);
       g.clipRect(Offset.zero & s);
       paintSky(g, s, l.horizon, widget.sky, body: widget.body);

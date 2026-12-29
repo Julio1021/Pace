@@ -19,7 +19,7 @@ uniform vec2 uAt;      // onde ela está na tela
 uniform vec2 uScreen;  // tamanho da tela
 uniform vec2 uTilt;    // inclinação do celular, de -1 a 1
 uniform vec4 uShape;   // cantos, grossura, largura do chanfro, 1 pixel em dp
-uniform vec4 uKind;    // tipo, força da luz, por cima de outra tela (1) ou da paisagem (0), quanto a face cobre
+uniform vec4 uKind;    // tipo, força da luz, o que há atrás (0 a paisagem, 1 outra tela, 2 uma janela), quanto a face cobre
 uniform vec4 uTint;    // cor da peça; o alfa diz quanto ela pinta o vidro
 uniform vec4 uView;    // onde a paisagem está na tela: x, y, largura, altura
 uniform vec4 uEdge;    // cor da grossura do vidro na luz de agora
@@ -174,7 +174,7 @@ vec4 plate(vec2 p, vec2 at, vec2 c, vec2 half_, float r, float d, float v, float
     vec4 cover = veil(at), f;
     float up = sheet ? clamp(1.0 - p.y / 85.0, 0.0, 1.0) : 1.0 - v, more = 0.0;
     if (sheet) {
-      // Por cima de outra tela não há paisagem limpa atrás: o véu é cheio.
+      // Por cima de outra tela não há paisagem limpa atrás, só ela desfocada.
       f = over > 0.5 ? vec4(uDeep.rgb * 0.34, 0.34) : cover;
       f.rgb += 0.016 + 0.085 * up * up + ray(at);
     } else if (small) {
@@ -183,10 +183,10 @@ vec4 plate(vec2 p, vec2 at, vec2 c, vec2 half_, float r, float d, float v, float
     } else {
       // Por cima do véu da folha ou da página, o que ainda falta para o texto do cartão.
       float y = luma(behind(at) * (1.0 - cover.a) + cover.rgb), deep = luma(uDeep.rgb);
-      more = over > 0.5 ? 0.36 : clamp((y - 0.235) / max(y - deep, 0.05), 0.20, 0.80);
-      if (loose) more = over > 0.5 ? 0.30 : clamp(cover.a + more * (1.0 - cover.a), 0.30, 0.80);
+      more = over > 0.5 ? (over > 1.5 ? 0.10 : 0.34) : clamp((y - 0.235) / max(y - deep, 0.05), 0.20, 0.80);
+      if (loose) more = over > 0.5 ? 0.32 : clamp(cover.a + more * (1.0 - cover.a), 0.30, 0.80);
       f = vec4(uDeep.rgb * more, more);
-      f.rgb += (loose ? 0.070 : 0.020) + (loose ? 0.050 : 0.045) * up * up * up + slide(p, at) * 0.8;
+      f.rgb += (loose ? 0.070 : (over > 1.5 ? 0.050 : 0.020)) + (loose ? 0.050 : 0.045) * up * up * up + slide(p, at) * 0.8;
     }
     f = mix(f, vec4(uTint.rgb, 1.0), uTint.a);
 
@@ -197,13 +197,16 @@ vec4 plate(vec2 p, vec2 at, vec2 c, vec2 half_, float r, float d, float v, float
     float face = dot(n, normalize(L.xy));
     if (t > 0.0) {
       // Lente: um quarto de círculo na beirada puxa para dentro o que está atrás, e
-      // cada cor entorta um tanto.
-      if (!small && uTint.a < 0.5) {
+      // cada cor entorta um tanto. Por cima de outra tela não há foto do que está
+      // atrás: a beirada só fica mais limpa.
+      if (over > 0.5 && !small && uTint.a < 0.5) {
+        f = mix(f, vec4(uDeep.rgb * 0.14 + 0.030, 0.14), smoothstep(0.0, 0.55, t) * (over > 1.5 ? 0.0 : 0.75));
+      } else if (!small && uTint.a < 0.5) {
         vec2 bend = n * (sheet ? 26.0 : (loose ? 13.0 : 15.0)) * (1.0 - sqrt(max(1.0 - t * t, 0.0)));
         vec3 s = vec3(sharp(at - bend * 0.93).r, sharp(at - bend).g, sharp(at - bend * 1.07).b);
         float k = loose ? more : cover.a * 0.72 + more * 0.55;
         s = mix(s, uDeep.rgb, k) + 0.045 + (sheet ? 0.085 * up * up : 0.0);
-        f = mix(f, vec4(s, 1.0), smoothstep(0.0, 0.42, t) * (over > 0.5 ? 0.45 : 1.0));
+        f = mix(f, vec4(s, 1.0), smoothstep(0.0, 0.42, t));
       }
       float glow = exp(-e / (bevel * 0.42)) * high;
       f.rgb += sun * glow * (0.13 * max(face, 0.0) + 0.030 + 0.085 * max(-face, 0.0)) * (small ? 0.75 : 1.0);
