@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:permission_handler/permission_handler.dart' as ph;
@@ -134,19 +135,6 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     _savedSnap = snap;
     app.db.setKv('run_setup', snap);
   }
-
-  /// O treino escolhido, em uma frase curta.
-  String _summary(AppState app) => [
-        _type,
-        switch (_goal) {
-          GoalType.none => null,
-          GoalType.distance => 'meta de ${Fmt.kmShort(_goalKm * 1000)} km',
-          GoalType.time => 'meta de $_goalMin min',
-        },
-        if (_ghostMode == 1 && _ghostRunId != null) 'contra o fantasma',
-        if (_ghostMode == 2) 'alvo ${Fmt.pace(_targetPace)}',
-        if (!_voice) 'sem voz' else 'voz a cada ${app.sport == Sport.bike ? app.bikeVoiceEveryKm : app.voiceEveryKm} km',
-      ].nonNulls.join(', ');
 
   // ---------------- Fantasma ----------------
 
@@ -866,8 +854,6 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
           onTap: _askBattery,
         ),
       if (_applied != null) _planCard(app),
-      Center(child: _SummaryPill(text: _summary(app), onTap: _openSettings)),
-      const SizedBox(height: 4),
       Row(
         children: [
           Expanded(
@@ -983,10 +969,27 @@ class _SideAction extends StatelessWidget {
               children: [
                 Icon(icon, size: 32, color: Colors.white),
                 const SizedBox(height: 3),
-                FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white))),
+                _SideName(label),
               ],
             ),
           ),
+        ),
+      );
+}
+
+/// O nome embaixo do ícone. "GPS ótimo" é mais largo que a coluna: passa um pouco
+/// dela em vez de encolher, e os dois lados ficam com a letra do mesmo tamanho.
+class _SideName extends StatelessWidget {
+  final String text;
+  const _SideName(this.text);
+
+  @override
+  Widget build(BuildContext context) => OverflowBox(
+        maxWidth: 72,
+        fit: OverflowBoxFit.deferToChild,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(text, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white)),
         ),
       );
 }
@@ -1048,7 +1051,7 @@ class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixi
               child: Icon(widget.off ? Icons.gps_off_rounded : (good ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded), size: 32, color: Colors.white),
             ),
             const SizedBox(height: 3),
-            FittedBox(fit: BoxFit.scaleDown, child: Text(label, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white))),
+            _SideName(label),
           ],
         ),
       ),
@@ -1068,33 +1071,6 @@ String sportPhrase(String s, Sport sport) {
   var out = s;
   map.forEach((k, v) => out = out.replaceAll(k, v));
   return out;
-}
-
-/// Resumo do treino escolhido (toque abre os ajustes).
-class _SummaryPill extends StatelessWidget {
-  final String text;
-  final VoidCallback onTap;
-  const _SummaryPill({required this.text, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        label: 'Treino: $text. Toque para ajustar.',
-        excludeSemantics: true,
-        onTap: onTap,
-        child: GlassPiece(
-          spec: const GlassSpec(GlassKind.float, radius: 22, thick: 3, bevel: 5),
-          onTap: onTap,
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-          child: Text(
-            text,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: const TextStyle(fontSize: 14.5, height: 1.25, fontWeight: FontWeight.w600, color: PaceColors.ink),
-          ),
-        ),
-      );
 }
 
 /// Passo do ritmo-alvo.
