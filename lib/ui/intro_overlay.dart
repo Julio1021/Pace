@@ -121,9 +121,9 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
 
   @override
   Widget build(BuildContext context) {
-    final pad = MediaQuery.paddingOf(context);
+    final pad = MediaQuery.paddingOf(context), p = Pal.of(context);
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars(lightStatus: true, nav: PaceColors.bgLight),
+      value: systemBars(lightStatus: true, nav: p.bg),
       child: SceneGlass(
         sky: _sky,
         builder: (context, scene) => GestureDetector(
@@ -140,7 +140,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
                 children: [
                   Positioned.fill(
                     child: CustomMultiChildLayout(
-                      delegate: SceneOverSheet(anchor),
+                      delegate: SceneOverSheet(anchor, through: p.clear),
                       children: [
                         LayoutId(id: 'scene', child: scene(_scene(c.maxWidth, anchor, math.min(186, c.maxHeight * 0.225), under))),
                         LayoutId(id: 'sheet', child: _sheet(pad)),
@@ -240,6 +240,7 @@ class _IntroOverlayState extends State<IntroOverlay> with TickerProviderStateMix
             body: Offset(0.84, math.max(0.66, (under + w * 0.07 + 12) / horizon)),
             weight: 0.46,
             clear: under + 8,
+            shallow: Pal.of(context).clear ? anchor + 150 : null,
             runner: over ? null : who,
           ),
         ),

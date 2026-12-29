@@ -537,7 +537,8 @@ def samambaia(seed, raio=0.55, n=13, verde="claro"):
 
 
 def vitoria_regia(seed, raio=0.30, flor=False):
-    """Vitória-régia: prato com a borda virada, nervuras e o corte da folha."""
+    """Vitória-régia: prato com a borda virada, nervuras e o corte da folha. [flor]
+    pode ser um número: o tamanho dela."""
     g = np.random.default_rng(seed)
     m = Malha()
     n, k = 44, 9
@@ -558,7 +559,7 @@ def vitoria_regia(seed, raio=0.30, flor=False):
         for cam, (np_, inc, tam) in enumerate(((10, 0.35, 0.10), (9, 0.75, 0.085), (7, 1.15, 0.065))):
             az = np.arange(np_) / np_ * 6.283 + cam * 0.4
             d = np.stack([np.cos(az) * np.cos(inc), np.sin(az) * np.cos(inc), np.full(np_, np.sin(inc))], 1)
-            folhas(m, np.zeros((np_, 3)) + np.array([raio * 0.2, -raio * 0.1, 0.03]), d, _une(np.array([0, 0, 1.0]) - d * 0.3), tam, tam * 0.42, _mistura(g, np_, [(0.86, 0.60, 0.70), (0.90, 0.78, 0.82)]), mat=FLOR, dobra=0.25, curva=-0.12)
+            folhas(m, np.zeros((np_, 3)) + np.array([raio * 0.2, -raio * 0.1, 0.03]), d, _une(np.array([0, 0, 1.0]) - d * 0.3), tam * float(flor), tam * 0.42 * float(flor), _mistura(g, np_, [(0.86, 0.60, 0.70), (0.90, 0.78, 0.82)]), mat=FLOR, dobra=0.25, curva=-0.12)
     return m.pronta()
 
 

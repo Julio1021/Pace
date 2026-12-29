@@ -14,7 +14,7 @@ export '../glass/pieces.dart';
 bool motionOn(BuildContext context) => !(MediaQuery.maybeOf(context)?.disableAnimations ?? false);
 
 /// Tema da noite: tela ao vivo, maquete do percurso, painéis sobre o céu.
-final ThemeData nightTheme = buildTheme(Brightness.dark);
+final ThemeData nightTheme = buildTheme(GlassTone.night);
 
 /// Cartão: uma lâmina de vidro claro, grossa, que flutua sobre a folha.
 class Panel extends StatelessWidget {
@@ -37,7 +37,7 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassPiece(
-        spec: GlassSpec(onScene ? GlassKind.float : GlassKind.pane, radius: radius, night: Pal.of(context).dark),
+        spec: GlassSpec(onScene ? GlassKind.float : GlassKind.pane, radius: radius, tone: Pal.of(context).tone),
         padding: padding,
         onTap: onTap,
         child: child,
@@ -63,7 +63,7 @@ class Slab extends StatelessWidget {
   Widget build(BuildContext context) => Theme(
         data: nightTheme,
         child: GlassPiece(
-          spec: GlassSpec(GlassKind.pane, radius: radius, night: true, smoked: true),
+          spec: GlassSpec(GlassKind.pane, radius: radius, tone: GlassTone.smoked),
           padding: padding,
           onTap: onTap,
           child: DefaultTextStyle.merge(style: const TextStyle(color: Color(0xFFF2FAF6)), child: child),
@@ -100,7 +100,8 @@ class LaneSwitch<T> extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final gem = onScene || p.dark;
+    // No translúcido a escolhida é uma lâmina mais clara, como no fosco.
+    final gem = onScene || (p.dark && !p.clear);
     final on = gem ? PaceColors.onVivid : p.ink;
     final off = p.onFloat;
     final i = math.max(0, options.indexWhere((o) => o.value == value));
@@ -121,7 +122,7 @@ class LaneSwitch<T> extends StatelessWidget {
               widthFactor: 1 / n,
               heightFactor: 1,
               child: DecoratedBox(
-                decoration: GlassDeco(gem ? GlassSpec.gem(p.dark ? PaceColors.mintBright : PaceColors.vivid, thick: 2.5, power: 0.7, night: p.dark) : const GlassSpec.blade()),
+                decoration: GlassDeco(gem ? GlassSpec.gem(p.chosen, thick: 2.5, power: 0.7, tone: p.tone) : GlassSpec.blade(tone: p.tone, power: p.clear ? 1.9 : 1)),
               ),
             ),
           ),
@@ -169,16 +170,16 @@ class LaneSwitch<T> extends StatelessWidget {
         ],
       ),
     );
-    if (onScene && !p.dark) {
+    if (onScene && (!p.dark || p.clear)) {
       return SizedBox(
         height: h,
         child: Stack(
           clipBehavior: Clip.none,
-          children: [Positioned.fill(child: GlassLayer(GlassSpec(GlassKind.float, radius: h / 2, thick: 3, bevel: 5))), body],
+          children: [Positioned.fill(child: GlassLayer(GlassSpec(GlassKind.float, radius: h / 2, thick: 3, bevel: 5, tone: p.tone))), body],
         ),
       );
     }
-    return Container(height: h, decoration: GlassDeco(GlassSpec.well(night: p.dark)), child: body);
+    return Container(height: h, decoration: GlassDeco(GlassSpec.well(tone: p.tone)), child: body);
   }
 }
 
@@ -355,10 +356,10 @@ class _LaneBarPainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size s) {
-    Glass.paint(g, s, GlassSpec.well(night: p.dark));
+    Glass.paint(g, s, GlassSpec.well(tone: p.tone));
     if (v > 0) {
       final gap = s.height >= 10 ? 1.5 : 1.0, h = s.height - gap * 2;
-      paintGel(g, Rect.fromLTWH(gap, gap, math.max(h, (s.width - gap * 2) * v), h), color, radius: h / 2, night: p.dark);
+      paintGel(g, Rect.fromLTWH(gap, gap, math.max(h, (s.width - gap * 2) * v), h), color, radius: h / 2, tone: p.tone);
     }
     final k = pacer;
     if (k != null && k > 0 && k < 1) {
@@ -369,7 +370,7 @@ class _LaneBarPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.pacer != pacer || o.p.dark != p.dark;
+  bool shouldRepaint(_LaneBarPainter o) => o.v != v || o.color != color || o.pacer != pacer || o.p.tone != p.tone;
 }
 
 /// Trabalhando, sem saber quanto falta: o gel vai e volta na canaleta.
@@ -416,21 +417,21 @@ class _LaneBusyPainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size s) {
-    Glass.paint(g, s, GlassSpec.well(night: p.dark));
+    Glass.paint(g, s, GlassSpec.well(tone: p.tone));
     final gap = s.height >= 10 ? 1.5 : 1.0, h = s.height - gap * 2, w = math.max(h, s.width * 0.34);
     final x = gap + (s.width - gap * 2 - w) * Curves.easeInOut.transform(at.value);
-    paintGel(g, Rect.fromLTWH(x, gap, w, h), p.mint, radius: h / 2, night: p.dark);
+    paintGel(g, Rect.fromLTWH(x, gap, w, h), p.mint, radius: h / 2, tone: p.tone);
   }
 
   @override
-  bool shouldRepaint(_LaneBusyPainter o) => o.at != at || o.p.dark != p.dark;
+  bool shouldRepaint(_LaneBusyPainter o) => o.at != at || o.p.tone != p.tone;
 }
 
 /// Barra de gráfico ou de progresso: gel colorido, com volume e sem grossura.
-void paintGel(Canvas g, Rect r, Color color, {double radius = Radii.small, bool night = false}) {
+void paintGel(Canvas g, Rect r, Color color, {double radius = Radii.small, GlassTone tone = GlassTone.day}) {
   g.save();
   g.translate(r.left, r.top);
-  Glass.paint(g, r.size, GlassSpec.gem(color, radius: radius, thick: 0, power: 0.35, night: night));
+  Glass.paint(g, r.size, GlassSpec.gem(color, radius: radius, thick: 0, power: 0.35, tone: tone));
   g.restore();
 }
 
@@ -540,7 +541,7 @@ class YearMosaic extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final levels = [p.faint, p.mintMid, p.dark ? const Color(0xFF2BAE82) : const Color(0xFF5ED0A5), p.mint];
+    final levels = [p.faint, p.mintMid, p.mintStep, p.mint];
     final t = DateTime(today.year, today.month, today.day);
     final lastMonday = t.subtract(Duration(days: t.weekday - 1));
     final first = lastMonday.subtract(Duration(days: 7 * (weeks - 1)));

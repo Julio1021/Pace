@@ -61,42 +61,71 @@ class PaceColors {
   static const surfaceDark = cardDark;
 }
 
-/// Cores que mudam entre o papel (claro) e a noite (escuro).
+/// De que vidro são as peças de uma tela (ver [GlassTone]).
+class PaceLook extends ThemeExtension<PaceLook> {
+  final GlassTone tone;
+  const PaceLook(this.tone);
+
+  @override
+  PaceLook copyWith({GlassTone? tone}) => PaceLook(tone ?? this.tone);
+  @override
+  PaceLook lerp(PaceLook? other, double t) => t < 0.5 ? this : other ?? this;
+}
+
+/// Cores que mudam entre o vidro fosco (papel, letra escura), a noite e o vidro
+/// translúcido (letra clara sobre a paisagem).
 class Pal {
-  final bool dark;
-  const Pal(this.dark);
+  final GlassTone tone;
+  const Pal(this.tone);
 
-  static Pal of(BuildContext context) => Pal(Theme.of(context).brightness == Brightness.dark);
+  static Pal of(BuildContext context) => Pal(Theme.of(context).extension<PaceLook>()?.tone ?? GlassTone.day);
 
-  Color get bg => dark ? PaceColors.bgDark : PaceColors.bgLight;
-  Color get card => dark ? PaceColors.cardDark : Colors.white;
-  Color get border => dark ? PaceColors.lineDark : const Color(0x240B3A2C);
-  Color get ink => dark ? const Color(0xFFF2FAF6) : PaceColors.ink;
-  Color get muted => dark ? const Color(0xFFA9C0B7) : PaceColors.muted;
+  /// Letra clara sobre fundo escuro.
+  bool get dark => tone != GlassTone.day;
+
+  /// Vidro translúcido.
+  bool get clear => tone == GlassTone.clear;
+
+  Color _c(int day, int night, int clear) => Color(switch (tone) { GlassTone.day => day, GlassTone.clear => clear, _ => night });
+
+  Color get bg => _c(0xFFF2F6F4, 0xFF07140F, 0xFF0B2830);
+  Color get card => _c(0xFFFFFFFF, 0xFF10281F, 0xFF17383F);
+  Color get border => _c(0x240B3A2C, 0xFF234237, 0x33FFFFFF);
+  Color get ink => _c(0xFF10201C, 0xFFF2FAF6, 0xFFFBFFFE);
+  Color get muted => _c(0xFF51645D, 0xFFA9C0B7, 0xFFD6E5E2);
 
   /// Trilhos, fundos de campo e separações discretas. No claro é uma sombra, para
-  /// pegar a cor do vidro que está embaixo.
-  Color get faint => dark ? const Color(0xFF183A2E) : const Color(0x1C0B3A2C);
+  /// pegar a cor do vidro que está embaixo; no translúcido, um véu de luz.
+  Color get faint => _c(0x1C0B3A2C, 0xFF183A2E, 0x2EFFFFFF);
 
   /// Texto sobre vidro menos branco: a barra de baixo, com a paisagem passando
   /// atrás, e os trilhos cavados.
-  Color get onFloat => dark ? const Color(0xFFD5E6DE) : const Color(0xFF3B4E47);
-  Color get mint => dark ? PaceColors.mintBright : PaceColors.mint;
-  Color get mintText => dark ? PaceColors.mintBright : PaceColors.mintDark;
-  Color get mintSoft => dark ? const Color(0xFF16402F) : PaceColors.mintSoft;
-  Color get mintMid => dark ? const Color(0xFF1F6A50) : const Color(0xFFA9DEC9);
+  Color get onFloat => _c(0xFF3B4E47, 0xFFD5E6DE, 0xFFEDF6F4);
+  Color get mint => _c(0xFF12B886, 0xFF3DE0AE, 0xFF22CF98);
+  Color get mintText => _c(0xFF00714B, 0xFF3DE0AE, 0xFFA8F5D4);
+  Color get mintSoft => _c(0xFFCDF4E5, 0xFF16402F, 0xFF1C5B4D);
+  Color get mintMid => _c(0xFFA9DEC9, 0xFF1F6A50, 0xFF4FA88C);
+
+  /// O degrau entre [mintMid] e [mint], nos mosaicos.
+  Color get mintStep => _c(0xFF5ED0A5, 0xFF2BAE82, 0xFF36BE92);
+
+  /// Barras apagadas de um gráfico: existem, mas não são a escolhida.
+  Color get mintPale => _c(0xFFA6DCC7, 0xFF1F6A50, 0xFF62AF97);
 
   /// Barras e linhas de gráfico (≥ 3:1 sobre o fundo).
-  Color get mintBar => dark ? const Color(0xFF2FB98C) : PaceColors.mintDeep;
+  Color get mintBar => _c(0xFF0E9F73, 0xFF2FB98C, 0xFF7DEBC3);
+
+  /// Cor cheia de quem está escolhido.
+  Color get chosen => tone == GlassTone.day || tone == GlassTone.clear ? PaceColors.vivid : PaceColors.mintBright;
 
   /// "Você, agora" em desenho e em texto.
-  Color get you => dark ? PaceColors.youBright : PaceColors.you;
-  Color get youText => dark ? PaceColors.youBright : const Color(0xFFA8470B);
-  Color get youSoft => dark ? const Color(0xFF3A2413) : const Color(0xFFFCE9DC);
+  Color get you => _c(0xFFF0690F, 0xFFFF9C55, 0xFFFF9C55);
+  Color get youText => _c(0xFFA8470B, 0xFFFF9C55, 0xFFFFD2A6);
+  Color get youSoft => _c(0xFFFCE9DC, 0xFF3A2413, 0x3DFF9C55);
 
   /// Valor pior/negativo em texto (≥ 4,5:1 no tema).
-  Color get bad => dark ? const Color(0xFFFF9B8F) : const Color(0xFFB3261E);
-  Color get warn => dark ? PaceColors.youBright : const Color(0xFFA8470B);
+  Color get bad => _c(0xFFB3261E, 0xFFFF9B8F, 0xFFFFCFC6);
+  Color get warn => youText;
   Color get warnSoft => youSoft;
 
   // Nomes antigos, hoje sem cor própria: cada medida deixou de ter uma cor.
@@ -167,13 +196,13 @@ SystemUiOverlayStyle systemBars({required bool lightStatus, required Color nav})
   );
 }
 
-ThemeData buildTheme(Brightness b) {
-  final dark = b == Brightness.dark;
-  final pal = Pal(dark);
-  final action = dark ? PaceColors.mintBright : PaceColors.vivid;
+/// Um tema para cada vidro: fosco ([GlassTone.day]), noite e translúcido.
+ThemeData buildTheme(GlassTone tone) {
+  final pal = Pal(tone), dark = pal.dark, clear = pal.clear, b = dark ? Brightness.dark : Brightness.light;
+  final action = pal.chosen;
   final onPrimary = dark ? PaceColors.bgDark : Colors.white;
   final scheme = ColorScheme.fromSeed(seedColor: PaceColors.mint, brightness: b).copyWith(
-    primary: dark ? PaceColors.mintBright : PaceColors.mintDark,
+    primary: pal.mintText,
     onPrimary: onPrimary,
     primaryContainer: pal.mintSoft,
     onPrimaryContainer: pal.mintText,
@@ -192,7 +221,7 @@ ThemeData buildTheme(Brightness b) {
     onSurface: pal.ink,
     onSurfaceVariant: pal.muted,
     error: pal.bad,
-    outline: dark ? const Color(0xFF48695D) : const Color(0xFFB9C9C3),
+    outline: clear ? const Color(0x66FFFFFF) : (dark ? const Color(0xFF48695D) : const Color(0xFFB9C9C3)),
     outlineVariant: pal.border,
   );
   final base = ThemeData(
@@ -228,6 +257,7 @@ ThemeData buildTheme(Brightness b) {
     labelSmall: body(12, w: FontWeight.w600, h: 1.2),
   );
   return base.copyWith(
+    extensions: [PaceLook(tone)],
     textTheme: text,
     primaryTextTheme: text,
     appBarTheme: AppBarTheme(
@@ -257,7 +287,7 @@ ThemeData buildTheme(Brightness b) {
         padding: const EdgeInsets.symmetric(horizontal: 24),
         shape: const StadiumBorder(),
         textStyle: body(16, w: FontWeight.w700, h: 1.15),
-        backgroundBuilder: gemBack(action, night: dark),
+        backgroundBuilder: gemBack(action, tone: tone),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
@@ -272,7 +302,7 @@ ThemeData buildTheme(Brightness b) {
         side: BorderSide.none,
         shape: const StadiumBorder(),
         textStyle: body(15, w: FontWeight.w600, h: 1.15),
-        backgroundBuilder: bladeBack(night: dark),
+        backgroundBuilder: bladeBack(tone: tone),
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -292,12 +322,12 @@ ThemeData buildTheme(Brightness b) {
       floatingLabelStyle: body(15, c: pal.mintText, w: FontWeight.w600),
       hintStyle: body(15, c: pal.muted),
       helperStyle: body(13, c: pal.muted),
-      border: WellBorder(night: dark),
-      enabledBorder: WellBorder(night: dark),
-      disabledBorder: WellBorder(night: dark),
-      focusedBorder: WellBorder(night: dark, borderSide: BorderSide(color: pal.mintText, width: 2)),
-      errorBorder: WellBorder(night: dark, borderSide: BorderSide(color: pal.bad, width: 1.4)),
-      focusedErrorBorder: WellBorder(night: dark, borderSide: BorderSide(color: pal.bad, width: 2)),
+      border: WellBorder(tone: tone),
+      enabledBorder: WellBorder(tone: tone),
+      disabledBorder: WellBorder(tone: tone),
+      focusedBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.mintText, width: 2)),
+      errorBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.bad, width: 1.4)),
+      focusedErrorBorder: WellBorder(tone: tone, borderSide: BorderSide(color: pal.bad, width: 2)),
     ),
     chipTheme: base.chipTheme.copyWith(
       backgroundColor: Colors.transparent,
@@ -306,7 +336,7 @@ ThemeData buildTheme(Brightness b) {
       secondaryLabelStyle: body(14, w: FontWeight.w700, h: 1.2, c: pal.mintText),
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       shape: const StadiumBorder(),
-      side: BorderSide(color: dark ? const Color(0xFF48695D) : const Color(0xFFC3D2CC)),
+      side: BorderSide(color: clear ? const Color(0x66FFFFFF) : (dark ? const Color(0xFF48695D) : const Color(0xFFC3D2CC))),
       showCheckmark: false,
     ),
     switchTheme: SwitchThemeData(
@@ -340,16 +370,16 @@ ThemeData buildTheme(Brightness b) {
     ),
     snackBarTheme: SnackBarThemeData(
       behavior: SnackBarBehavior.floating,
-      backgroundColor: Colors.white,
-      contentTextStyle: body(15, c: PaceColors.ink, w: FontWeight.w600),
-      actionTextColor: PaceColors.mintDark,
+      backgroundColor: clear ? const Color(0xFF17383F) : Colors.white,
+      contentTextStyle: body(15, c: clear ? pal.ink : PaceColors.ink, w: FontWeight.w600),
+      actionTextColor: clear ? pal.mintText : PaceColors.mintDark,
       elevation: 0,
       insetPadding: const EdgeInsets.fromLTRB(16, 6, 16, 20),
-      shape: GlassShape(borderRadius: BorderRadius.circular(20)),
+      shape: GlassShape(borderRadius: BorderRadius.circular(20), night: clear),
     ),
     tooltipTheme: TooltipThemeData(
-      decoration: const GlassDeco(GlassSpec.blade(radius: 16, thick: 3)),
-      textStyle: body(14, c: PaceColors.ink, w: FontWeight.w600, h: 1.3),
+      decoration: clear ? const GlassDeco(GlassSpec.blade(radius: 16, thick: 3, tone: GlassTone.clear, tint: Color(0xEB17383F))) : const GlassDeco(GlassSpec.blade(radius: 16, thick: 3)),
+      textStyle: body(14, c: clear ? pal.ink : PaceColors.ink, w: FontWeight.w600, h: 1.3),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       margin: const EdgeInsets.symmetric(horizontal: 20),
     ),

@@ -94,11 +94,11 @@ class _Drum extends StatelessWidget {
         height: row * 3.7,
         margin: const EdgeInsets.only(top: 6, bottom: 6),
         clipBehavior: Clip.antiAlias,
-        decoration: const GlassDeco(GlassSpec.well(radius: Radii.panel)),
+        decoration: GlassDeco(GlassSpec.well(radius: Radii.panel, tone: Pal.of(context).tone)),
         child: Stack(
           alignment: Alignment.center,
           children: [
-            const Positioned(left: 8, right: 8, height: row, child: DecoratedBox(decoration: GlassDeco(GlassSpec.blade(radius: 18)))),
+            Positioned(left: 8, right: 8, height: row, child: DecoratedBox(decoration: GlassDeco(GlassSpec.blade(radius: 18, tone: Pal.of(context).tone)))),
             Positioned.fill(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 14), child: Row(children: children))),
           ],
         ),

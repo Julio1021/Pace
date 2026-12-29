@@ -59,9 +59,10 @@ class _RecordsScreenState extends State<RecordsScreen> {
         const guara = 58.0, unit = guara / 99;
         final ground = boardTop + boardH + 66;
         final sheetTop = ground + Trail.walk * unit + 14;
+        final base = sheetTop + 46, depth = SceneScroll.depth(context, base);
         return SceneScroll(
           sky: sky,
-          sceneHeight: sheetTop + 46,
+          sceneHeight: base,
           sheetTop: sheetTop,
           bar: (context, paper) => Row(
             children: [
@@ -71,11 +72,12 @@ class _RecordsScreenState extends State<RecordsScreen> {
             ],
           ),
           scene: SizedBox(
-            height: sheetTop + 46,
+            height: depth ?? base,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: TrailScene(
+                    shallow: depth == null ? null : base,
                     sky: sky,
                     horizon: ground - 26,
                     ground: ground,

@@ -85,7 +85,7 @@ class _MenuRoute<T> extends PopupRoute<T> {
   Widget _list(BuildContext context) {
     final p = Pal.of(context);
     return GlassPiece(
-      spec: GlassSpec(GlassKind.pane, radius: 20, thick: 4, power: 1.5, night: p.dark),
+      spec: GlassSpec(GlassKind.pane, radius: 20, thick: 4, power: 1.5, tone: p.tone, over: true),
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Column(
         mainAxisSize: MainAxisSize.min,

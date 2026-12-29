@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart';
 
 import '../widgets/pace_ui.dart';
 import 'birds.dart';
+import 'scene_rise.dart';
 import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
@@ -114,12 +115,29 @@ class _StillPainter extends CustomPainter {
   bool shouldRepaint(_StillPainter o) => o.image != image || o.sceneKey != sceneKey;
 }
 
+/// O relógio do lago: quando só sobra a água por trás do vidro, metade dos quadros
+/// basta, porque as ondas dali são largas e lentas.
+class LakeClock extends StatelessWidget {
+  final bool running;
+  final Widget Function(BuildContext context, ValueListenable<double> seconds) builder;
+  const LakeClock({super.key, this.running = true, required this.builder});
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<bool>(
+        valueListenable: SceneRise.of(context)?.gone ?? const AlwaysStoppedAnimation(false),
+        builder: (context, gone, _) => SceneClock(running: running, every: gone ? 66 : 33, builder: builder),
+      );
+}
+
 /// Relógio de animação a ~30 quadros por segundo (basta para nuvens e chuva,
 /// e poupa bateria). Fica parado com "remover animações" ou fora da tela.
 class SceneClock extends StatefulWidget {
   final bool running;
+
+  /// De quantos em quantos milésimos de segundo ele anda.
+  final int every;
   final Widget Function(BuildContext context, ValueListenable<double> seconds) builder;
-  const SceneClock({super.key, this.running = true, required this.builder});
+  const SceneClock({super.key, this.running = true, this.every = 33, required this.builder});
 
   @override
   State<SceneClock> createState() => _SceneClockState();
@@ -127,7 +145,7 @@ class SceneClock extends StatefulWidget {
 
 class _SceneClockState extends State<SceneClock> with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker((d) {
-    if ((d - _last).inMilliseconds < 33) return;
+    if ((d - _last).inMilliseconds < widget.every) return;
     _last = d;
     _sec.value = _base + d.inMicroseconds / 1e6;
   });

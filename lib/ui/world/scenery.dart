@@ -24,6 +24,9 @@ class Scenery extends ChangeNotifier {
   /// Ondas do lago (null = aparelho sem suporte: a água fica parada).
   ui.FragmentProgram? water;
 
+  /// As ondas prontas do lago que segue atrás do vidro translúcido (ver agua.frag).
+  ui.Image? waves;
+
   /// Memória ocupada agora pelas imagens abertas.
   int get bytes => _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
 
@@ -50,7 +53,9 @@ class Scenery extends ChangeNotifier {
 
   Future<void> _loadWater() async {
     try {
-      water = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
+      final program = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
+      waves = await _decode('ondas');
+      water = program;
     } catch (_) {
       _missing.add('agua'); // sem ondas: o reflexo aparece parado
     } finally {
@@ -81,11 +86,16 @@ class Scenery extends ChangeNotifier {
     }
   }
 
+  static Future<ui.Image> _decode(String n) async {
+    final codec = await ui.instantiateImageCodecFromBuffer(await rootBundle.loadBuffer('assets/cenas/$n.webp'));
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    return image;
+  }
+
   Future<void> _load(String n) async {
     try {
-      final codec = await ui.instantiateImageCodecFromBuffer(await rootBundle.loadBuffer('assets/cenas/$n.webp'));
-      final image = (await codec.getNextFrame()).image;
-      codec.dispose();
+      final image = await _decode(n);
       if (_resting && !clouds.contains(n)) return image.dispose(); // o treino começou enquanto ela abria
       _open[n] = image;
       _trim();
@@ -126,8 +136,9 @@ List<String> scenesFor(SkyInfo sky, Iterable<String> places) => [
         for (final (h, _) in sky.lights) '${p}_$h',
     ];
 
-/// Pinta [place] em [dst] misturando as horas vizinhas (e o tempo fechado).
-void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst) {
+/// Pinta [place] em [dst] misturando as horas vizinhas (e o tempo fechado). [part] é o
+/// pedaço da imagem, em pontos dela (null = inteira).
+void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst, {Rect? part}) {
   final s = Scenery.instance;
   var first = true;
   for (final (h, w) in sky.lights) {
@@ -137,7 +148,7 @@ void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst) {
       ..filterQuality = FilterQuality.medium
       ..color = Color.fromRGBO(0, 0, 0, first ? 1 : w);
     if (h == SkyInfo.cloudy) p.colorFilter = ColorFilter.mode(sky.dim, BlendMode.modulate);
-    g.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), dst, p);
+    g.drawImageRect(im, part ?? Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), dst, p);
     first = false;
   }
 }
@@ -235,8 +246,10 @@ class Rise extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// Reflexo vivo: [image] guarda o que está acima da água, com a linha d'água no
-/// pé, e é desenhada de cabeça para baixo em [area], tremendo com as ondas.
-void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {required double unit}) {
+/// pé, e é desenhada de cabeça para baixo em [area], tremendo com as ondas. [deep]:
+/// o lago continua por trás de uma folha de vidro translúcido, e só os primeiros
+/// [deep] pontos são a parte que aparece sem ela.
+void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {required double unit, double? deep}) {
   final l = sky.look;
   final program = Scenery.instance.water;
   final scale = area.width / image.width; // pontos da tela por ponto do espelho
@@ -261,15 +274,65 @@ void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {
   final s = program.fragmentShader();
   _uniforms(s, [
     area.left, area.top, area.width, area.height, //
-    sec, unit, 0,
+    sec, unit, deep == null ? 0 : -deep,
     l.water.r, l.water.g, l.water.b, 0.86 - 0.30 * sky.overcast,
     l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
-    image.width * scale, image.height * scale, sky.wind,
+    image.width * scale, image.height * scale, sky.wind, math.min(area.height, 540),
   ]);
-  s
-    ..setImageSampler(0, image)
-    ..setImageSampler(1, image);
+  if (deep == null) {
+    s
+      ..setImageSampler(0, image)
+      ..setImageSampler(1, image);
+  } else {
+    s
+      ..setImageSampler(0, image, filterQuality: FilterQuality.low)
+      ..setImageSampler(1, Scenery.instance.waves ?? image, filterQuality: FilterQuality.low);
+  }
   g.drawRect(area, Paint()..shader = s);
+}
+
+/// O lago que continua por trás de uma folha de vidro translúcido ([paintMirror] com
+/// `deep`). É água de ponta a ponta da tela: a parte de baixo, de ondas largas e mansas,
+/// fica guardada numa imagem um pouco menor, refeita umas 16 vezes por segundo. Assim
+/// rolar a página não custa refazer a conta de cada ponto a cada quadro.
+class DeepWater {
+  /// Pontos da imagem por ponto da tela.
+  static const _fine = 1.2;
+  ui.Image? _low;
+  Object? _key;
+  double _at = 0;
+
+  void paint(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {required double unit, required double deep}) {
+    // Dali para baixo as ondas já são só as largas.
+    final cut = (area.top + deep * 1.5).roundToDouble();
+    if (area.bottom - cut < 60) return paintMirror(g, area, image, sky, sec, unit: unit, deep: deep);
+    g.save();
+    g.clipRect(Rect.fromLTRB(area.left, area.top, area.right, cut + 1));
+    paintMirror(g, area, image, sky, sec, unit: unit, deep: deep);
+    g.restore();
+
+    final low = Rect.fromLTRB(area.left, cut, area.right, area.bottom);
+    final key = (identityHashCode(image), Scenery.instance.water == null, sky.look, sky.wind, area, unit, deep);
+    if (_low == null || key != _key || (sec - _at).abs() >= 0.06) {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec)
+        ..scale(_fine)
+        ..translate(-low.left, -low.top);
+      paintMirror(c, area, image, sky, sec, unit: unit, deep: deep);
+      final pic = rec.endRecording(), old = _low;
+      _low = pic.toImageSync((low.width * _fine).ceil(), (low.height * _fine).ceil());
+      pic.dispose();
+      old?.dispose();
+      _key = key;
+      _at = sec;
+    }
+    g.drawImageRect(_low!, Rect.fromLTWH(0, 0, low.width * _fine, low.height * _fine), low, Paint()..filterQuality = FilterQuality.low);
+  }
+
+  void dispose() {
+    _low?.dispose();
+    _low = null;
+  }
 }
 
 /// Ondas sobre a água (ou névoa) que já está na imagem [scene]: [mask] diz onde.
@@ -284,7 +347,7 @@ void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sk
     sec, area.width / 360, mist ? 2 : 1,
     l.water.r, l.water.g, l.water.b, horizon,
     l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
-    area.width, area.height, sky.wind,
+    area.width, area.height, sky.wind, 0,
   ]);
   s
     ..setImageSampler(0, scene)

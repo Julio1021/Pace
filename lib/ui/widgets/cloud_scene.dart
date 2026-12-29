@@ -16,11 +16,14 @@ import 'guara.dart';
 class CloudScene extends StatelessWidget {
   final SkyInfo sky;
   final double height, topPad;
+
+  /// Altura até onde o gramado segue, por trás da folha translúcida.
+  final double? depth;
   final String title;
   final String? detail;
   final bool safe;
   final bool busy;
-  const CloudScene({super.key, required this.sky, required this.height, required this.topPad, required this.title, this.detail, required this.safe, this.busy = false});
+  const CloudScene({super.key, required this.sky, required this.height, required this.topPad, this.depth, required this.title, this.detail, required this.safe, this.busy = false});
 
   static double cloudTop(double topPad) => topPad + 132;
   static double cloudHeight(double k) => 128 + 34 * k;
@@ -31,9 +34,10 @@ class CloudScene extends StatelessWidget {
     final top = cloudTop(topPad), ch = cloudHeight(k);
     final horizon = height - 74;
     return SizedBox(
-      height: height,
+      height: depth ?? height,
       child: LayoutBuilder(builder: (context, c) {
         final w = c.maxWidth;
+        Widget above(Widget child) => Positioned(top: 0, left: 0, right: 0, height: height, child: child);
         return Stack(
           children: [
             Positioned.fill(
@@ -42,16 +46,26 @@ class CloudScene extends StatelessWidget {
                 builder: (context, ready) => StillScene(
                   sceneKey: (skyKey(sky), horizon.round(), ready),
                   paint: (g, s) {
-                    paintSky(g, s, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
-                    if (ready) paintLawn(g, s, sky, horizon);
+                    final seen = Size(s.width, height);
+                    paintSky(g, seen, horizon, sky, body: Offset(s.width * 0.86, topPad + 74));
+                    if (s.height > height) {
+                      // Onde a imagem do gramado acaba, ele escurece até o fundo.
+                      final low = mixC(sky.look.grass, const Color(0xFF03110F), 0.74), foot = horizon + lawnGround(seen, horizon);
+                      g.drawRect(Rect.fromLTRB(0, horizon, s.width, s.height), Paint()..color = low);
+                      if (ready) paintLawn(g, seen, sky, horizon);
+                      final fade = Rect.fromLTRB(0, foot - 150, s.width, foot + 1);
+                      g.drawRect(fade, Paint()..shader = ui.Gradient.linear(fade.topCenter, fade.bottomCenter, [low.withValues(alpha: 0), low]));
+                    } else if (ready) {
+                      paintLawn(g, seen, sky, horizon);
+                    }
                   },
                 ),
               ),
             ),
             // A nuvem do backup é a única grande no céu.
-            Positioned.fill(child: LivingSky(info: sky, horizon: horizon, puffs: false)),
-            Positioned.fill(
-              child: SceneClock(
+            above(LivingSky(info: sky, horizon: horizon, puffs: false)),
+            above(
+              SceneClock(
                 builder: (context, sec) => AnimatedBuilder(
                   animation: sec,
                   builder: (context, child) => Transform.translate(offset: Offset(0, 3.2 * math.sin(sec.value * 0.8)), child: child),

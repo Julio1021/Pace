@@ -5,6 +5,7 @@
 
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +48,7 @@ import 'package:pace/ui/screens/cloud_backup_screen.dart';
 import 'package:pace/ui/screens/dark_screen.dart';
 import 'package:pace/ui/screens/plans_screen.dart';
 import 'package:pace/ui/screens/profile_edit_screen.dart';
+import 'package:pace/ui/screens/profile_screen.dart';
 import 'package:pace/ui/screens/achievements_screen.dart';
 import 'package:pace/ui/screens/import_screen.dart';
 import 'package:pace/ui/screens/live_run_screen.dart';
@@ -67,6 +69,15 @@ import 'helpers.dart';
 
 const _enabled = bool.fromEnvironment('PRINTS');
 const _flutterRoot = String.fromEnvironment('FLUTTER_ROOT');
+
+/// Prints com o vidro fosco: --dart-define=VIDRO=fosco.
+final _finish = GlassFinishX.parse(const String.fromEnvironment('VIDRO'));
+
+/// O vidro destes prints (os da troca de vidro mudam no meio).
+ThemeData _look(GlassFinish f) {
+  Backdrop.clear = f == GlassFinish.clear;
+  return buildTheme(f == GlassFinish.clear ? GlassTone.clear : GlassTone.day);
+}
 
 Future<void> _loadFonts() async {
   final dir = Directory('$_flutterRoot/bin/cache/artifacts/material_fonts');
@@ -163,6 +174,7 @@ Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfi
       await app.saveProfile(app.profile);
     }
     final rec = Recorder(db: () => app.db, weightKg: () => app.profile.weightForCalc);
+    app.finish = _finish;
     env = _Env(app, rec);
   });
   return env;
@@ -201,8 +213,8 @@ Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double te
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: _look(env.app.finish),
+        darkTheme: buildTheme(GlassTone.night),
         themeMode: mode,
         locale: const Locale('pt', 'BR'),
         supportedLocales: const [Locale('pt', 'BR')],
@@ -1125,6 +1137,114 @@ void main() {
       await _shot(tester, '72-${h.key}-lembretes', width: 360, height: 760);
     }
     await tester.pumpWidget(const SizedBox());
+  }, skip: !_enabled);
+
+  // A folha a caminho do alto: nada do que está escrito na cena pode ficar por baixo
+  // do texto dela, e a leitura continua boa sobre o lago.
+  testWidgets('74 folha rolada', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> at(Type screen, double y, String name) async {
+      final list = tester.state<ScrollableState>(find.descendant(of: find.byType(screen), matching: find.byType(Scrollable)).first).position;
+      list.jumpTo(math.min(y, list.maxScrollExtent));
+      await _shot(tester, '74-$name', width: 360, height: 760);
+    }
+
+    await tester.pumpWidget(_wrap(env, const HomeShell()));
+    await _settle(tester);
+    await at(HomeScreen, 230, 'a-inicio-meio');
+    await at(HomeScreen, 700, 'b-inicio-fim');
+    await _tab(tester, 'Evolução');
+    await at(EvolutionScreen, 260, 'c-evolucao-meio');
+    await at(EvolutionScreen, 900, 'd-evolucao-fim');
+    await _tab(tester, 'Perfil');
+    await at(ProfileScreen, 260, 'e-perfil-meio');
+    await at(ProfileScreen, 1000, 'f-perfil-fim');
+    await tester.pumpWidget(_wrap(env, const RecordsScreen(key: ValueKey('recordes'))));
+    await _settle(tester);
+    await at(RecordsScreen, 170, 'g-recordes-meio');
+    await at(RecordsScreen, 900, 'h-recordes-fim');
+    env.app
+      ..pcloud = _FakeCloud()
+      ..pcloudEmail = 'corredor@exemplo.com'
+      ..lastCloudBackup = DateTime.now().subtract(const Duration(hours: 2))
+      ..lastCloudSize = 31000000;
+    await tester.pumpWidget(_wrap(env, const CloudBackupScreen(key: ValueKey('backup'))));
+    await _settle(tester);
+    await at(CloudBackupScreen, 120, 'i-backup-meio');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  // A escolha do vidro no Perfil, e a troca com a tela aberta.
+  testWidgets('75 troca do vidro', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    addTearDown(() => _look(_finish));
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    Future<void> shot(String name) => _shot(tester, '75-$name', width: 360, height: 760);
+    Future<void> tap(Finder f) async {
+      if (f.hitTestable().evaluate().isEmpty) await tester.ensureVisible(f.first);
+      await _settle(tester);
+      await tester.runAsync(() async => tester.tap(f.first));
+      await _settle(tester);
+    }
+
+    env.app.finish = GlassFinish.clear;
+    await tester.pumpWidget(ListenableBuilder(listenable: env.app, builder: (_, __) => _wrap(env, const HomeShell())));
+    await _settle(tester);
+    await _tab(tester, 'Perfil');
+    await tap(find.text('Vidro das telas'));
+    await shot('a-escolha');
+    await tap(find.text('Fosco').last);
+    expect(env.app.finish, GlassFinish.frosted);
+    await shot('b-fosco');
+    await tester.tapAt(const Offset(180, 60));
+    await _settle(tester);
+    await _tab(tester, 'Início');
+    await shot('c-inicio-fosco');
+    await _tab(tester, 'Perfil');
+    await tap(find.text('Vidro das telas'));
+    await tap(find.text('Translúcido').last);
+    expect(env.app.finish, GlassFinish.clear);
+    await tester.tapAt(const Offset(180, 60));
+    await _settle(tester);
+    await _tab(tester, 'Início');
+    await shot('d-inicio-translucido');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
+  // A luz que passa pelo vidro translúcido quando uma tela aparece.
+  testWidgets('76 luz que entra', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    await tester.pumpWidget(_wrap(env, const HomeShell(), still: false));
+    await _settle(tester);
+    await _tab(tester, 'Histórico');
+    await _tab(tester, 'Início');
+    await tester.tap(find.byKey(const ValueKey('nav-1')));
+    await tester.pump();
+    for (final (i, ms) in const [60, 120, 200, 320, 700].indexed) {
+      await tester.pump(Duration(milliseconds: ms));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('prints/76-luz-${i + 1}.png'));
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
   }, skip: !_enabled);
 
   testWidgets('60 quadros em movimento', (tester) async {

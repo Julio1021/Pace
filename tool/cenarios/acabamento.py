@@ -39,6 +39,9 @@ CEU = dict(
     nublado=("5C7189", "93A6B6", "CBD6DC"),
 )
 
+# A cor funda do lago em cada hora.
+AGUA = dict(noite="071A26", aurora="2B2A48", nascer="24414E", dia="0F4650", por="38273F", anoitecer="1F1833", nublado="0F4650")
+
 # Quanto (e de que cor) cada luz entra em cada hora, em luz linear.
 HORA = dict(
     aurora=dict(exp=1.60, domo=(0.20, 0.25, 0.46), faixa=(0.62, 0.38, 0.40), brilhoD=(1.05, 0.50, 0.28), nevoa=(0.36, 0.27, 0.40), sat=1.10),
@@ -80,7 +83,7 @@ PARQUE = dict(por=dict(exp=1.55, domo=(0.34, 0.33, 0.52)), nascer=dict(exp=1.42,
 
 
 def ajuste(cena, hora):
-    if cena.startswith(("trilha", "frente", "campo")):
+    if cena.startswith(("trilha", "frente", "campo", "regias")):
         return LADO.get(hora)
     return (PARQUE if cena == "parque" else {}).get(hora) or FRENTE.get(hora)
 
@@ -197,7 +200,7 @@ def foco(img, y0):
 
 
 HORAS = ("aurora", "nascer", "dia", "por", "anoitecer", "noite", "nublado")
-QUALIDADE = dict(fundo=78, campo=70)
+QUALIDADE = dict(fundo=78, campo=70, regias=82)
 
 
 def exporta(origem, cena, saida, horas=HORAS):
@@ -217,6 +220,13 @@ def exporta(origem, cena, saida, horas=HORAS):
             img, a = img[:, 22:-22], a[:, 22:-22]
         elif cena == "gramado":
             img, a = foco(img, 1240)[440:1700], a[440:1700]
+        elif cena == "regias":
+            # Só a faixa em que elas estão, no tamanho em que aparecem.
+            m = cv2.resize(np.dstack([img * a[..., None], a])[70:350], (896, 196), interpolation=cv2.INTER_AREA)
+            # A sombra delas na água vem junto, macia e um pouco abaixo.
+            som = cv2.GaussianBlur(np.roll(m[..., 3], 7, 0), (0, 0), 5) * 0.52 * (1 - m[..., 3])
+            a = m[..., 3] + som
+            img = (m[..., :3] + hexa(AGUA[h]) * 0.22 * som[..., None]) / np.maximum(a, 1e-3)[..., None]
         elif cena not in ("campo", "fundo"):
             img = foco(img, 1240)
         img = enche(img, a)

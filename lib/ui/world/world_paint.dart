@@ -38,6 +38,13 @@ void _glow(Canvas g, Rect area, Offset c, double r, Color col, double power) {
   }
 }
 
+/// Deixa lisa a beirada do alto do céu: no reflexo do lago fundo é ela que se repete dali
+/// para baixo, e uma estrela viraria um risco.
+void paintCalmTop(Canvas g, double width, SkyInfo info) {
+  final top = info.look.top;
+  g.drawRect(Rect.fromLTWH(0, 0, width, 18), Paint()..shader = ui.Gradient.linear(const Offset(0, 5), const Offset(0, 18), [top, top.withValues(alpha: 0)]));
+}
+
 /// Céu, brilho do sol ou da lua e estrelas paradas. [yH] é o horizonte.
 /// [weight] escurece o alto do céu, para dar apoio a um texto longo.
 void paintSky(Canvas g, Size s, double yH, SkyInfo info, {Offset? body, double weight = 0}) {

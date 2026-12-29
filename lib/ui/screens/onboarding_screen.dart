@@ -161,7 +161,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
             autofocus: true,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]'))],
-            decoration: InputDecoration(suffixText: unit, errorText: error),
+            decoration: InputDecoration(suffixText: unit, error: fieldError(ctx, error)),
             style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
           ),
           actions: [
@@ -200,7 +200,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     final app = context.watch<AppState>();
     final pad = MediaQuery.paddingOf(context);
     final keyboard = MediaQuery.viewInsetsOf(context).bottom;
-    final sky = skyNow(app, DateTime.now()).sky;
+    final sky = skyNow(app, DateTime.now()).sky, p = Pal.of(context);
     final move = motionOn(context) ? const Duration(milliseconds: 420) : Duration.zero;
     return PopScope(
       canPop: _page == 0,
@@ -208,12 +208,12 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         if (!didPop && _page > 0 && _page < _last) _go(_page - 1);
       },
       child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: systemBars(lightStatus: true, nav: PaceColors.bgLight),
+        value: systemBars(lightStatus: true, nav: p.bg),
         child: SceneGlass(
           sky: sky,
           builder: (context, scene) => Scaffold(
             resizeToAvoidBottomInset: false,
-            backgroundColor: PaceColors.bgLight,
+            backgroundColor: p.bg,
             body: LayoutBuilder(builder: (context, c) {
               // A trilha termina onde o papel começa; se o papel cresce (ou o
               // teclado sobe), a paisagem sobe junto.
@@ -223,7 +223,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: [
                   Positioned.fill(
                     child: CustomMultiChildLayout(
-                      delegate: SceneOverSheet(anchor),
+                      delegate: SceneOverSheet(anchor, through: p.clear),
                       children: [
                         LayoutId(
                           id: 'scene',
@@ -233,6 +233,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                             stops: _last,
                             pose: _pose,
                             anchor: anchor,
+                            shallow: p.clear ? c.maxHeight : null,
                             // O nome do app, mais o quanto a cena sobe com o papel da largada.
                             clear: _page == 0 ? pad.top + 275 : 0,
                           )),
@@ -351,7 +352,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
           textCapitalization: TextCapitalization.words,
           textInputAction: TextInputAction.next,
           onSubmitted: (_) => ok ? _go(2) : null,
-          style: const TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: PaceColors.ink),
+          style: TextStyle(fontSize: 21, fontWeight: FontWeight.w600, color: Pal.of(context).ink),
           decoration: const InputDecoration(hintText: 'Seu nome'),
         ),
       ],

@@ -28,9 +28,12 @@ class JourneyScene extends StatefulWidget {
   /// Altura, na cena, em que o papel começa a cobrir a trilha.
   final double anchor;
 
+  /// Ver [TrailScene.shallow].
+  final double? shallow;
+
   /// Onde termina o que vai escrito no céu: nuvens e aves ficam abaixo disso.
   final double clear;
-  const JourneyScene({super.key, required this.sky, required this.stop, required this.stops, required this.pose, required this.anchor, required this.clear});
+  const JourneyScene({super.key, required this.sky, required this.stop, required this.stops, required this.pose, required this.anchor, required this.clear, this.shallow});
 
   @override
   State<JourneyScene> createState() => _JourneySceneState();
@@ -91,6 +94,7 @@ class _JourneySceneState extends State<JourneyScene> with SingleTickerProviderSt
               horizon: horizon,
               ground: ground,
               scale: _unit,
+              shallow: widget.shallow,
               cam: () => _camAt(_cam.value, w),
               tick: _cam,
               moving: _moving,

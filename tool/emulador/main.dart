@@ -16,6 +16,7 @@ import 'package:pace/services/native_track.dart';
 import 'package:pace/services/phone.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/services/speech.dart';
+import 'package:pace/state/app_state.dart';
 import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/screens/live_run_screen.dart';
 import 'package:pace/ui/world/scenery.dart';
@@ -31,7 +32,7 @@ Map<String, Object?> _paceOf(List<FrameTiming> l) {
   final span = (l.last.timestampInMicroseconds(FramePhase.rasterFinish) - l.first.timestampInMicroseconds(FramePhase.buildStart)) / 1e6;
   double mean(List<double> v) => (v.reduce((a, b) => a + b) / v.length * 10).round() / 10;
   double p90(List<double> v) => (v[(v.length * 0.9).floor()] * 10).round() / 10;
-  return {'n': l.length, 'porSegundo': (l.length / span).round(), 'monta': mean(build), 'monta90': p90(build), 'desenha': mean(draw), 'desenha90': p90(draw)};
+  return {'n': l.length, 'porSegundo': (l.length / span).round(), 'monta': mean(build), 'monta90': p90(build), 'desenha': mean(draw), 'desenhaMeio': draw[draw.length ~/ 2], 'desenha90': p90(draw)};
 }
 
 /// A tela [T] está montada?
@@ -157,8 +158,8 @@ Future<void> main() async {
         frames.clear();
         return {...r, 'luz': [Glass.tilt.value.dx, Glass.tilt.value.dy], 'vidro': Glass.ready.value};
       case '/vidro':
-        // Sem o programa, vale o desenho simples: serve para comparar o custo.
-        Glass.ready.value = q['liga'] != '0';
+        // O acabamento das telas: translúcido ou fosco.
+        await state.setFinish(GlassFinishX.parse(q['qual']));
       case '/teste':
         final now = DateTime.now(), min = n('min').round();
         final s = 'teste-${now.millisecondsSinceEpoch}';

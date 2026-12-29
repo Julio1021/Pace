@@ -35,18 +35,20 @@ jobs:
           echo "saida=$?" >> "$GITHUB_ENV"
           tail -40 /tmp/saida/analise.txt
 
-      # Na mensagem do commit, "[prints: 02|05]" gera só as telas escolhidas.
+      # Na mensagem do commit, "[prints: 02|05]" gera só as telas escolhidas; com
+      # "[fosco]", elas saem com o vidro fosco.
       - name: Prints das telas
         if: env.saida == '0'
         env:
           MSG: ${{ github.event.head_commit.message }}
         run: |
           F=$(printf '%s' "$MSG" | sed -n 's/.*\[prints: *\([^]]*\)\].*/\1/p' | head -1)
+          V=""; case "$MSG" in *"[fosco]"*) V=fosco;; esac
           set -o pipefail
           if [ -n "$F" ]; then
-            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" --name "$F" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
+            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=VIDRO="$V" --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" --name "$F" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
           else
-            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
+            flutter test --update-goldens --dart-define=PRINTS=true --dart-define=VIDRO="$V" --dart-define=FLUTTER_ROOT="$FLUTTER_ROOT" test/prints_test.dart 2>&1 | tee /tmp/saida/prints.txt || echo "prints com falha"
           fi
 
       - name: Testes

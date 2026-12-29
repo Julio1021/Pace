@@ -236,7 +236,7 @@ class PlanDetailScreen extends StatelessWidget {
     }
     await app.startPlan(plan.id, DateTime.now());
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Plano iniciado'), behavior: SnackBarBehavior.floating));
+      showSnack(context, 'Plano iniciado');
     }
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import '../world/birds.dart';
 import '../world/brush.dart';
 import '../world/guara_rig.dart';
 import '../world/noise.dart';
+import '../world/scene_rise.dart';
 import '../world/scenery.dart';
 import '../world/sky.dart';
 import '../world/trail.dart';
@@ -32,6 +34,55 @@ class WeekRoadLayout {
   /// Onde o papel começa por cima da cena.
   double get sheetTop => topPad + 378 * unit;
   double get height => sheetTop + 46;
+
+  /// Vitórias-régias no lago que aparece atrás da folha translúcida. Elas ficam no vazio
+  /// dos dias sem corrida ([busy] são os outros), por cima das calhas, que descansam em
+  /// [shelf]: a semana vai enchendo e elas vão dando lugar. Mais abaixo só há folhas, à
+  /// direita, longe dos títulos. [text] é o tamanho da letra em relação ao normal.
+  List<Pad> pads({required double shelf, required Set<int> busy, bool week = true, double text = 1}) {
+    final k = unit, step = (width - 33) / 7;
+    double day(double i) => 20 + (step - 7) / 2 + step * i;
+    final out = <Pad>[];
+    void put(PadKind kind, double x, double up, double w, {bool flip = false}) => out.add((kind: kind, x: x, y: shelf - up * k, w: w * k, flip: flip));
+
+    if (week) {
+      // Os vãos, do maior para o menor.
+      final gaps = <(int, int)>[];
+      for (var i = 0; i < 7; i++) {
+        if (busy.contains(i)) continue;
+        if (gaps.isNotEmpty && gaps.last.$2 == i - 1) {
+          gaps.last = (gaps.last.$1, i);
+        } else {
+          gaps.add((i, i));
+        }
+      }
+      gaps.sort((a, b) => (b.$2 - b.$1).compareTo(a.$2 - a.$1));
+      for (final (n, (a, b)) in gaps.take(3).indexed) {
+        final flip = n.isOdd;
+        switch (b - a + 1) {
+          case >= 4:
+            put(PadKind.group, day(b - 1.5), 76, 172);
+            put(PadKind.flower, day(b.toDouble()) - 6, 34, 54, flip: true);
+            if (b - a >= 4) put(PadKind.flower, day(b - 4) + 16, 41, 52);
+            if (b - a >= 6) put(PadKind.leaf, day(a + 0.7), 66, 46, flip: true);
+          case 3:
+            put(PadKind.group, day(b - 1), 72, 134, flip: flip);
+            put(PadKind.flower, day(flip ? a + 0.1 : b - 0.1), 32, 46, flip: !flip);
+          case 2:
+            put(PadKind.flower, day(b - 0.1), 58, 50, flip: flip);
+            put(PadKind.leaf, day(a + 0.1), 34, 42, flip: !flip);
+          default:
+            put(n == 0 ? PadKind.flower : PadKind.leaf, day(a.toDouble()), n == 0 ? 44 : 32, 42, flip: flip);
+        }
+      }
+    }
+    // A primeira, no vão entre a frase da semana e o que vem depois dela.
+    put(PadKind.leaf, width - 68 * k, -(24 + 57 * text) / k, 48);
+    put(PadKind.leaf, width - 58 * k, -152 * text, 52, flip: true);
+    put(PadKind.leaf, width - 104 * k, -164 * text, 40);
+    put(PadKind.leaf, width - 40 * k, -330 * text, 46);
+    return out;
+  }
 }
 
 /// A meta da semana como uma volta pela trilha do lago: o Guará sai da placa da
@@ -57,6 +108,11 @@ class WeekRoad extends StatefulWidget {
   final VoidCallback? onAction;
   final bool running;
 
+  /// Altura da cena quando o lago continua atrás da folha (vidro translúcido), e as
+  /// vitórias-régias que há nele.
+  final double? depth;
+  final List<Pad> pads;
+
   const WeekRoad({
     super.key,
     required this.sky,
@@ -70,6 +126,8 @@ class WeekRoad extends StatefulWidget {
     this.action,
     this.onAction,
     this.running = true,
+    this.depth,
+    this.pads = const [],
   });
 
   @override
@@ -113,9 +171,19 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
   /// Sem meta, o caminho vale a próxima dezena de quilômetros.
   double get _goal => _hasGoal ? widget.goalKm : math.max(10, (widget.km / 10).ceil() * 10.0);
 
+  ValueListenable<bool>? _gone;
+
+  /// Fora da tela, o Guará descansa.
+  void _seen() => _ticker.muted = _gone?.value ?? false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final gone = SceneRise.of(context)?.gone;
+    if (gone != _gone) {
+      _gone?.removeListener(_seen);
+      _gone = gone?..addListener(_seen);
+    }
     if (!motionOn(context)) {
       _run.value = 1;
       _ticker.stop();
@@ -161,6 +229,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
 
   @override
   void dispose() {
+    _gone?.removeListener(_seen);
     _run.dispose();
     _ticker.dispose();
     _sec.dispose();
@@ -217,20 +286,23 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final l = widget.layout;
+    final l = widget.layout, depth = widget.depth;
     final size = Size(l.width, l.height);
     // O sol e a lua ficam sempre abaixo da saudação.
     final hello = 14 + 52 * MediaQuery.textScalerOf(context).scale(10) / 10;
     final body = widget.sky.bodyAt;
     // Na chegada, o pórtico toma a direita: o sol vai para o meio das palmeiras.
     final arrived = _hasGoal && widget.km >= widget.goalKm * 0.94;
-    return SizedBox.fromSize(
-      size: size,
+    return SizedBox(
+      width: l.width,
+      height: depth ?? l.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: TrailScene(
+              shallow: depth == null ? null : l.height,
+              pads: depth == null ? const [] : widget.pads,
               sky: widget.sky,
               horizon: l.horizon,
               ground: l.ground,
@@ -244,12 +316,20 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
               call: _birds,
               body: Offset(arrived ? math.min(body.x, 0.40) : body.x, math.max(body.y, (l.topPad + hello + l.width * 0.07 + 8) / l.horizon)),
               running: widget.running,
-              runner: Positioned.fill(
+              runner: Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: l.height,
                 child: RepaintBoundary(child: CustomPaint(size: size, painter: _RunnerPainter(this, Listenable.merge([_run, _sec])))),
               ),
             ),
           ),
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: l.height,
             child: Semantics(
               label: 'Caminho da semana: ${widget.format(widget.km)} ${widget.caption}',
               child: RepaintBoundary(
@@ -270,7 +350,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
     return Positioned(
       left: right ? null : (head.dx - 26).clamp(12.0, w - 200),
       right: right ? (w - head.dx - 26).clamp(12.0, w - 200) : null,
-      bottom: widget.layout.height - head.dy + 6,
+      bottom: (widget.depth ?? widget.layout.height) - head.dy + 6,
       child: IgnorePointer(
         ignoring: _line == null,
         child: AnimatedOpacity(

@@ -16,6 +16,7 @@ import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/scene_scroll.dart';
 import '../widgets/settings.dart';
+import '../world/scene_rise.dart';
 import '../world/sky_now.dart';
 import '../world/world_paint.dart';
 import '../world/world_scene.dart';
@@ -85,6 +86,9 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           years: ridges.years.length,
           text: 14 + 33 * k + 6 + 92 + 4 + 22 * k,
         );
+        final body = Offset(c.maxWidth * 0.84, layout.topPad + 104 * layout.k), depth = SceneScroll.depth(context, layout.height);
+        // O céu fica um pouco para trás quando a serra sobe: o sol vai descendo atrás dela.
+        Widget above(Widget child) => Positioned(top: 0, left: 0, right: 0, height: layout.height, child: UpperScene(child: Lag(by: 0.38, child: child)));
         return SceneScroll(
           sky: sky,
           sceneHeight: layout.height,
@@ -92,19 +96,19 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           onRefresh: app.reload,
           onTapScene: (at) => _range.currentState?.pick(at),
           scene: SizedBox(
-            height: layout.height,
+            height: depth ?? layout.height,
             child: Stack(
               children: [
-                Positioned.fill(
-                  child: StillScene(sceneKey: (skyKey(sky), layout.horizon.round()), paint: (g, s) => paintSky(g, s, layout.horizon, sky, body: Offset(s.width * 0.84, layout.topPad + 104 * layout.k))),
-                ),
-                Positioned.fill(child: LivingSky(info: sky, horizon: layout.horizon, birds: false, puffs: false)),
+                above(StillScene(sceneKey: (skyKey(sky), layout.horizon.round()), paint: (g, s) => paintSky(g, s, layout.horizon, sky, body: body))),
+                above(LivingSky(info: sky, horizon: layout.horizon, birds: false, puffs: false)),
                 Positioned.fill(
                   child: YearRange(
                     key: _range,
                     data: ridges,
                     layout: layout,
                     sky: sky,
+                    depth: depth,
+                    body: body,
                     selected: selected,
                     onSelect: (y) => setState(() {
                       _p = EvoPeriod.year;
@@ -263,7 +267,7 @@ class _EvolutionScreenState extends State<EvolutionScreen> {
           children: [
             Expanded(child: Text('Cada quadrado é um dia', style: TextStyle(fontSize: 13.5, color: p.muted))),
             Text('menos', style: TextStyle(fontSize: 13.5, color: p.muted)),
-            for (final c in [p.faint, p.mintMid, const Color(0xFF5ED0A5), p.mint])
+            for (final c in [p.faint, p.mintMid, p.mintStep, p.mint])
               Container(
                 width: 13,
                 height: 13,

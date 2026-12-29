@@ -204,23 +204,23 @@ Offset _along(Offset a, Offset c, Offset b, double t) => a * ((1 - t) * (1 - t))
 /// O céu tem aves agora? (Nem à noite nem com chuva.)
 bool birdsOut(SkyInfo i) => i.rain <= 0 && i.overcast < 0.7 && i.moment != SkyMoment.night;
 
-/// As revoadas de um céu, entre [top] e [bottom].
+/// As revoadas de um céu, entre [top] e [bottom]. [size] menor que 1: passam mais longe.
 class FlockPainter extends CustomPainter {
   final SkyInfo sky;
-  final double top, bottom;
+  final double top, bottom, size;
   final ValueListenable<double> sec;
-  FlockPainter(this.sky, this.top, this.bottom, this.sec) : super(repaint: sec);
+  FlockPainter(this.sky, this.top, this.bottom, this.sec, {this.size = 1}) : super(repaint: sec);
 
   @override
   void paint(Canvas g, Size s) {
     g.save();
     g.clipRect(Offset.zero & s);
-    paintFlocks(g, s, sky, sec.value, top: top, bottom: bottom);
+    paintFlocks(g, s, sky, sec.value, top: top, bottom: bottom, size: size);
     g.restore();
   }
 
   @override
-  bool shouldRepaint(FlockPainter o) => o.sky != sky || o.top != top || o.bottom != bottom;
+  bool shouldRepaint(FlockPainter o) => o.sky != sky || o.top != top || o.bottom != bottom || o.size != size;
 }
 
 const _cycle = 41.0;
@@ -231,7 +231,7 @@ bool _lowSun(SkyInfo i) => i.moment != SkyMoment.day;
 /// Revoadas que cruzam a tela entre [top] e [bottom]: guarás ou garças em V,
 /// depois um bando ligeiro (maritacas de dia, andorinhas quando o sol está
 /// baixo) e, ao longe, uma nuvem de aves sobre a serra.
-void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top, required double bottom}) {
+void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top, required double bottom, double size = 1}) {
   if (!birdsOut(info) || bottom - top < 24) return;
   final w = s.width, h = bottom - top, unit = w / 360;
   // Numa faixa estreita os bandos se achatam, para não subir até o texto.
@@ -245,7 +245,7 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
   const along = 19.0;
   final u = (k + 1.4) / along;
   if (u < 1.10) {
-    final kind = even || _lowSun(info) ? Bird.ibis : Bird.egret, span = 28.0 * unit;
+    final kind = even || _lowSun(info) ? Bird.ibis : Bird.egret, span = 28.0 * unit * size;
     final lead = _veePath(u, w, top, h, even);
     final ahead = _veePath(u + 0.01, w, top, h, even);
     final climb = -math.atan2(ahead.dy - lead.dy, (ahead.dx - lead.dx).abs());
@@ -267,7 +267,7 @@ void paintFlocks(Canvas g, Size s, SkyInfo info, double t, {required double top,
   final v = (k - from) / last;
   if (v > -0.05 && v < 1.08) {
     final kind = info.moment == SkyMoment.day ? Bird.parakeet : Bird.swallow;
-    final n = kind == Bird.parakeet ? 17 : 26, span = (kind == Bird.parakeet ? 12.5 : 10.5) * unit;
+    final n = kind == Bird.parakeet ? 17 : 26, span = (kind == Bird.parakeet ? 12.5 : 10.5) * unit * math.sqrt(size);
     for (var i = 0; i < n; i++) {
       final lag = 0.13 * hash01(i + 11), x = v - lag;
       final a = _swarmPath(x, w, top, h, even), b = _swarmPath(x + 0.008, w, top, h, even);

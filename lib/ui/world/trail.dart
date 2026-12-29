@@ -16,6 +16,19 @@ void paintRange(Canvas g, Size s, double yH, SkyInfo sky) {
   paintPlace(g, sky, 'fundo', Rect.fromLTWH(-150 * k, yH - 160 * k, 750 * k, 172.5 * k));
 }
 
+/// Vitória-régia na água de perto: o centro e a largura, em pontos, e o que ela é.
+enum PadKind {
+  group(Rect.fromLTRB(3, 38, 538, 168)),
+  flower(Rect.fromLTRB(537, 58, 703, 145)),
+  leaf(Rect.fromLTRB(721, 58, 880, 143));
+
+  /// Onde está na imagem (regias_*.webp).
+  final Rect part;
+  const PadKind(this.part);
+}
+
+typedef Pad = ({PadKind kind, double x, double y, double w, bool flip});
+
 /// A trilha do lago vista de lado: placa da entrada, ipês, capivaras, a pontinha
 /// do riacho, as palmeiras da chegada e o mirante. É uma pintura em três faixas
 /// (serra, campo e trilha) que andam em ritmos diferentes.
@@ -65,6 +78,19 @@ abstract final class Trail {
   static void paintFront(Canvas g, SkyInfo sky, double cam, double w) {
     for (final i in _seen(cam, w)) {
       paintPlace(g, sky, 'frente$i', Rect.fromLTWH(i * _piece - _bleed - cam, -20, _piece + 2 * _bleed, 96));
+    }
+  }
+
+  /// Vitórias-régias perto de quem olha, na água que aparece atrás do vidro
+  /// translúcido. Balançam de leve com o lago.
+  static void paintPads(Canvas g, SkyInfo sky, List<Pad> pads, double t) {
+    for (final (i, a) in pads.indexed) {
+      final h = a.w * a.kind.part.height / a.kind.part.width;
+      g.save();
+      g.translate(a.x + 1.3 * math.sin(t * 0.33 + i * 2.1), a.y + 0.8 * math.sin(t * 0.72 + i * 1.7));
+      if (a.flip) g.scale(-1, 1);
+      paintPlace(g, sky, 'regias', Rect.fromCenter(center: Offset.zero, width: a.w, height: h), part: a.kind.part);
+      g.restore();
     }
   }
 

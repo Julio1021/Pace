@@ -6,10 +6,12 @@ import 'core/theme.dart';
 import 'services/recorder.dart';
 import 'state/app_state.dart';
 import 'ui/glass/backdrop.dart';
+import 'ui/glass/glass.dart';
 import 'ui/glass/tilt.dart';
 import 'ui/intro_overlay.dart';
 import 'ui/screens/onboarding_screen.dart';
 import 'ui/shell.dart';
+import 'ui/widgets/finish_picker.dart';
 import 'ui/widgets/guara.dart';
 import 'ui/world/scenery.dart';
 import 'ui/world/sky.dart';
@@ -19,14 +21,19 @@ import 'ui/world/trail_scene.dart';
 class PaceApp extends StatelessWidget {
   const PaceApp({super.key});
 
+  static final _themes = {GlassFinish.clear: buildTheme(GlassTone.clear), GlassFinish.frosted: buildTheme(GlassTone.day)};
+
   @override
   Widget build(BuildContext context) {
+    final finish = context.select<AppState, GlassFinish>((a) => a.finish);
+    Backdrop.clear = finish == GlassFinish.clear;
     return MaterialApp(
       title: 'PACE',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
-      themeMode: ThemeMode.light,
+      theme: _themes[finish],
+      // Quem faz a passagem de um vidro para o outro é o [FinishFade].
+      themeAnimationDuration: Duration.zero,
+      builder: (context, child) => FinishFade(finish: finish, child: child!),
       locale: const Locale('pt', 'BR'),
       supportedLocales: const [Locale('pt', 'BR')],
       localizationsDelegates: const [

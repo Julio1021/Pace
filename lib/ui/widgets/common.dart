@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme.dart';
+import '../glass/glass.dart';
 import '../glass/pieces.dart';
 
 /// Título de seção.
@@ -137,8 +138,36 @@ Future<bool> confirmDialog(
   return r ?? false;
 }
 
+/// Recado de erro de um campo de número, mais abaixo que o normal: a alça do cursor
+/// fica pendurada bem ali.
+Widget? fieldError(BuildContext context, String? text) {
+  if (text == null) return null;
+  final t = Theme.of(context);
+  return Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Text(text, style: t.textTheme.bodySmall?.copyWith(fontSize: 13.5, color: t.colorScheme.error)),
+  );
+}
+
 void showSnack(BuildContext context, String msg) {
+  final p = Pal.of(context);
+  final bar = p.clear
+      // No translúcido o aviso também é uma peça de vidro, sobre a tela desfocada.
+      ? SnackBar(
+          behavior: SnackBarBehavior.floating,
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          padding: EdgeInsets.zero,
+          clipBehavior: Clip.none,
+          shape: const RoundedRectangleBorder(),
+          content: GlassPiece(
+            spec: const GlassSpec(GlassKind.pane, radius: 20, thick: 4, tone: GlassTone.clear, over: true),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 15),
+            child: Text(msg, style: TextStyle(fontSize: 15, height: 1.35, fontWeight: FontWeight.w600, color: p.ink)),
+          ),
+        )
+      : SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating);
   ScaffoldMessenger.of(context)
     ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(msg), behavior: SnackBarBehavior.floating));
+    ..showSnackBar(bar);
 }

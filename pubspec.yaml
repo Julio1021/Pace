@@ -42,9 +42,11 @@ flutter:
   assets:
     - assets/voz/
     - assets/cenas/
+    - assets/vidro/
   shaders:
     - shaders/agua.frag
     - shaders/vidro.frag
+    - shaders/claro.frag
   fonts:
     # Archivo (SIL Open Font License), a mesma letra em três larguras.
     - family: Archivo

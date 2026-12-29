@@ -170,7 +170,7 @@ class _Day extends StatelessWidget {
         child: AspectRatio(
           aspectRatio: 1,
           child: GlassTap(
-            spec: on ? const GlassSpec.gem(PaceColors.vivid, thick: 2.5) : const GlassSpec.blade(),
+            spec: on ? GlassSpec.gem(PaceColors.vivid, thick: 2.5, tone: p.tone) : GlassSpec.blade(tone: p.tone),
             onTap: () {
               HapticFeedback.selectionClick();
               onTap();
@@ -180,7 +180,7 @@ class _Day extends StatelessWidget {
                 padding: const EdgeInsets.all(4),
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text(text, style: TextStyle(fontSize: 13.5, height: 1.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? PaceColors.onVivid : p.muted)),
+                  child: Text(text, style: TextStyle(fontSize: 13.5, height: 1.1, fontWeight: on ? FontWeight.w700 : FontWeight.w600, color: on ? PaceColors.onVivid : (p.clear ? p.ink : p.muted))),
                 ),
               ),
             ),

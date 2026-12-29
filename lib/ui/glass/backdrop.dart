@@ -9,9 +9,11 @@ import 'package:flutter/rendering.dart';
 import 'package:provider/provider.dart';
 
 import '../../state/app_state.dart';
+import '../world/place_scene.dart';
 import '../world/scenery.dart';
 import '../world/sky.dart';
 import '../world/sky_now.dart';
+import 'glass.dart';
 
 /// A paisagem desfocada que fica atrás do vidro. Ela não rola com a lista: cada
 /// peça de vidro pega a cor do ponto por onde está passando.
@@ -26,10 +28,26 @@ class Backdrop extends ChangeNotifier {
   static Backdrop get front => _front ?? hour;
   static Backdrop? _front;
 
+  /// O vidro em uso é o translúcido: as telas guardam também a foto nítida da
+  /// paisagem, que aparece entortada na beirada das peças.
+  static bool get clear => _clear;
+  static bool _clear = false;
+  static set clear(bool v) {
+    if (v == _clear) return;
+    _clear = v;
+    hour._key = null;
+    for (final s in _SceneGlassState._live) {
+      s._soon();
+    }
+  }
+
   /// Cor da grossura do vidro, cor da luz e de que lado ela vem (-1 esquerda,
   /// 1 direita).
   Color edge = const Color(0xFF7FD1B3), sun = const Color(0xFFFFF6D6);
   double side = 0.5;
+
+  /// O escuro do vidro translúcido: a cor funda do lago nesta hora.
+  Color deep = const Color(0xFF061D22);
 
   /// Quanto da tela a imagem cobre, em dp, e onde o canto dela está agora em
   /// relação a [host] (null = à tela).
@@ -39,11 +57,33 @@ class Backdrop extends ChangeNotifier {
   /// Enquanto a desta tela não chega, a da hora; sem nenhuma, vidro branco.
   ui.Image get image => _image ?? (identical(this, hour) ? _blank : hour.image);
   ui.Image? _image;
-  static final ui.Image _blank = () {
+  static ui.Image _flat(Color c) {
     final rec = ui.PictureRecorder();
-    Canvas(rec).drawColor(const Color(0xFFFFFFFF), BlendMode.src);
+    Canvas(rec).drawColor(c, BlendMode.src);
     return rec.endRecording().toImageSync(1, 1);
-  }();
+  }
+
+  static final ui.Image _blank = _flat(const Color(0xFFFFFFFF)), _shade = _flat(const Color(0x8C061D22));
+
+  /// O mesmo para o vidro translúcido: a paisagem desfocada e, ao lado, o véu que
+  /// escurece o que está atrás ([veiled]).
+  ui.Image get veil => _veil ?? (identical(this, hour) ? _shade : hour.veil);
+  ui.Image? _veil;
+
+  /// A paisagem nítida (null = ainda não chegou, ou o vidro é o fosco).
+  ui.Image? get sharp => _clear ? _sharp : null;
+  ui.Image? _sharp;
+
+  void _keep(ui.Image? v) {
+    final old = _sharp;
+    _sharp = v;
+    _later(old);
+  }
+
+  /// O quadro que está sendo montado ainda pode usar a antiga.
+  static void _later(ui.Image? old) {
+    if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+  }
 
   Uint8List? _now, _goal;
   int _rows = 0, _asked = 0, _got = 0;
@@ -52,8 +92,10 @@ class Backdrop extends ChangeNotifier {
   Future<void> _sent = Future.value();
 
   void _tone(SkyInfo sky) {
+    final w = sky.look.water;
     edge = sky.look.glass;
     sun = sky.look.sun;
+    deep = Color.from(alpha: 1, red: w.r * 0.40, green: w.g * 0.40 + 0.01, blue: w.b * 0.40 + 0.02);
     side = ((sky.bodyAt.x - 0.5) * 2).clamp(-1.0, 1.0);
   }
 
@@ -89,20 +131,34 @@ class Backdrop extends ChangeNotifier {
   }
 
   void _send() {
-    final done = Completer<void>(), n = ++_asked;
+    final done = Completer<void>(), n = ++_asked, rows = _rows;
     _sent = done.future;
-    ui.decodeImageFromPixels(milky(_now!, cols, _rows), cols * 2, _rows, ui.PixelFormat.rgba8888, (im) {
+    ui.Image? milk, shade;
+    void both() {
+      final a = milk, b = shade;
+      if (a == null || b == null) return;
       if (_gone || n < _got) {
-        im.dispose(); // uma mais nova já chegou
+        a.dispose(); // uma mais nova já chegou
+        b.dispose();
       } else {
         _got = n;
-        final old = _image;
-        _image = im;
-        // O quadro que está sendo montado ainda pode usar a antiga.
-        if (old != null) WidgetsBinding.instance.addPostFrameCallback((_) => old.dispose());
+        _later(_image);
+        _later(_veil);
+        _image = a;
+        _veil = b;
         notifyListeners();
       }
       done.complete();
+    }
+
+    void open(Uint8List pixels, void Function(ui.Image) then) => ui.decodeImageFromPixels(pixels, cols * 2, rows, ui.PixelFormat.rgba8888, then);
+    open(milky(_now!, cols, rows), (im) {
+      milk = im;
+      both();
+    });
+    open(veiled(_now!, cols, rows, deep), (im) {
+      shade = im;
+      both();
     });
   }
 
@@ -111,13 +167,16 @@ class Backdrop extends ChangeNotifier {
     _gone = true;
     _walk?.cancel();
     if (identical(_front, this)) _front = null;
-    _image?.dispose();
-    _image = null; // uma folha ainda aberta passa a ver vidro branco
+    for (final im in [_image, _veil, _sharp]) {
+      im?.dispose();
+    }
+    _image = _veil = _sharp = null; // uma folha ainda aberta passa a ver o vidro da hora
     super.dispose();
   }
 
   /// Nos testes as trocas são imediatas e as fotos, pedidas por [refresh].
   static final _testing = Platform.environment.containsKey('FLUTTER_TEST');
+  static bool get testing => _testing;
 
   /// Fotografa de novo os cenários que estão na tela e espera tudo chegar. Nos
   /// testes o tempo é de mentira: o que foi pedido durante um quadro não chega
@@ -129,29 +188,143 @@ class Backdrop extends ChangeNotifier {
       await s._snap(force: true);
       await s._back._sent;
     }
-    if (hour._now != null) {
-      hour._send();
-      await hour._sent;
+    for (final h in HourBackdrop._live.toList()) {
+      if (h._now == null) continue;
+      await h._take?.call();
+      h._send();
+      await h._sent;
     }
   }
 }
 
-/// Paisagem da hora, feita só com as cores dela: céu, serra, mata e lago.
+/// Paisagem da hora, atrás das páginas. No vidro fosco bastam as cores dela: céu,
+/// serra, mata e lago. No translúcido é o lago de verdade, pintado uma vez só, com
+/// uma folga em volta da tela: assim as páginas abrem na hora, já com ele no lugar.
 class HourBackdrop extends Backdrop {
   Object? _key;
 
+  /// Folga em volta da tela, e quanto a foto anda nela quando o celular inclina.
+  static const slack = 10.0;
+  static Offset get sway => Offset(Glass.tilt.value.dx * -8, Glass.tilt.value.dy * -6);
+
+  /// Onde fica o horizonte, em partes da altura da foto.
+  static const horizon = 0.362;
+
+  /// A foto e, para as ondas, onde nela há água.
+  ui.Image? get photo => sharp;
+  ui.Image? get waves => _waves;
+  ui.Image? _waves;
+
+  /// O céu da foto.
+  SkyInfo? sky;
+
+  /// Qual foto é: muda quando a hora ou o tempo mudam.
+  int get turn => _turn;
+  int _turn = 0;
+  Future<void> Function()? _take;
+
+  /// Hora fixa, no lugar da de agora (a do treino que está na tela).
+  final SkyInfo? fixed;
+  HourBackdrop([this.fixed]);
+  static final _live = <HourBackdrop>{};
+
+  @override
+  Offset at(RenderObject? host) => Backdrop._clear ? sway - const Offset(slack, slack) : Offset.zero;
+
   /// Acerta a paisagem com a hora de agora; só refaz quando algo muda.
   void sync(BuildContext context) {
-    final sky = skyNow(context.read<AppState>(), DateTime.now()).sky;
-    final screen = MediaQuery.sizeOf(context);
-    final key = (sky.now.millisecondsSinceEpoch ~/ 300000, sky.moment, sky.weather?.kind, screen);
+    final now = fixed ?? skyNow(context.read<AppState>(), DateTime.now()).sky;
+    final screen = MediaQuery.sizeOf(context), dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 2.75);
+    final key = (now.now.millisecondsSinceEpoch ~/ 300000, now.moment, now.weather?.kind, screen, Backdrop._clear);
     if (key == _key || screen.isEmpty) return;
+    _live.add(this);
+    sky = now;
+    _tone(now);
+    void colours(Size size) {
+      area = size;
+      final rows = math.max(8, (Backdrop.cols * size.height / size.width).round());
+      _show(hourScene(now, rows), rows);
+    }
+
+    if (!Backdrop._clear) {
+      _key = key;
+      _take = null;
+      _keep(null);
+      return colours(screen);
+    }
+    final size = Size(screen.width + 2 * slack, screen.height + 2 * slack), top = MediaQuery.viewPaddingOf(context).top + slack;
+    // Até a foto ficar pronta, as cores da hora.
+    if (_now == null) colours(size);
+    // Durante um treino as paisagens ficam fechadas, e a foto de antes serve.
+    if (Scenery.instance.resting) return;
     _key = key;
-    _tone(sky);
-    area = screen;
-    final rows = math.max(8, (Backdrop.cols * screen.height / screen.width).round());
-    _show(hourScene(sky, rows), rows);
+    _take = () => _shoot(key, now, size, dpr, top);
+    if (!Backdrop._testing) unawaited(_take!());
   }
+
+  Future<void> _shoot(Object key, SkyInfo now, Size size, double dpr, double top) async {
+    const place = Place.lake;
+    final s = Scenery.instance;
+    s
+      ..warmUp()
+      ..want([...scenesFor(now, [place.image]), '${place.image}_mapa']);
+    await s.settle();
+    if (_gone || key != _key) return;
+    final yH = size.height * horizon;
+    Future<ui.Image> paint(double k, void Function(Canvas g) draw) async {
+      final rec = ui.PictureRecorder();
+      draw(Canvas(rec)..scale(k));
+      final pic = rec.endRecording();
+      final im = await pic.toImage((size.width * k).ceil(), (size.height * k).ceil());
+      pic.dispose();
+      return im;
+    }
+
+    try {
+      final full = await paint(dpr, (g) => paintPlaceStill(g, size, now, place, horizon: yH, clear: top + 52));
+      final waves = await paint(0.75, (g) => paintPlaceWater(g, size, place, horizon: yH));
+      final rows = math.max(8, (Backdrop.cols * size.height / size.width).round());
+      final data = await _small(full, Backdrop.cols, rows);
+      if (_gone || key != _key || data == null) {
+        full.dispose();
+        waves.dispose();
+        return;
+      }
+      _keep(full);
+      Backdrop._later(_waves);
+      _waves = waves;
+      _turn++;
+      area = size;
+      _show(soften(data, Backdrop.cols, rows, 3), rows);
+      notifyListeners();
+    } catch (e) {
+      if (kDebugMode) debugPrint('paisagem: $e'); // fica a anterior
+    }
+  }
+
+  @override
+  void dispose() {
+    _live.remove(this);
+    _waves?.dispose();
+    _waves = null;
+    super.dispose();
+  }
+}
+
+/// [im] reduzida a [w] × [h] pontos.
+Future<Uint8List?> _small(ui.Image im, int w, int h) async {
+  final rec = ui.PictureRecorder();
+  Canvas(rec).drawImageRect(
+    im,
+    Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()),
+    Rect.fromLTWH(0, 0, w.toDouble(), h.toDouble()),
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+  final pic = rec.endRecording(), out = await pic.toImage(w, h);
+  pic.dispose();
+  final data = await out.toByteData();
+  out.dispose();
+  return data?.buffer.asUint8List();
 }
 
 /// As cores da hora de cima a baixo, em [Backdrop.cols] × [rows] pontos (RGBA).
@@ -242,6 +415,38 @@ Uint8List milky(Uint8List src, int w, int h) {
   return out;
 }
 
+/// A paisagem e, ao lado, o véu do vidro translúcido: o escuro da hora ([deep]), com
+/// a força que a letra branca precisa ali. Onde a paisagem já é escura ele quase
+/// some; onde ela é clara, escurece até o texto mais apagado do app ter contraste de
+/// 4,5 por 1. Já vem multiplicado pelo alfa.
+Uint8List veiled(Uint8List src, int w, int h, Color deep) {
+  const most = 0.356, least = 0.16;
+  final out = Uint8List(w * 2 * h * 4);
+  int byte(double v) => (v * 255).round().clamp(0, 255);
+  // Claridade como o olho vê, na mesma escala das cores.
+  double seen(double r, double g, double b) => math.pow(0.2126 * _pow22[byte(r)] + 0.7152 * _pow22[byte(g)] + 0.0722 * _pow22[byte(b)], 1 / 2.2).toDouble();
+  final low = 0.82 * seen(deep.r, deep.g, deep.b);
+  for (var y = 0; y < h; y++) {
+    for (var x = 0; x < w; x++) {
+      final i = (y * w + x) * 4, o = (y * 2 * w + x) * 4, m = o + w * 4;
+      final r = src[i] / 255, g = src[i + 1] / 255, b = src[i + 2] / 255;
+      final light = seen(r, g, b), a = ((light - most) / math.max(light * 0.92 - low, 0.05)).clamp(least, 0.88);
+      out[o] = src[i];
+      out[o + 1] = src[i + 1];
+      out[o + 2] = src[i + 2];
+      out[o + 3] = 255;
+      // O véu guarda um pouco da cor do que cobre.
+      out[m] = byte((deep.r * 0.82 + r * 0.08) * a);
+      out[m + 1] = byte((deep.g * 0.82 + g * 0.08) * a);
+      out[m + 2] = byte((deep.b * 0.82 + b * 0.08) * a);
+      out[m + 3] = byte(a);
+    }
+  }
+  return out;
+}
+
+final _pow22 = Float64List.fromList([for (var i = 0; i < 256; i++) math.pow(i / 255, 2.2).toDouble()]);
+
 /// Desfoca de leve e por igual: três médias seguidas em cada direção.
 Uint8List soften(Uint8List src, int w, int h, int radius) {
   var a = Float32List(w * h * 3), b = Float32List(w * h * 3);
@@ -326,7 +531,7 @@ class _SceneBackdrop extends Backdrop {
   }
 
   RenderRepaintBoundary? get box {
-    final o = scene.currentContext?.findRenderObject();
+    final c = scene.currentContext, o = c != null && c.mounted ? c.findRenderObject() : null;
     return o is RenderRepaintBoundary && o.attached && o.hasSize && !o.size.isEmpty ? o : null;
   }
 
@@ -359,7 +564,7 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
 
   /// As primeiras fotos vêm logo (a paisagem está chegando e a câmera anda);
   /// depois, só para acompanhar a hora e as nuvens.
-  static const _waits = [60, 480, 900, 1500, 2600];
+  static const _waits = [60, 480, 900, 1500, 2600, 5000, 9000];
 
   @override
   void initState() {
@@ -424,6 +629,17 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
     try {
       const w = Backdrop.cols;
       final size = scene.size, screen = MediaQuery.sizeOf(context), sky = widget.sky;
+      if (Backdrop._clear) {
+        // Translúcido: o cenário vai até o pé da tela, e a foto guarda os detalhes.
+        final shot = await scene.toImage(pixelRatio: 400 / size.width), rows = math.max(8, (w * size.height / size.width).round());
+        final data = await _small(shot, w, rows);
+        if (data == null || !mounted || !Backdrop._clear) return shot.dispose();
+        _back
+          ..area = size
+          .._keep(shot)
+          .._show(soften(data, w, rows, 3), rows);
+        return;
+      }
       final shot = await scene.toImage(pixelRatio: w / size.width);
       final sw = shot.width, sh = shot.height;
       final data = await shot.toByteData();
@@ -444,6 +660,7 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
         }
       }
       _back
+        .._keep(null)
         ..area = Size(size.width, rows * size.width / w)
         .._show(soften(rgba, w, rows, 3), rows);
     } catch (e) {

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -35,23 +37,26 @@ ButtonStyle gemStyle(Color color, {Color ink = PaceColors.onVivid}) => ButtonSty
     );
 
 /// Fundos dos botões do tema.
-ButtonLayerBuilder gemBack(Color color, {bool night = false}) => (context, states, child) => _ButtonBack(states: states, color: color, night: night, child: child);
-ButtonLayerBuilder bladeBack({bool night = false}) => (context, states, child) => _ButtonBack(states: states, night: night, child: child);
+ButtonLayerBuilder gemBack(Color color, {GlassTone? tone}) => (context, states, child) => _ButtonBack(states: states, color: color, tone: tone ?? _loose(context), child: child);
+ButtonLayerBuilder bladeBack({GlassTone tone = GlassTone.day}) => (context, states, child) => _ButtonBack(states: states, tone: tone, child: child);
+
+/// Botões de cor própria: iguais no fosco e na noite.
+GlassTone _loose(BuildContext context) => Pal.of(context).clear ? GlassTone.clear : GlassTone.day;
 
 class _ButtonBack extends StatelessWidget {
   final Set<WidgetState> states;
 
   /// Cor da peça cheia; null = lâmina clara.
   final Color? color;
-  final bool night;
+  final GlassTone tone;
   final Widget? child;
-  const _ButtonBack({required this.states, this.color, required this.night, this.child});
+  const _ButtonBack({required this.states, this.color, required this.tone, this.child});
 
   @override
   Widget build(BuildContext context) {
-    if (states.contains(WidgetState.disabled)) return DecoratedBox(decoration: GlassDeco(GlassSpec.well(night: night)), child: child);
+    if (states.contains(WidgetState.disabled)) return DecoratedBox(decoration: GlassDeco(GlassSpec.well(tone: tone)), child: child);
     final down = states.contains(WidgetState.pressed), focus = states.contains(WidgetState.focused);
-    final c = color, spec = c == null ? GlassSpec.blade(thick: 3, night: night) : GlassSpec.gem(c, thick: 3.5, night: night);
+    final c = color, spec = c == null ? GlassSpec.blade(thick: 3, tone: tone) : GlassSpec.gem(c, thick: 3.5, tone: tone);
     return TweenAnimationBuilder<double>(
       tween: Tween(end: down ? 1 : 0),
       duration: Duration(milliseconds: motionOn(context) ? (down ? 80 : 260) : 0),
@@ -65,7 +70,7 @@ class _ButtonBack extends StatelessWidget {
             decoration: GlassDeco(spec.press(by)),
             child: DecoratedBox(
               position: DecorationPosition.foreground,
-              decoration: ShapeDecoration(shape: StadiumBorder(side: focus ? BorderSide(color: night ? Colors.white : PaceColors.ink, width: 2) : BorderSide.none)),
+              decoration: ShapeDecoration(shape: StadiumBorder(side: focus ? BorderSide(color: tone == GlassTone.day ? PaceColors.ink : Colors.white, width: 2) : BorderSide.none)),
               child: child,
             ),
           ),
@@ -110,11 +115,11 @@ class RoundGlass extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final spec = GlassSpec.blade(thick: 3, night: p.dark), by = down ? 2.4 : 0.0;
+    final spec = GlassSpec.blade(thick: 3, tone: p.tone), by = down ? 2.4 : 0.0;
     return Transform.translate(
       offset: Offset(0, by),
       child: DecoratedBox(
-        decoration: GlassDeco(on ? spec.press(by) : GlassSpec.well(night: p.dark)),
+        decoration: GlassDeco(on ? spec.press(by) : GlassSpec.well(tone: p.tone)),
         child: SizedBox.square(dimension: size, child: Icon(icon, size: size * 0.48, color: on ? p.mintText : p.muted.withValues(alpha: 0.5))),
       ),
     );
@@ -153,7 +158,7 @@ class GlassSwitch extends StatelessWidget {
               tween: Tween(end: value ? 1 : 0),
               duration: Duration(milliseconds: motionOn(context) ? 260 : 0),
               curve: Curves.easeOutCubic,
-              builder: (context, v, _) => CustomPaint(size: const Size(54, 32), painter: _SwitchPainter(v, p.dark)),
+              builder: (context, v, _) => CustomPaint(size: const Size(54, 32), painter: _SwitchPainter(v, p.tone)),
             ),
           ),
         ),
@@ -164,8 +169,8 @@ class GlassSwitch extends StatelessWidget {
 
 class _SwitchPainter extends CustomPainter {
   final double v;
-  final bool night;
-  _SwitchPainter(this.v, this.night) : super(repaint: Glass.ready);
+  final GlassTone tone;
+  _SwitchPainter(this.v, this.tone) : super(repaint: Glass.ready);
 
   @override
   void paint(Canvas g, Size s) {
@@ -173,19 +178,19 @@ class _SwitchPainter extends CustomPainter {
     if (v > 0) {
       g.save();
       g.clipRRect(RRect.fromRectAndRadius(Offset.zero & s, Radius.circular(s.height / 2)));
-      Glass.paint(g, s, GlassSpec.gem(night ? PaceColors.mintBright : const Color(0xFF14C790), thick: 0, power: 0, cover: v, night: night));
+      Glass.paint(g, s, GlassSpec.gem(tone == GlassTone.night ? PaceColors.mintBright : const Color(0xFF14C790), thick: 0, power: 0, cover: v, tone: tone));
       g.restore();
     }
-    Glass.paint(g, s, GlassSpec.well(night: night, tint: const Color(0xFF51645D).withValues(alpha: 0.2 * (1 - v))));
+    Glass.paint(g, s, GlassSpec.well(tone: tone, tint: const Color(0xFF51645D).withValues(alpha: 0.2 * (1 - v))));
     const d = 25.0;
     g.save();
     g.translate(3.5 + (s.width - 7 - d) * v, (s.height - d) / 2 - 1);
-    Glass.paint(g, const Size.square(d), const GlassSpec.blade(thick: 2));
+    Glass.paint(g, const Size.square(d), tone == GlassTone.clear ? const GlassSpec.blade(thick: 2, tone: GlassTone.clear, tint: Color(0xF2FFFFFF)) : const GlassSpec.blade(thick: 2));
     g.restore();
   }
 
   @override
-  bool shouldRepaint(_SwitchPainter o) => o.v != v || o.night != night;
+  bool shouldRepaint(_SwitchPainter o) => o.v != v || o.tone != tone;
 }
 
 // ---------------------------------------------------------------------------
@@ -214,7 +219,7 @@ class GemIcon extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
         child: DecoratedBox(
-          decoration: GlassDeco(GlassSpec.gem(color, radius: size * (round ? 0.5 : 0.32), thick: size < 32 ? 2 : 2.5, power: 0.8, night: Pal.of(context).dark)),
+          decoration: GlassDeco(GlassSpec.gem(color, radius: size * (round ? 0.5 : 0.32), thick: size < 32 ? 2 : 2.5, power: 0.8, tone: Pal.of(context).tone)),
           child: SizedBox.square(
             dimension: size,
             child: Icon(icon, size: size * (round ? 0.66 : 0.56), color: Colors.white, shadows: [Shadow(color: Color.lerp(color, Colors.black, 0.45)!.withValues(alpha: 0.55), offset: const Offset(0, 1), blurRadius: 2)]),
@@ -234,9 +239,9 @@ class CheckGem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final night = Pal.of(context).dark, c = hint;
+    final tone = Pal.of(context).tone, c = hint;
     return DecoratedBox(
-      decoration: GlassDeco(on ? GlassSpec.gem(PaceColors.vivid, thick: 2, power: 0.7, night: night) : GlassSpec.well(night: night, tint: c?.withValues(alpha: 0.18))),
+      decoration: GlassDeco(on ? GlassSpec.gem(PaceColors.vivid, thick: 2, power: 0.7, tone: tone) : GlassSpec.well(tone: tone, tint: c?.withValues(alpha: 0.18))),
       child: SizedBox.square(
         dimension: size,
         child: on
@@ -262,9 +267,9 @@ class Gel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final night = Pal.of(context).dark, c = color;
+    final tone = Pal.of(context).tone, c = color;
     return DecoratedBox(
-      decoration: GlassDeco(c == null ? GlassSpec.well(radius: radius, night: night) : GlassSpec.gem(c, radius: radius, thick: 0, power: 0.35, night: night)),
+      decoration: GlassDeco(c == null ? GlassSpec.well(radius: radius, tone: tone) : GlassSpec.gem(c, radius: radius, thick: 0, power: 0.35, tone: tone)),
       child: child ?? const SizedBox.expand(),
     );
   }
@@ -283,15 +288,16 @@ class Groove extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = Pal.of(context);
-    final paint = CustomPaint(painter: _GroovePainter(p.dark, upright, 1 / MediaQuery.devicePixelRatioOf(context)));
+    final paint = CustomPaint(painter: _GroovePainter(p.tone, upright, 1 / MediaQuery.devicePixelRatioOf(context)));
     return upright ? SizedBox(width: height, child: paint) : Padding(padding: EdgeInsets.symmetric(horizontal: indent), child: SizedBox(height: height, width: double.infinity, child: paint));
   }
 }
 
 class _GroovePainter extends CustomPainter {
-  final bool night, upright;
+  final GlassTone tone;
+  final bool upright;
   final double px;
-  _GroovePainter(this.night, this.upright, this.px);
+  _GroovePainter(this.tone, this.upright, this.px);
 
   @override
   void paint(Canvas g, Size s) {
@@ -301,12 +307,17 @@ class _GroovePainter extends CustomPainter {
       g.drawRect(upright ? Rect.fromLTWH(m - w / 2, 0, w, s.height) : Rect.fromLTWH(0, m - w / 2, s.width, w), Paint()..color = c);
     }
 
-    line(-w / 2, night ? const Color(0x4D000000) : const Color(0x240B3A2C));
-    line(w / 2, night ? const Color(0x1FFFFFFF) : const Color(0xB3FFFFFF));
+    final (dark, light) = switch (tone) {
+      GlassTone.day => (const Color(0x240B3A2C), const Color(0xB3FFFFFF)),
+      GlassTone.clear => (const Color(0x33000A0D), const Color(0x38FFFFFF)),
+      _ => (const Color(0x4D000000), const Color(0x1FFFFFFF)),
+    };
+    line(-w / 2, dark);
+    line(w / 2, light);
   }
 
   @override
-  bool shouldRepaint(_GroovePainter o) => o.night != night || o.upright != upright || o.px != px;
+  bool shouldRepaint(_GroovePainter o) => o.tone != tone || o.upright != upright || o.px != px;
 }
 
 // ---------------------------------------------------------------------------
@@ -337,7 +348,7 @@ class GlassDialog extends StatelessWidget {
         over: true,
         rest: Alignment.center,
         child: GlassPiece(
-          spec: GlassSpec(GlassKind.pane, radius: Radii.sheet, thick: 5, bevel: 8, power: 1.5, night: p.dark),
+          spec: GlassSpec(GlassKind.pane, radius: Radii.sheet, thick: 5, bevel: 8, power: 1.5, tone: p.tone, over: true),
           padding: const EdgeInsets.fromLTRB(24, 24, 24, 18),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -413,14 +424,42 @@ class _FadeEdgesState extends State<FadeEdges> {
             if (n.depth == 0) _read(n.metrics);
             return false;
           },
-          child: Stack(
-            fit: StackFit.passthrough,
-            children: [
-              widget.child,
-              Positioned(top: 0, left: 0, right: 0, child: GlassMist(solid: 0, fade: 14, on: _above)),
-              Positioned(bottom: 0, left: 0, right: 0, child: GlassMist(solid: 2, fade: 16, up: true, on: _below)),
-            ],
+          child: Pal.of(context).clear
+              // Atrás do vidro translúcido não há uma cor só para cobrir as beiradas: é o
+              // próprio conteúdo que se apaga.
+              ? _Fading(on: _above, height: 16, child: _Fading(on: _below, height: 20, up: true, child: widget.child))
+              : Stack(
+                  fit: StackFit.passthrough,
+                  children: [
+                    widget.child,
+                    Positioned(top: 0, left: 0, right: 0, child: GlassMist(solid: 0, fade: 14, on: _above)),
+                    Positioned(bottom: 0, left: 0, right: 0, child: GlassMist(solid: 2, fade: 16, up: true, on: _below)),
+                  ],
+                ),
+        ),
+      );
+}
+
+/// Apaga o conteúdo numa beirada, aos poucos.
+class _Fading extends StatelessWidget {
+  final bool on, up;
+  final double height;
+  final Widget child;
+  const _Fading({required this.on, required this.height, required this.child, this.up = false});
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: on ? 1 : 0),
+        duration: Duration(milliseconds: motionOn(context) ? 180 : 0),
+        child: child,
+        builder: (context, v, child) => ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (r) => ui.Gradient.linear(
+            up ? r.bottomLeft : r.topLeft,
+            up ? r.bottomLeft - Offset(0, height) : r.topLeft + Offset(0, height),
+            [Colors.white.withValues(alpha: 1 - v), Colors.white],
           ),
+          child: child,
         ),
       );
 }

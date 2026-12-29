@@ -138,10 +138,16 @@ class _MedalRailState extends State<MedalRail> with SingleTickerProviderStateMix
         ),
         Container(
           height: _bar,
-          decoration: BoxDecoration(
-            color: p.ink,
-            border: Border(top: BorderSide(color: p.ink, width: 1.5), bottom: const BorderSide(color: Color(0xFF3E5A50), width: 1.2)),
-          ),
+          decoration: p.clear
+              // Um tubo de vidro claro, com a luz no alto.
+              ? const BoxDecoration(
+                  gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xF2F4FFFC), Color(0xA68FB9B4)]),
+                  border: Border(bottom: BorderSide(color: Color(0x73001216), width: 1.2)),
+                )
+              : BoxDecoration(
+                  color: p.ink,
+                  border: Border(top: BorderSide(color: p.ink, width: 1.5), bottom: const BorderSide(color: Color(0xFF3E5A50), width: 1.2)),
+                ),
         ),
         SizedBox(
           height: medalH + 8 + 36 * k + 19 * k,
