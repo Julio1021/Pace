@@ -137,6 +137,6 @@ void main() {
     await tester.pump(const Duration(milliseconds: 900));
     await tester.pump();
     expect(layers(), 1);
-    expect(seen, Greens.lime.vivid);
+    expect(seen, const Pal(GlassTone.day, Greens.lime).chosen);
   });
 }
