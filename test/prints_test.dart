@@ -851,6 +851,7 @@ void main() {
   // para conferir o contraste.
   testWidgets('70 celular compacto', (tester) async {
     final env = await _makeEnv(tester, years: true);
+    _allowLocation(tester);
     addTearDown(tester.view.reset);
     tester.view
       ..padding = const FakeViewPadding(top: 60, bottom: 96)
