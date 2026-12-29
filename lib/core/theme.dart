@@ -94,8 +94,8 @@ class Greens {
   /// A pedra verde dos menus.
   final Color leaf;
 
-  /// Do mais lento ao mais rápido.
-  final List<Color> ramp;
+  /// Do mais lento ao mais rápido: sobre o escuro e, em [rampDay], sobre o papel.
+  final List<Color> ramp, rampDay;
 
   const Greens._({
     required this.accent,
@@ -130,6 +130,7 @@ class Greens {
     required this.level,
     required this.leaf,
     required this.ramp,
+    required this.rampDay,
   });
 
   static Greens of(Accent a) => a == Accent.lime ? lime : mint;
@@ -167,6 +168,7 @@ class Greens {
     level: Color(0xFF86DBBE),
     leaf: Color(0xFF12B07F),
     ramp: [Color(0xFFFF8A3D), Color(0xFFFFC46B), Color(0xFF8FE3BE), Color(0xFF24CE9A), Color(0xFF0EA377)],
+    rampDay: [Color(0xFFFF8A3D), Color(0xFFFFC46B), Color(0xFF8FE3BE), Color(0xFF24CE9A), Color(0xFF0EA377)],
   );
 
   static const lime = Greens._(
@@ -179,10 +181,10 @@ class Greens {
     pale: (0xFFC3E29A, 0xFF416B20, 0xFF7FAB5E),
     bar: (0xFF559B1B, 0xFF89CB3A, 0xFFB9FC5B),
     chosen: (0xFF9EE82E, 0xFFB4FF52, 0xFFA4FC29),
-    gel: (0xFF7CC621, 0xFF8CDB24, 0xFF8CDB24),
+    gel: (0xFF84CC1F, 0xFF8CDB24, 0xFF8CDB24),
     gelPale: (0xFFC9E898, 0xFFC9E898, 0xFFC9E898),
     onGel: (0xFF10201C, 0xFF07140F, 0xFF07140F),
-    track: (0xFF87D01F, 0xFFB4FF52, 0xFF93E626),
+    track: (0xFF8FDC22, 0xFFB4FF52, 0xFF9EFF3C),
     vivid: Color(0xFFA4FC29),
     bright: Color(0xFFB4FF52),
     ring: Color(0xFF7FCF1F),
@@ -195,13 +197,14 @@ class Greens {
     low: Color(0xFF6CB125),
     band: Color(0xFFA4EC33),
     onBand: PaceColors.ink,
-    peak: (Color(0xFFBFFA54), Color(0xFF3C821D)),
-    ridge: (Color(0xFFBFFA54), Color(0xFF499220)),
-    ground: Color(0xFF286213),
+    peak: (Color(0xFFBFFA54), Color(0xFF52A01B)),
+    ridge: (Color(0xFFBFFA54), Color(0xFF62AF1D)),
+    ground: Color(0xFF3B7A17),
     wash: Color(0xFFDAF1B2),
     level: Color(0xFFBDEA78),
     leaf: Color(0xFF5BAB27),
-    ramp: [Color(0xFFFF8A3D), Color(0xFFFFC04D), Color(0xFFD6E255), Color(0xFFA6E22B), Color(0xFF4F9E0B)],
+    ramp: [Color(0xFFFF8A3D), Color(0xFFFFC04D), Color(0xFFDDE85A), Color(0xFFA9EA2C), Color(0xFF58B818)],
+    rampDay: [Color(0xFFF0762A), Color(0xFFEDA52B), Color(0xFFB9C42E), Color(0xFF82BE1F), Color(0xFF3C8412)],
   );
 }
 
@@ -286,6 +289,9 @@ class Pal {
 
   /// Chave ligada.
   Color get track => _t(greens.track);
+
+  /// Cor do ritmo, do mais lento ao mais rápido.
+  List<Color> get ramp => tone == GlassTone.day ? greens.rampDay : greens.ramp;
 
   /// "Você, agora" em desenho e em texto.
   Color get you => _c(0xFFF0690F, 0xFFFF9C55, 0xFFFF9C55);

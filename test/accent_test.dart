@@ -48,16 +48,16 @@ void main() {
   });
 
   test('do lento ao rápido, o laranja nunca se confunde com o verde', () {
-    for (final g in const [Greens.mint, Greens.lime]) {
-      double hue(Color c) => HSVColor.fromColor(c).hue;
-      final h = [for (final c in g.ramp) hue(c)];
+    double hue(Color c) => HSVColor.fromColor(c).hue;
+    for (final ramp in [for (final g in const [Greens.mint, Greens.lime]) ...[g.ramp, g.rampDay]]) {
+      final h = [for (final c in ramp) hue(c)];
       expect(h.first, lessThan(40));
       expect(h.last - h.first, greaterThan(60));
       for (var i = 1; i < h.length - 1; i++) {
         expect(h[i], greaterThan(h[i - 1]));
       }
       // A ponta rápida é bem mais escura que a do meio: dá para ver sem distinguir a cor.
-      expect(g.ramp.last.computeLuminance(), lessThan(g.ramp[2].computeLuminance() * 0.6));
+      expect(ramp.last.computeLuminance(), lessThan(ramp[2].computeLuminance() * 0.6));
     }
   });
 

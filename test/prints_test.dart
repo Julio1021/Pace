@@ -1245,7 +1245,7 @@ void main() {
     await tester.pumpWidget(ListenableBuilder(listenable: env.app, builder: (_, __) => _wrap(env, const HomeShell(), still: false, change: true)));
     await _settle(tester);
     await _tab(tester, 'Perfil');
-    await tester.ensureVisible(find.text('Verde-limão'));
+    await tester.runAsync(() => Scrollable.ensureVisible(tester.element(find.text('Verde-limão')), alignment: 0.42));
     await _settle(tester);
     await shot('a-menta');
     await tester.runAsync(() async => tester.tap(find.text('Verde-limão')));
@@ -1263,6 +1263,8 @@ void main() {
     await _tab(tester, 'Início');
     await shot('e-inicio');
     await _tab(tester, 'Perfil');
+    await tester.runAsync(() => Scrollable.ensureVisible(tester.element(find.text('Verde-limão')), alignment: 0.42));
+    await _settle(tester);
     await tester.runAsync(() async => tester.tap(find.text('Verde-limão')));
     expect(env.app.accent, Accent.mint);
     await tester.pump(const Duration(seconds: 1));

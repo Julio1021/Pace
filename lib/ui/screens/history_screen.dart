@@ -495,7 +495,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     Color tone(Activity a) {
       final v = a.paceSecPerKm;
       if (a.isBike || v == null || slow - fast < 1) return p.greens.deep;
-      return effortColor(((slow - v) / (slow - fast)).clamp(0.0, 1.0), p.greens.ramp);
+      return effortColor(((slow - v) / (slow - fast)).clamp(0.0, 1.0), p.ramp);
     }
 
     final groups = <({int year, List<Activity> items})>[];
@@ -515,7 +515,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                 child: Container(
                   height: 8,
                   margin: const EdgeInsets.symmetric(horizontal: 10),
-                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: LinearGradient(colors: p.greens.ramp)),
+                  decoration: BoxDecoration(borderRadius: BorderRadius.circular(4), gradient: LinearGradient(colors: p.ramp)),
                 ),
               ),
               Text('mais rápido', style: TextStyle(fontSize: 13.5, color: p.muted)),

@@ -13,7 +13,7 @@ import '../widgets/pace_ui.dart';
 import 'guara_rig.dart';
 import 'noise.dart';
 
-/// Cor do ritmo, de 0 (o mais lento) a 1 (o mais rápido), na escala [Greens.ramp].
+/// Cor do ritmo, de 0 (o mais lento) a 1 (o mais rápido), na escala [Pal.ramp].
 Color effortColor(double t, List<Color> ramp) {
   final x = t.clamp(0.0, 1.0) * (ramp.length - 1);
   final i = math.min(x.floor(), ramp.length - 2);
