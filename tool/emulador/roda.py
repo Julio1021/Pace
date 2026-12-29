@@ -1046,9 +1046,25 @@ class Cena:
         time.sleep(3)
         api("/lento", x=1)
         self.ok("dois toques: voltou ao mesmo verde", self.situ()["verde"] == "limao")
-        self.foto("2-fosco")
-        api("/vidro", qual="translucido")
-        time.sleep(2)
+
+        def clara():
+            """Quanto da tela é papel claro (o fosco), de 0 a 1."""
+            t = crua()[16:]
+            passo = 4 * 997
+            c = [t[i] > 200 and t[i + 1] > 200 and t[i + 2] > 190 for i in range(0, len(t) - 4, passo)]
+            return sum(c) / max(1, len(c))
+
+        # A tela de antes tem de sair de cima da nova, sempre.
+        tempos = []
+        for qual in ("fosco", "translucido", "fosco", "translucido"):
+            api("/vidro", qual=qual)
+            fosco = qual == "fosco"
+            n = self.ate(lambda: (clara() > 0.35) == fosco, 40, passo=0.3)
+            tempos.append((qual, n))
+            time.sleep(1.5)
+            self.ok(f"a troca para o {qual} terminou", n is not None and (clara() > 0.35) == fosco, f"em {n} s")
+            self.foto("2-" + qual)
+        self.mede("trocas_do_vidro", tempos)
         for aba in ("Início", "Histórico", "Evolução"):
             self.toca_parte(aba)
             time.sleep(3)
