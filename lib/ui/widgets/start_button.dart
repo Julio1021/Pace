@@ -43,6 +43,7 @@ class _StartButtonState extends State<StartButton> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    final tone = Pal.of(context).tone;
     return Semantics(
       button: true,
       label: widget.semantics,
