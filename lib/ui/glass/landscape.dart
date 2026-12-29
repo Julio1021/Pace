@@ -173,11 +173,13 @@ class _Near extends StatefulWidget {
 class _NearState extends State<_Near> {
   late final ui.Image _photo = widget.back.photo!.clone();
   late final ui.Image? _waves = widget.back.waves?.clone();
+  final _water = _Water();
 
   @override
   void dispose() {
     _photo.dispose();
     _waves?.dispose();
+    _water.dispose();
     super.dispose();
   }
 
@@ -196,7 +198,7 @@ class _NearState extends State<_Near> {
                 builder: (context, sec) => Stack(
                   fit: StackFit.expand,
                   children: [
-                    if (waves != null) RepaintBoundary(child: CustomPaint(painter: _WavePainter(_photo, waves, sky, horizon, sec))),
+                    if (waves != null) RepaintBoundary(child: CustomPaint(painter: _WavePainter(_photo, waves, sky, horizon, sec, _water, MediaQuery.devicePixelRatioOf(context)))),
                     RepaintBoundary(child: CustomPaint(painter: FlockPainter(sky, horizon * 0.56, horizon - 22, sec, size: 0.6))),
                   ],
                 ),
@@ -219,19 +221,49 @@ class _PhotoPainter extends CustomPainter {
   bool shouldRepaint(_PhotoPainter o) => o.photo != photo;
 }
 
+/// O último quadro do lago, numa imagem: enquanto a lista rola as ondas estão paradas, e
+/// não é preciso refazer a conta delas.
+class _Water {
+  ui.Image? image;
+  Object? key;
+
+  void dispose() {
+    image?.dispose();
+    image = null;
+  }
+}
+
 class _WavePainter extends CustomPainter {
   final ui.Image photo, waves;
   final SkyInfo sky;
-  final double horizon;
+  final double horizon, dpr;
   final ValueListenable<double> sec;
-  _WavePainter(this.photo, this.waves, this.sky, this.horizon, this.sec) : super(repaint: sec);
+  final _Water last;
+  _WavePainter(this.photo, this.waves, this.sky, this.horizon, this.sec, this.last, this.dpr) : super(repaint: sec);
 
   @override
   void paint(Canvas g, Size s) {
-    g.save();
-    g.clipRect(placeAlive(s, Place.lake, horizon));
-    paintRipples(g, Offset.zero & s, photo, waves, sky, sec.value, horizon: horizon);
-    g.restore();
+    if (Scenery.instance.water == null) return;
+    // Alinhada aos pontos da tela, para a emenda com a foto não aparecer.
+    final a = placeAlive(s, Place.lake, horizon), k = dpr;
+    final r = Rect.fromLTRB((a.left * k).floor() / k, (a.top * k).floor() / k, (a.right * k).ceil() / k, (a.bottom * k).ceil() / k);
+    if (r.isEmpty) return;
+    final key = (sec.value, s, horizon, k, sky);
+    if (last.image == null || key != last.key) {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec)
+        ..scale(k)
+        ..translate(-r.left, -r.top);
+      paintRipples(c, Offset.zero & s, photo, waves, sky, sec.value, horizon: horizon);
+      final pic = rec.endRecording(), old = last.image;
+      last
+        ..image = pic.toImageSync((r.width * k).round(), (r.height * k).round())
+        ..key = key;
+      pic.dispose();
+      old?.dispose();
+    }
+    final im = last.image!;
+    g.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), r, Paint()..filterQuality = FilterQuality.low);
   }
 
   @override
