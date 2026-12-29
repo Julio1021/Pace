@@ -31,8 +31,9 @@ class _LookChangeState extends State<LookChange> with SingleTickerProviderStateM
   /// A onda do verde, em vez da passagem de uma tela para a outra.
   bool _wave = false;
 
-  /// Último toque: de onde a cor nova se espalha.
-  Offset? _touch;
+  /// De onde a cor nova se espalha: o último toque. Quem trocou pelo leitor de tela não
+  /// tocou num ponto, e a cor sai do meio.
+  Offset? _touch, _from;
   DateTime _when = DateTime(0);
 
   void _drop() {
@@ -51,6 +52,7 @@ class _LookChangeState extends State<LookChange> with SingleTickerProviderStateM
       _drop();
       _before = box.toImageSync(pixelRatio: MediaQuery.devicePixelRatioOf(context));
       _wave = !glass;
+      _from = DateTime.now().difference(_when).inMilliseconds < 1500 ? _touch : null;
       _c
         ..duration = Duration(milliseconds: glass ? 620 : 780)
         ..forward(from: 0);
@@ -83,8 +85,7 @@ class _LookChangeState extends State<LookChange> with SingleTickerProviderStateM
                 child: IgnorePointer(
                   child: _wave
                       ? CustomPaint(
-                          // Quem trocou pelo leitor de tela não tocou num ponto: a cor sai do meio.
-                          painter: _WavePainter(_before!, _c, DateTime.now().difference(_when).inMilliseconds < 1500 ? _touch : null, Greens.of(widget.accent).vivid),
+                          painter: _WavePainter(_before!, _c, _from, Greens.of(widget.accent).vivid, widget.finish == GlassFinish.clear),
                         )
                       : FadeTransition(
                           opacity: Tween(begin: 1.0, end: 0.0).animate(CurvedAnimation(parent: _c, curve: const Interval(0.12, 1, curve: Curves.easeInOutCubic))),
@@ -104,7 +105,10 @@ class _WavePainter extends CustomPainter {
   final Animation<double> t;
   final Offset? from;
   final Color color;
-  _WavePainter(this.before, this.t, this.from, this.color) : super(repaint: t);
+
+  /// Vidro translúcido: a borda é luz somada; no fosco, que já é claro, é tinta.
+  final bool clear;
+  _WavePainter(this.before, this.t, this.from, this.color, this.clear) : super(repaint: t);
 
   static const _soft = 110.0;
 
@@ -127,12 +131,12 @@ class _WavePainter extends CustomPainter {
         ..shader = ui.Gradient.radial(at, r, const [Color(0x00000000), Color(0x00000000), Color(0x59000000), Color(0xFF000000)], [0, inner, inner + (1 - inner) * 0.55, 1]),
     );
     g.restore();
-    final glow = 0.20 * (1 - v) * math.min(1.0, t.value * 8);
+    final glow = (clear ? 0.20 : 0.30) * (1 - v) * math.min(1.0, t.value * 8);
     if (glow <= 0.004) return;
     g.drawRect(
       all,
       Paint()
-        ..blendMode = BlendMode.plus
+        ..blendMode = clear ? BlendMode.plus : BlendMode.srcOver
         ..shader = ui.Gradient.radial(at, r, [color.withValues(alpha: 0), color.withValues(alpha: 0), color.withValues(alpha: glow), color.withValues(alpha: 0)], [0, inner * 0.92, inner + (1 - inner) * 0.6, 1]),
     );
   }

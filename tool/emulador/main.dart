@@ -5,8 +5,10 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show FramePhase, FrameTiming;
 
+import 'package:flutter/scheduler.dart' show timeDilation;
 import 'package:flutter/widgets.dart' hide Split;
 import 'package:pace/boot.dart';
+import 'package:pace/core/accent.dart';
 import 'package:pace/domain/black_box.dart';
 import 'package:pace/domain/coach.dart';
 import 'package:pace/domain/dark_test.dart';
@@ -101,6 +103,7 @@ Future<void> main() async {
           'tela': !(view?.physicalSize.isEmpty ?? true),
           'vida': WidgetsBinding.instance.lifecycleState?.name,
           'mostraTreino': _shows<LiveRunScreen>(),
+          'verde': state.accent.key,
           'falou': said,
           'tocou': played,
           'erros': errors,
@@ -160,6 +163,9 @@ Future<void> main() async {
       case '/vidro':
         // O acabamento das telas: translúcido ou fosco.
         await state.setFinish(GlassFinishX.parse(q['qual']));
+      case '/lento':
+        // Animações x vezes mais lentas, para dar tempo de fotografar o meio delas.
+        timeDilation = n('x') < 1 ? 1 : n('x');
       case '/teste':
         final now = DateTime.now(), min = n('min').round();
         final s = 'teste-${now.millisecondsSinceEpoch}';

@@ -954,6 +954,94 @@ class Cena:
         time.sleep(3)
         self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
 
+    def verde(self):
+        """A chave do verde-limão tocada de verdade: a cor que se espalha, o custo dela, se a escolha fica guardada e se o widget da tela inicial acompanha."""
+        sh("wm size 720x1520")
+        sh("wm density 320")
+        self.prepara()
+        for a in ("transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 1")
+        sh(f"am force-stop {PKG}")
+
+        def muda(b):
+            agora = int(time.time() * 1000)
+            for i in range(24):
+                km, n = 3 + (i * 37 % 60) / 10, int((3 + (i * 37 % 60) / 10) * 320)
+                ini = agora - (i * 2) * 86400000 - 5400000
+                b.execute("INSERT INTO activities (start, end_time, moving_sec, elapsed_sec, distance_m, type, source, status) VALUES (?,?,?,?,?,?,?,?)",
+                          (ini, ini + n * 1000, n, n, km * 1000, "Corrida livre", "gravada", "concluida"))
+
+        self.banco(muda)
+        self.abre()
+        self.situ(tries=60, wait=1)
+        time.sleep(10)
+        menta, limao = bytes((0x3D, 0xE0, 0xAE, 255)), bytes((0xB4, 0xFF, 0x52, 255))
+
+        def crua():
+            return subprocess.run(["adb", "exec-out", "screencap"], capture_output=True, timeout=30).stdout
+
+        def acha():
+            """Meio da linha da chave na tela do Perfil."""
+            for _ in range(10):
+                m = re.search(r'(?:text|content-desc)="Verde-limão[^"]*"[^>]*bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', self.arvore())
+                if m and int(m.group(4)) < 1240 and int(m.group(4)) - int(m.group(2)) > 60:
+                    a, b, c, d = map(int, m.groups())
+                    return (a + c) // 2, (b + d) // 2
+                sh("input swipe 360 1000 360 620 500")
+                time.sleep(1.2)
+            return None
+
+        def widget(nome, cor, outra):
+            time.sleep(2)
+            sh(f"am start -n {PKG}/.VitrineDoWidget")
+            time.sleep(3)
+            t = crua()
+            self.foto("widget-" + nome)
+            self.ok(f"widget no verde {nome}", t.count(cor) > 400 and t.count(outra) < 40, f"{t.count(cor)} pontos nele, {t.count(outra)} no outro")
+            sh("input keyevent 4")
+            time.sleep(1.5)
+
+        self.toca_parte("Perfil")
+        time.sleep(3)
+        p = acha()
+        self.ok("achou a chave", p)
+        if not p:
+            return
+        self.ok("começa na menta", self.situ()["verde"] == "menta")
+        self.foto("0-antes")
+        widget("menta", menta, limao)
+        # A onda, seis vezes mais devagar, em quatro fotos.
+        api("/lento", x=6)
+        sh(f"input tap {p[0]} {p[1]}")
+        for i in range(4):
+            self.foto(f"1-onda-{i + 1}")
+            time.sleep(0.5)
+        time.sleep(4)
+        api("/lento", x=1)
+        self.ok("a chave ligou o limão", self.situ()["verde"] == "limao")
+        self.foto("2-depois")
+        widget("limao", limao, menta)
+        # O custo da troca, no tempo certo.
+        custos = []
+        for i in range(6):
+            api("/quadros", tries=3)
+            sh(f"input tap {p[0]} {p[1]}")
+            time.sleep(1.3)
+            custos.append(api("/quadros", tries=3))
+        self.mede("trocas", custos)
+        self.ok("trocou seis vezes e voltou ao limão", self.situ()["verde"] == "limao")
+        for aba in ("Início", "Histórico", "Evolução"):
+            self.toca_parte(aba)
+            time.sleep(3)
+            self.foto("3-" + aba.lower().translate(str.maketrans("íóçã", "ioca")))
+        sh(f"am force-stop {PKG}")
+        self.abre()
+        s = self.situ(tries=60, wait=1)
+        self.ok("continua no limão depois de fechar", s and s["verde"] == "limao", s and s["verde"])
+        time.sleep(5)
+        self.foto("4-reaberto")
+        self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
+
     def banco(self, muda=None):
         """Lê o banco do app (parado). Com [muda], altera e devolve ao celular."""
         d, f = f"/data/data/{PKG}/databases", f"{OUT}/pace.db"

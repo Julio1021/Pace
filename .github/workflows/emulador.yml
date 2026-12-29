@@ -72,6 +72,10 @@ jobs:
           # O desenhista novo do Flutter (Impeller) derruba o emulador sem placa de vídeo.
           sed -i 's#<meta-data android:name="flutterEmbedding"#<meta-data android:name="io.flutter.embedding.android.EnableImpeller" android:value="false" />\n        &#' android/app/src/main/AndroidManifest.xml
           grep -n "EnableImpeller" android/app/src/main/AndroidManifest.xml
+          # Uma tela a mais, só aqui, para ver o widget da tela inicial montado.
+          cp tool/emulador/VitrineDoWidget.kt android/app/src/main/kotlin/br/com/julio/pace/
+          sed -i 's#</application>#    <activity android:name=".VitrineDoWidget" android:exported="true" />\n    </application>#' android/app/src/main/AndroidManifest.xml
+          grep -n "VitrineDoWidget" android/app/src/main/AndroidManifest.xml
           flutter pub get
 
       - name: APK de teste

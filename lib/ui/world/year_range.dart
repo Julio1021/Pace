@@ -314,7 +314,7 @@ class _RangePainter extends CustomPainter {
             Offset(0, top),
             Offset(0, low),
             on
-                ? [greens.ridge.$1, greens.ridge.$2]
+                ? [for (final c in [greens.ridge.$1, greens.ridge.$2]) mirror ? mixC(c, look.water, greens.sink) : c]
                 : [mixC(col, look.sun, 0.22 * (1 - t * 0.7)), mixC(col, mixC(look.far, look.mist, 0.3), 0.38 * (1 - t))],
           ),
       );

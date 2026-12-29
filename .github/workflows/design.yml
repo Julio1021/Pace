@@ -2,6 +2,7 @@
 # Na mensagem do commit:
 #   [prints: 02|05]           só as telas escolhidas (sem isso, todas, em quatro partes)
 #   [visual: menta|limao]     um conjunto para cada visual: menta, limao, menta-fosco, limao-fosco
+#   [antes: abc1234]          com "antes-menta" entre os visuais, sai também o app daquele commit
 #   [testes]                  também os testes do app
 # Cada conjunto vai para a branch "saida-<visual>-<parte>"; a análise, para "saida-design".
 name: Prints do design
@@ -44,7 +45,7 @@ jobs:
               "71 janelas|73 estados|72 vidro|74 folha|75 troca|76 luz|77 troca|60 quadros|12 in|13 abert|14 carr|11 import",
           ]
           nomes = [tag("prints")] if tag("prints") else partes
-          inc = [{"visual": v.strip(), "parte": i + 1, "nomes": n} for v in (tag("visual") or "menta").split("|") for i, n in enumerate(nomes)]
+          inc = [{"visual": v.strip(), "parte": i + 1, "nomes": n, "ref": tag("antes") if v.strip().startswith("antes") else ""} for v in (tag("visual") or "menta").split("|") for i, n in enumerate(nomes)]
           print("jobs=" + json.dumps({"include": inc}))
           PY
 
@@ -90,6 +91,8 @@ jobs:
       matrix: ${{ fromJson(needs.plano.outputs.jobs) }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
 
       - uses: subosito/flutter-action@v2
         with:

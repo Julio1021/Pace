@@ -81,9 +81,11 @@ class Greens {
   final Color band, onBand;
 
   /// A montanha do ano, do alto ao pé: na retrospectiva e, em [ridge], na Evolução.
-  /// [ground] é o chão do cartão, abaixo dela.
+  /// [ground] é o chão do cartão, abaixo dela; [sink], quanto o reflexo dela no lago se
+  /// mistura com a água, para não disputar com o texto da folha.
   final (Color, Color) peak, ridge;
   final Color ground;
+  final double sink;
 
   /// Barra de fundo de uma lista, com letra escura por cima.
   final Color wash;
@@ -126,6 +128,7 @@ class Greens {
     required this.peak,
     required this.ridge,
     required this.ground,
+    required this.sink,
     required this.wash,
     required this.level,
     required this.leaf,
@@ -164,6 +167,7 @@ class Greens {
     peak: (Color(0xFF4BE8B8), Color(0xFF0B7A57)),
     ridge: (Color(0xFF4BE8B8), Color(0xFF0C8A66)),
     ground: Color(0xFF0B5B43),
+    sink: 0,
     wash: Color(0xFFBCE6D5),
     level: Color(0xFF86DBBE),
     leaf: Color(0xFF12B07F),
@@ -173,11 +177,11 @@ class Greens {
 
   static const lime = Greens._(
     accent: Accent.lime,
-    main: (0xFF77C121, 0xFFB4FF52, 0xFF9EF02D),
+    main: (0xFF7DC71F, 0xFFB4FF52, 0xFFA3F331),
     text: (0xFF326C10, 0xFFB4FF52, 0xFFCFFE8D),
     soft: (0xFFE7F8C8, 0xFF253F14, 0xFF345820),
-    mid: (0xFFC5E599, 0xFF416B20, 0xFF6EA444),
-    step: (0xFF9AD454, 0xFF76B331, 0xFF85CC37),
+    mid: (0xFFC5E599, 0xFF416B20, 0xFF7FB04A),
+    step: (0xFF9AD454, 0xFF76B331, 0xFF93D63E),
     pale: (0xFFC3E29A, 0xFF416B20, 0xFF7FAB5E),
     bar: (0xFF559B1B, 0xFF89CB3A, 0xFFB9FC5B),
     chosen: (0xFF9EE82E, 0xFFB4FF52, 0xFFA4FC29),
@@ -197,9 +201,10 @@ class Greens {
     low: Color(0xFF6CB125),
     band: Color(0xFFA4EC33),
     onBand: PaceColors.ink,
-    peak: (Color(0xFFBFFA54), Color(0xFF52A01B)),
+    peak: (Color(0xFFBFFA54), Color(0xFF3F8A18)),
     ridge: (Color(0xFFBFFA54), Color(0xFF62AF1D)),
-    ground: Color(0xFF3B7A17),
+    ground: Color(0xFF357015),
+    sink: 0.42,
     wash: Color(0xFFDAF1B2),
     level: Color(0xFFBDEA78),
     leaf: Color(0xFF5BAB27),
