@@ -1,0 +1,47 @@
+
+┌─ Shader Warning ─────────────────────────────────────────────────────────────────────────────────┐
+│ [WARNING] "/home/runner/work/Pace/Pace/shaders/agua.frag": Fragment shader uses texture samplers │
+│ alongside multiple 'return' statements in `main()`. This has the potential to cause compilation  │
+│ errors during shader compilation on Windows.                                                     │
+│ To avoid crashes on Windows, consider removing multiple 'return;' statements in `main()`.See     │
+│ https://github.com/flutter/flutter/issues/190809 for details.                                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+::group::✅ Passing tests
+✅ 05b céu da tela Correr em cada momento
+✅ 05c céu com o tempo e meta editável
+
+Warning: A call to tap() with finder "Found 1 widget with key [<'nav-2'>]: [
+  SizedBox-[<'nav-2'>](width: 78.0, height: 48.0, renderObject: RenderConstrainedBox#62fe4 relayoutBoundary=up6),
+]" derived an Offset (Offset(195.0, 852.0)) that would not hit test on the specified widget.
+Maybe the widget is actually off-screen, or another widget is obscuring it, or the widget cannot receive pointer events.
+The finder corresponds to this RenderBox: RenderConstrainedBox#62fe4 relayoutBoundary=up6
+The hit test result at that offset is: HitTestResult(HitTestEntry<HitTestTarget>#b55a1(TextSpan(inherit: true, color: Color(alpha: 1.0000, red: 0.0275, green: 0.0784, blue: 0.0588, colorSpace: ColorSpace.sRGB), family: Archivo, size: 16.0, weight: 700, letterSpacing: 0.0, height: 1.1x, "Pronto")), RenderParagraph#cf360@Offset(26.6, 6.0), RenderPositionedBox#6fc3c@Offset(151.0, 24.0), RenderPadding#e7fb0@Offset(175.0, 24.0), RenderDecoratedBox#5651a@Offset(175.0, 24.0), RenderDecoratedBox#525aa@Offset(175.0, 24.0), RenderPointerListener#b8c82@Offset(175.0, 24.0), RenderSemanticsAnnotations#e3d8b@Offset(175.0, 24.0), RenderMouseRegion#1232a@Offset(175.0, 24.0), RenderSemanticsAnnotations#21ac8@Offset(175.0, 24.0), _RenderInkFeatures#742de@Offset(175.0, 24.0), RenderCustomPaint#1a3e4@Offset(175.0, 24.0), RenderPhysicalShape#5dbfd@Offset(175.0, 24.0), RenderConstrainedBox#1820c@Offset(175.0, 24.0), _RenderInputPadding#32fee@Offset(175.0, 24.0), RenderSemanticsAnnotations#78300@Offset(175.0, 24.0), RenderPadding#cb103@Offset(195.0, 28.0), RenderFlex#0bbcf@Offset(195.0, 636.0), RenderConstrainedBox#fcdfd@Offset(195.0, 636.0), RenderPadding#747a2@Offset(195.0, 636.0), _RenderInkFeatures#fc602@Offset(195.0, 636.0), RenderCustomPaint#90538@Offset(195.0, 636.0), RenderClipPath#d203c@Offset(195.0, 636.0), RenderStack#18852@Offset(195.0, 636.0), _RenderInkFeatures#4236e@Offset(195.0, 636.0), RenderCustomPaint#34b00@Offset(195.0, 636.0), RenderPhysicalShape#95a0d@Offset(195.0, 636.0), RenderConstrainedBox#8b234@Offset(195.0, 636.0), RenderPositionedBox#e8816@Offset(195.0, 636.0), RenderPointerListener#c1db8@Offset(195.0, 636.0), _RenderBottomSheetLayoutWithSizeListener#0ae82@Offset(195.0, 852.0), RenderClipRect#9e381@Offset(195.0, 852.0), RenderSemanticsAnnotations#752b9@Offset(195.0, 852.0), RenderPadding#b18a4@Offset(195.0, 852.0), RenderSemanticsAnnotations#b32bd@Offset(195.0, 852.0), RenderRepaintBoundary#e6bbc@Offset(195.0, 852.0), RenderIgnorePointer#ce12d@Offset(195.0, 852.0), RenderRepaintBoundary#9719e@Offset(195.0, 852.0), RenderSemanticsAnnotations#2daf7@Offset(195.0, 852.0), RenderOffstage#c9b0f@Offset(195.0, 852.0), RenderSemanticsAnnotations#30360@Offset(195.0, 852.0), _RenderTheater#fb4b9@Offset(195.0, 852.0), RenderAbsorbPointer#3d766@Offset(195.0, 852.0), RenderPointerListener#8bb36@Offset(195.0, 852.0), RenderSemanticsAnnotations#2c5ba@Offset(195.0, 852.0), RenderSemanticsAnnotations#3cc07@Offset(195.0, 852.0), RenderSemanticsAnnotations#68873@Offset(195.0, 852.0), RenderSemanticsAnnotations#73807@Offset(195.0, 852.0), RenderTapRegionSurface#e9d59@Offset(195.0, 852.0), RenderSemanticsAnnotations#64365@Offset(195.0, 852.0), RenderSemanticsAnnotations#bcd5b@Offset(195.0, 852.0), HitTestEntry<HitTestTarget>#1bc06(_ReusableRenderView#00297), HitTestEntry<HitTestTarget>#a9ff4(<AutomatedTestWidgetsFlutterBinding>))
+#0      WidgetController._getElementPoint (package:flutter_test/src/controller.dart:2164:25)
+#1      WidgetController.getCenter (package:flutter_test/src/controller.dart:1946:12)
+#2      WidgetController.tap (package:flutter_test/src/controller.dart:1079:7)
+#3      _tab (file:///home/runner/work/Pace/Pace/test/prints_test.dart:249:16)
+#4      main.<anonymous closure> (file:///home/runner/work/Pace/Pace/test/prints_test.dart:415:13)
+<asynchronous suspension>
+#5      testWidgets.<anonymous closure>.<anonymous closure> (package:flutter_test/src/widget_tester.dart:192:15)
+<asynchronous suspension>
+#6      TestWidgetsFlutterBinding._runTestBody (package:flutter_test/src/binding.dart:1968:5)
+<asynchronous suspension>
+#7      StackZoneSpecification._registerCallback.<anonymous closure> (package:stack_trace/src/stack_zone_specification.dart:114:42)
+<asynchronous suspension>
+To silence this warning, pass "warnIfMissed: false" to "tap()".
+To make this warning fatal, set WidgetController.hitTestWarningShouldBeFatal to true.
+
+✅ 05d cada lugar da tela Correr
+✅ 07 perfil
+✅ 08 detalhe com GPS
+✅ 09 detalhe NRC (GPS parcial)
+✅ 10 corrida em andamento
+✅ 10b corrida contra o fantasma
+✅ 10c corrida com o GPS impedido
+✅ 32 retrospectiva
+✅ 03 corrida salva
+✅ 20 etapa 2
+::endgroup::
+
+🎉 12 tests passed.
