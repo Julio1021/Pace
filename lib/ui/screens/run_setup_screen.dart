@@ -947,6 +947,9 @@ class _Notice extends StatelessWidget {
 /// menos branco que nos cartões.
 const _link = Color(0xFF005C3C);
 
+/// Sombra leve nos ícones soltos: na estrada, eles passam por cima da faixa amarela.
+const _soft = [Shadow(color: Color(0x80000000), blurRadius: 7)];
+
 /// Ação ao lado do botão de largada: ícone solto, com o nome embaixo.
 class _SideAction extends StatelessWidget {
   final IconData icon;
@@ -967,7 +970,7 @@ class _SideAction extends StatelessWidget {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 32, color: Colors.white),
+                Icon(icon, size: 32, color: Colors.white, shadows: _soft),
                 const SizedBox(height: 3),
                 _SideName(label),
               ],
@@ -989,7 +992,7 @@ class _SideName extends StatelessWidget {
         fit: OverflowBoxFit.deferToChild,
         child: FittedBox(
           fit: BoxFit.scaleDown,
-          child: Text(text, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white)),
+          child: Text(text, maxLines: 1, style: const TextStyle(fontSize: 13.5, height: 1.1, fontWeight: FontWeight.w600, color: Colors.white, shadows: _soft)),
         ),
       );
 }
@@ -1048,7 +1051,7 @@ class _GpsMeterState extends State<_GpsMeter> with SingleTickerProviderStateMixi
           children: [
             FadeTransition(
               opacity: _c,
-              child: Icon(widget.off ? Icons.gps_off_rounded : (good ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded), size: 32, color: Colors.white),
+              child: Icon(widget.off ? Icons.gps_off_rounded : (good ? Icons.gps_fixed_rounded : Icons.gps_not_fixed_rounded), size: 32, color: Colors.white, shadows: _soft),
             ),
             const SizedBox(height: 3),
             _SideName(label),
