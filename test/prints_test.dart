@@ -12,6 +12,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
+import 'package:pace/core/format.dart';
 import 'package:pace/domain/coach.dart';
 import 'package:pace/domain/dark_test.dart';
 import 'package:pace/domain/ghost.dart';
@@ -1071,12 +1072,17 @@ void main() {
     await tester.enterText(find.byType(TextField), 'dez');
     await shot('e-busca');
     await tap(find.byTooltip('Fechar busca'));
-    await tap(find.text('Calendário'));
-    await tap(find.text('23'));
-    // O que foi feito no dia tocado sai de trás da barra.
-    expect(find.text('Dia 23 de dezembro').hitTestable(), findsOneWidget);
-    expect(tester.getBottomLeft(find.byType(RunRow).last).dy, lessThan(760 - 48 - 66));
-    await shot('f-dia');
+    // Um dia com treino neste mês (nos primeiros dias do mês pode não haver).
+    final now = DateTime.now();
+    final day = env.app.activities.map((a) => a.start.toLocal()).where((d) => d.year == now.year && d.month == now.month).firstOrNull;
+    if (day != null) {
+      await tap(find.text('Calendário'));
+      await tap(find.text('${day.day}'));
+      // O que foi feito no dia tocado sai de trás da barra.
+      expect(find.text('Dia ${day.day} de ${Fmt.month(day)}').hitTestable(), findsOneWidget);
+      expect(tester.getBottomLeft(find.byType(RunRow).last).dy, lessThan(760 - 48 - 66));
+      await shot('f-dia');
+    }
 
     await _tab(tester, 'Correr');
     await tap(find.byKey(const ValueKey('run-settings')));
