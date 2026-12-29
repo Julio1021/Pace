@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../data/database.dart';
 import '../domain/black_box.dart';
 import '../domain/calc.dart';
 import '../domain/coach.dart';
+import '../domain/fix_gate.dart';
 import '../domain/ghost.dart';
 import '../domain/home_widget_data.dart';
 import '../domain/models.dart';
@@ -319,6 +321,9 @@ class Recorder extends ChangeNotifier {
   final _autoPause = AutoPause();
   final _paceWindow = PaceWindow();
   GpsSmoother _smoother = GpsSmoother();
+
+  /// Posições à espera de confirmação, no começo de um trecho e nos saltos do GPS.
+  final _gate = FixGate();
   DateTime? _lastRawTime;
   final Speaker _speaker;
   bool _busy = false;
@@ -423,6 +428,7 @@ class Recorder extends ChangeNotifier {
   void pause() {
     if (state != RecState.running) return;
     _advanceClock(_now());
+    _closeGate();
     state = RecState.paused;
     _paceWindow.clear();
     HapticFeedback.mediumImpact();
@@ -469,6 +475,7 @@ class Recorder extends ChangeNotifier {
       final blind = state == RecState.running && !autoPaused && _since(_heardAt).inSeconds >= 20;
       await _stopStream();
       if (state == RecState.running && end.isAfter(_clock ?? end)) _advanceClock(end);
+      _closeGate();
       await _flush(force: true);
       diag.log('Fim: ${(distance / 1000).toStringAsFixed(2)} km, ${points.length} pontos');
       await _saveDiag();
@@ -667,6 +674,7 @@ class Recorder extends ChangeNotifier {
       if (hole > _hole) _hole = hole;
       if (hole > maxHole) {
         diag.log('${hole.inMinutes} min sem gravação: o trecho não entra na conta', at: at);
+        _closeGate();
         _segmentBreak = true;
         _clock = at;
       }
@@ -921,8 +929,10 @@ class Recorder extends ChangeNotifier {
     var v = p.speed ?? 0;
     final last = _lastAccepted;
     if ((v <= 0 || !v.isFinite) && last != null) {
-      final dt = t.difference(last.time).inMilliseconds / 1000.0;
-      if (dt > 0) v = Calc.haversine(last.lat, last.lon, p.lat, p.lon) / dt;
+      final h = _gate.held.lastOrNull;
+      final (la, lo, at) = h == null ? (last.lat, last.lon, last.time) : (h.lat, h.lon, h.time);
+      final dt = t.difference(at).inMilliseconds / 1000.0;
+      if (dt > 0) v = Calc.haversine(la, lo, p.lat, p.lon) / dt;
     }
     speed = v;
 
@@ -951,60 +961,154 @@ class Recorder extends ChangeNotifier {
       _lastBadAt = now;
       return;
     }
-    if (_segmentBreak) _smoother.reset();
-    final sm = _smoother.update(p.lat, p.lon, p.accuracy, t);
-
-    final verdict = GpsFilter.check(
-      accuracy: p.accuracy,
-      lat: sm.lat,
-      lon: sm.lon,
+    final doppler = p.speed;
+    final f = HeldFix(
       time: t,
-      lastAccepted: _segmentBreak ? null : last,
-      maxSpeed: config.sport.maxSpeedMps,
-      maxAccuracy: _maxAcc,
-      maxInputAccuracy: _maxInputAcc(p),
+      at: now,
+      lat: p.lat,
+      lon: p.lon,
+      accuracy: p.accuracy,
+      alt: (p.altAccuracy ?? 0) > 20 ? null : p.alt,
+      doppler: doppler != null && doppler.isFinite && doppler > 0 ? doppler : null,
+      speed: v,
+      mov: moving,
+      paused: autoPaused,
     );
-    if (verdict != GpsVerdict.accept) {
-      switch (verdict) {
-        case GpsVerdict.impossibleJump:
-          diag.jumps++;
-          _smoother.reset();
-          // Muitos saltos seguidos: o último ponto aceito provavelmente estava errado.
-          if (diag.jumps % 8 == 0) {
-            diag.log('Muitos saltos seguidos: recomeçando o trecho', at: now);
-            _segmentBreak = true;
-          }
-        case GpsVerdict.badAccuracy:
-          diag.badAccuracy++;
-          _lastBadAt = now;
-        case GpsVerdict.tooClose:
-          diag.tooClose++;
-          _lastAcceptedAt = now; // sinal bom, só está parado
-        case GpsVerdict.accept:
-          break;
+    if (last == null || _segmentBreak) {
+      // Começo de trecho: a posição espera as seguintes confirmarem.
+      if (p.accuracy > _maxAcc) {
+        diag.badAccuracy++;
+        _lastBadAt = now;
+        return;
+      }
+      _hold(f);
+      return;
+    }
+    if (_gate.waiting) {
+      if (_gate.stays(f, last: last, maxSpeed: config.sport.maxSpeedMps, pace: _recentMps)) {
+        _hold(f);
+        return;
+      }
+      diag.jumps += _gate.drop(); // voltou para o caminho: era só um erro do GPS
+    }
+    _place(f);
+  }
+
+  /// Velocidade média dos últimos 30 s (m/s), se já dá para saber.
+  double? get _recentMps {
+    final p = _paceWindow.current;
+    return p == null || p <= 0 ? null : 1000 / p;
+  }
+
+  /// Deixa a posição à espera das próximas (ver [FixGate]).
+  void _hold(HeldFix f) {
+    final start = _lastAccepted == null || _segmentBreak;
+    final out = _gate.add(f, maxSpeed: config.sport.maxSpeedMps);
+    diag.jumps += out;
+    if (start && out > 0) {
+      diag.log(out == 1 ? 'Uma posição de outro lugar no começo: descartada' : '$out posições de outro lugar no começo: descartadas', at: f.at);
+    }
+    if (_gate.ready(from: start ? null : _lastAccepted!.accuracy ?? 5.0)) _settle();
+  }
+
+  /// O que esperava vale: o trecho começa, ou recomeça, na primeira dessas posições.
+  void _settle() {
+    final last = _lastAccepted, first = _gate.held.first;
+    var gap = 0.0;
+    if (last != null && !_segmentBreak) {
+      final jump = Calc.haversine(last.lat, last.lon, first.lat, first.lon);
+      gap = math.min(jump, _gate.bridge(pace: _recentMps));
+      diag.moved++;
+      diag.bridged += gap;
+      if (points.isNotEmpty && first.time.difference(points.first.time) <= FixGate.falseStart) {
+        // Logo na largada, quem estava errado era o começo: ele sai do mapa.
+        diag.log('Largada corrigida: o GPS tinha começado a ${jump.round()} m dali', at: first.at);
+        points.clear();
+        _pending.clear();
+        _savedCount = 0;
+      } else if (jump >= 25) {
+        diag.log('O GPS mudou ${jump.round()} m de lugar: trecho recomeçado dali', at: first.at);
+      }
+    }
+    _segmentBreak = true;
+    // Cada uma entra com o relógio de quando chegou.
+    final mov = moving, auto = autoPaused;
+    for (final (i, f) in _gate.take().indexed) {
+      moving = f.mov;
+      autoPaused = f.paused;
+      _place(f, gap: i == 0 ? gap : 0, waited: true);
+    }
+    moving = mov;
+    autoPaused = auto;
+  }
+
+  /// O trecho vai parar aqui: o que esperava entra, se ainda não havia outro
+  /// caminho, ou sai.
+  void _closeGate() {
+    if (!_gate.waiting) return;
+    if (_lastAccepted == null || _segmentBreak) {
+      _settle();
+    } else {
+      diag.jumps += _gate.drop();
+    }
+  }
+
+  /// Uma posição do caminho: suaviza, confere e soma. [gap]: metros que entram com
+  /// o primeiro ponto de um trecho recomeçado.
+  void _place(HeldFix f, {double gap = 0, bool waited = false}) {
+    final now = f.at, last = _lastAccepted;
+    final fresh = last == null || _segmentBreak;
+    if (fresh) _smoother.reset();
+    final kept = _smoother.state;
+    final far = !fresh && !waited && FixGate.tooFar(f, last, config.sport.maxSpeedMps);
+    final sm = far ? (lat: f.lat, lon: f.lon) : _smoother.update(f.lat, f.lon, f.accuracy, f.time);
+    final verdict = fresh
+        ? GpsVerdict.accept
+        : far
+            ? GpsVerdict.impossibleJump
+            : GpsFilter.check(
+                accuracy: f.accuracy,
+                lat: sm.lat,
+                lon: sm.lon,
+                time: f.time,
+                lastAccepted: last,
+                maxSpeed: config.sport.maxSpeedMps,
+                maxAccuracy: double.infinity, // a precisão já foi conferida
+                maxInputAccuracy: double.infinity,
+              );
+    if (verdict == GpsVerdict.impossibleJump) {
+      // Não mexe na suavização: se for só um erro, o caminho segue como estava.
+      _smoother.state = kept;
+      if (waited) {
+        diag.jumps++;
+      } else {
+        _hold(f);
       }
       return;
     }
-    diag.onAccepted(now);
+    _gate.good(f, pace: _recentMps);
     _lastAcceptedAt = now;
-    if (_rescue && p.accuracy <= 15) {
+    if (verdict != GpsVerdict.accept) {
+      diag.tooClose++; // sinal bom, só andou pouco: conta com a próxima
+      return;
+    }
+    diag.onAccepted(now);
+    if (_rescue && f.accuracy <= 15) {
       _rescue = false;
       diag.log('Sinal bom de novo: saindo do modo resgate', at: now);
     }
 
-    var d = 0.0;
-    if (last != null && !_segmentBreak && !autoPaused) {
-      d = Calc.haversine(last.lat, last.lon, sm.lat, sm.lon);
-    }
+    final d = autoPaused ? 0.0 : (fresh ? gap : Calc.haversine(last.lat, last.lon, sm.lat, sm.lon));
+    _gate.counted(d, fresh: fresh);
     _segmentBreak = false;
     distance += d;
     final point = TrackPoint(
-      time: t,
+      time: f.time,
       lat: sm.lat,
       lon: sm.lon,
-      alt: (p.altAccuracy ?? 0) > 20 ? null : p.alt,
-      accuracy: p.accuracy,
-      speed: v,
+      alt: f.alt,
+      accuracy: f.accuracy,
+      speed: f.speed,
       dist: distance,
       mov: moving,
       paused: autoPaused,
@@ -1325,6 +1429,7 @@ class Recorder extends ChangeNotifier {
     _autoPause.reset();
     _paceWindow.clear();
     _smoother.reset();
+    _gate.reset();
     _lastRawTime = null;
     _lastNotify = null;
     RunNotification.cancel();

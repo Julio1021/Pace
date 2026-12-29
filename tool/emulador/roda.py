@@ -64,6 +64,7 @@ class Corrida(threading.Thread):
         super().__init__(daemon=True)
         self.x = 0.0
         self.vel = 3.0
+        self.fora = 0.0  # erro do GPS: metros para o leste do lugar certo
         self.sinal = True
         self.fim = False
         self.log = []
@@ -83,7 +84,7 @@ class Corrida(threading.Thread):
         self.sock = s
 
     def onde(self, x):
-        return LAT + x / 111195, LON + 20 * math.sin(x / 260) / (111195 * math.cos(math.radians(LAT)))
+        return LAT + x / 111195, LON + (20 * math.sin(x / 260) + self.fora) / (111195 * math.cos(math.radians(LAT)))
 
     def run(self):
         nxt = time.time()
@@ -790,6 +791,35 @@ class Cena:
         self.foto("correndo")
         self.termina(folga=20)
 
+    def salto(self):
+        """O GPS começa em outro lugar e, no meio, muda de lugar duas vezes; o app cai bem na hora."""
+        self.prepara()
+        self.c.fora = 120
+        api("/comecar", tries=2, timeout=30)
+        self.t0 = time.time()
+        raw = lambda: ((self.situ() or {}).get("diag") or {}).get("raw", 0)
+        n = self.ate(lambda: raw() >= 1, 90, passo=0.2)
+        self.c.fora = 0
+        self.ok("a primeira posição chegou de outro lugar", n is not None, f"em {n} s")
+        n = self.ate(lambda: (self.situ() or {}).get("pontos", 0) >= 3, 60)
+        self.ok("o treino engatou no lugar certo", n is not None, f"em {n} s")
+        self.g0 = self.pid(":gps")
+        self.espera(60)
+        self.c.fora = 70
+        time.sleep(2.5)
+        velho = self.pid()
+        sh(f"kill -9 {velho}")
+        n = self.ate(lambda: (self.situ() or {}).get("estado") == "running" and self.pid() != velho, 90)
+        self.ok("o app voltou sozinho no meio do salto", n is not None, f"em {n} s")
+        self.espera(60)
+        self.c.fora = 0
+        self.espera(60)
+        d = (self.situ(tries=5) or {}).get("diag") or {}
+        self.mede("saltos", (d.get("jumps"), d.get("moved"), d.get("bridged")))
+        self.ok("o começo errado saiu", d.get("jumps", 0) >= 1 or d.get("moved", 0) >= 3, [e for e in d.get("events", []) if "começo" in e or "Largada" in e or "lugar" in e])
+        self.ok("as duas mudanças foram percebidas", d.get("moved", 0) >= 2, d.get("moved"))
+        self.termina(folga=15)
+
     def memoria(self):
         """MB do app no Android (PSS total)."""
         m = re.search(r"TOTAL(?: PSS:)?\s+(\d+)", sh(f"dumpsys meminfo {PKG}", timeout=60))
@@ -1034,7 +1064,7 @@ class Cena:
         return False
 
 
-CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "lento", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada"]
+CENAS = ["tela", "recentes", "mata_app", "mata_gravador", "mata_tudo", "sem_tempo_todo", "reinicia", "economia", "lento", "localizacao", "reinicia_sem_tempo_todo", "interrompido", "teste", "tela_do_teste", "largada", "salto"]
 
 
 def main():

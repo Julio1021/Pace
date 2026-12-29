@@ -173,6 +173,8 @@ class PaceDatabase {
     for (var i = 0; i < pts.length; i++) {
       batch.insert('points', pts[i].toMap(activityId, firstIdx + i), conflictAlgorithm: ConflictAlgorithm.replace);
     }
+    // Largada corrigida: o que sobrou do começo errado sai.
+    if (firstIdx == 0) batch.delete('points', where: 'activity_id = ? AND idx >= ?', whereArgs: [activityId, pts.length]);
     batch.insert('kv', {'key': liveKey, 'value': live}, conflictAlgorithm: ConflictAlgorithm.replace);
     await batch.commit(noResult: true);
   }

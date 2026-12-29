@@ -27,6 +27,7 @@ extension RecorderLive on Recorder {
         'raw': _lastRawTime?.millisecondsSinceEpoch,
         'break': _segmentBreak,
         'smooth': _smoother.state,
+        'gate': _gate.toJson(),
         'prevMov': _prevMov,
         'prevDist': _prevDist,
         'splits': [for (final x in splits) x.sec],
@@ -102,6 +103,7 @@ extension RecorderLive on Recorder {
     _lastRawTime = t('raw', utc: true);
     _segmentBreak = j['break'] == true;
     _smoother.state = (j['smooth'] as List?)?.cast<num>();
+    _gate.restore(j['gate']);
     _prevMov = d('prevMov');
     _prevDist = d('prevDist');
     for (final (i, sec) in ((j['splits'] as List?) ?? const []).cast<num>().indexed) {
@@ -157,6 +159,7 @@ extension RecorderLive on Recorder {
     diag.recoveries++;
     diag.log('App reaberto: ${points.length - before} pontos recuperados do arquivo');
     if (!alive) {
+      _closeGate();
       await _flush(force: true);
       await _saveDiag();
       _reset();
@@ -184,6 +187,7 @@ extension RecorderLive on Recorder {
     } else {
       await _restoreFromPoints(a);
     }
+    _closeGate();
     _segmentBreak = true; // o caminho feito com a gravação parada não entra
     _clock = _now();
     state = RecState.running;

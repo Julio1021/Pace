@@ -52,7 +52,8 @@ Também dá para rodar manualmente em **Actions › Compilar app › Run workflo
 
 ## Regras de cálculo
 
-- GPS: descarta precisão pior que 20 m, saltos acima de 9 m/s e deslocamentos menores que 3 m.
+- GPS: descarta precisão pior que 20 m, saltos acima de 9 m/s e deslocamentos menores que 3 m (estes contam com a posição seguinte).
+- Largada e saltos do GPS (`lib/domain/fix_gate.dart`): um trecho só começa quando três posições seguidas batem entre si. Um salto espera: se o GPS volta para o caminho, era erro; se fica quatro posições no lugar novo, o trecho recomeça dali, sem contar o salto, e os metros daqueles segundos vêm da velocidade medida pelo satélite. Mudança de lugar nos primeiros 20 s apaga do mapa o começo errado.
 - Pausa automática: abaixo de 0,8 m/s por 8 s; retoma acima de 1,2 m/s.
 - Pace atual: janela móvel de 30 s; pace médio = tempo em movimento ÷ distância; arredondado ao segundo.
 - Parciais: tempo de passagem de cada km interpolado entre os pontos vizinhos.

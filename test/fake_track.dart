@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:pace/data/database.dart';
+import 'package:pace/domain/calc.dart';
 import 'package:pace/domain/models.dart';
 import 'package:pace/services/native_track.dart';
 import 'package:pace/services/recorder.dart';
@@ -65,6 +66,12 @@ class Stage {
   bool gps = true;
   bool located = true;
   int saver = 0;
+
+  /// Erro do GPS agora: metros para o leste e para o norte, precisão informada, uma
+  /// posição a cada tantos segundos, e se ela traz a velocidade.
+  double east = 0, north = 0, accuracy = 4;
+  int every = 1;
+  bool doppler = true;
   int _n = 0;
   final said = <String>[];
 
@@ -83,14 +90,24 @@ class Stage {
       if (track.running) {
         final w = now.subtract(const Duration(milliseconds: 200));
         final ms = w.millisecondsSinceEpoch;
-        if (gps) {
-          final lat = -22.8 + x / 111195, lon = -45.2 + 20 * math.sin(x / 260) / (111195 * math.cos(22.8 * math.pi / 180));
-          track.write(w, 'F,$ms,$ms,${lat.toStringAsFixed(7)},${lon.toStringAsFixed(7)},4.0,540.0,3.0,$speed,0.3,0.0,gps,0');
+        if (gps && _n % every == 0) {
+          final (lat, lon) = place(x, east: east, north: north);
+          track.write(w, 'F,$ms,$ms,${lat.toStringAsFixed(7)},${lon.toStringAsFixed(7)},$accuracy,540.0,3.0,${doppler ? speed : ''},0.3,0.0,gps,0');
         }
         if (_n % 10 == 0) track.write(w, 'B,$ms,$_n,${gps ? 0 : 20000},9,${gps ? 14 : -1},0,80,$saver,1,${located ? 1 : 0},0');
       }
       if (app != null) await app.tick();
     }
+  }
+
+  /// Onde se está depois de [x] metros, com o erro do GPS.
+  static (double, double) place(double x, {double east = 0, double north = 0}) =>
+      (-22.8 + (x + north) / 111195, -45.2 + (20 * math.sin(x / 260) + east) / (111195 * math.cos(22.8 * math.pi / 180)));
+
+  /// Metros entre um ponto gravado e o caminho feito.
+  static double off(TrackPoint p) {
+    final (lat, lon) = place((p.lat + 22.8) * 111195);
+    return Calc.haversine(lat, lon, p.lat, p.lon);
   }
 
   void event(String code, String text) => track.write(now, 'E,${now.millisecondsSinceEpoch},$code,$text');
