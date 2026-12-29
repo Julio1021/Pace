@@ -194,11 +194,12 @@ vec4 plate(vec2 p, vec2 at, vec2 c, vec2 half_, float r, float d, float v, float
     f = mix(f, vec4(uTint.rgb, 1.0), uTint.a);
 
     float high = sheet ? smoothstep(75.0, 30.0, p.y) : 1.0; // na folha, o chanfro é só do alto
-    float t = clamp(1.0 - e / bevel, 0.0, 1.0) * high;
-    vec2 n = outward(c, half_, r);
-    vec3 L = lamp(), sun = mix(vec3(1.0), uSun.rgb, 0.30);
-    float face = dot(n, normalize(L.xy));
-    if (t > 0.0) {
+    // O miolo, que é quase a peça toda, para por aqui.
+    if (e < bevel && high > 0.0) {
+      float t = clamp(1.0 - e / bevel, 0.0, 1.0) * high;
+      vec2 n = outward(c, half_, r);
+      vec3 L = lamp(), sun = mix(vec3(1.0), uSun.rgb, 0.30);
+      float face = dot(n, normalize(L.xy));
       // Lente: um quarto de círculo na beirada puxa para dentro o que está atrás, e
       // cada cor entorta um tanto. Por cima de outra tela não há foto do que está
       // atrás: a beirada só fica mais limpa.
@@ -220,10 +221,11 @@ vec4 plate(vec2 p, vec2 at, vec2 c, vec2 half_, float r, float d, float v, float
       // Faísca: a quina que olha para a luz.
       vec3 N = vec3(n * t, sqrt(max(1.0 - t * t, 0.0)));
       f.rgb += uSun.rgb * pow(max(dot(N, normalize(L + vec3(0.0, 0.0, 1.0))), 0.0), 90.0) * t * 0.42 * min(power, 1.2);
+      // A quina (a folha vai de ponta a ponta: não tem a dos lados).
+      float line = exp(-sq((e - 0.60 * px) / (0.85 * px))) * high;
+      float bright = clamp(0.26 + 0.70 * pow(max(face, 0.0), 1.3) + 0.36 * sq(max(-face, 0.0)), 0.0, 1.0);
+      f = mix(f, vec4(sun, 1.0), clamp(line * bright, 0.0, 1.0));
     }
-    float line = exp(-sq((e - 0.60 * px) / (0.85 * px))) * (sheet ? max(high, 0.28) : 1.0);
-    float bright = clamp(0.26 + 0.70 * pow(max(face, 0.0), 1.3) + 0.36 * sq(max(-face, 0.0)), 0.0, 1.0);
-    f = mix(f, vec4(sun, 1.0), clamp(line * bright, 0.0, 1.0));
     f.rgb += g;
     o = o * (1.0 - inside) + f * inside * uKind.w;
   }

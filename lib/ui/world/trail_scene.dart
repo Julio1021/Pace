@@ -199,6 +199,7 @@ class _TrailSceneState extends State<TrailScene> {
         paintClouds(g, s, v.horizon, v.sky, sec, top: v.clear);
         _back(g, s);
         _near(g, s);
+        if (v.shallow != null) paintCalmTop(g, s.width, v.sky);
       });
       _mirrorKey = key;
       old?.dispose();

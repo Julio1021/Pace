@@ -75,11 +75,11 @@ class _HomeScreenState extends State<HomeScreen> {
       ..sort((a, b) => a.start.compareTo(b.start));
     final sky = skyNow(app, now).sky;
     final clear = Pal.of(context).clear;
-    if (clear) WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
 
     return Scaffold(
       body: LayoutBuilder(builder: (context, c) {
         final layout = WeekRoadLayout(c.maxWidth, MediaQuery.paddingOf(context).top), shelf = _shelf;
+        if (clear) WidgetsBinding.instance.addPostFrameCallback((_) => _measure());
         return SceneScroll(
           sky: sky,
           sceneHeight: layout.height,

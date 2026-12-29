@@ -7,7 +7,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../widgets/pace_ui.dart';
-import 'noise.dart';
 import 'sky.dart';
 
 /// Paisagens do app (assets/cenas), abertas quando uma tela precisa. Cada lugar
@@ -25,24 +24,8 @@ class Scenery extends ChangeNotifier {
   /// Ondas do lago (null = aparelho sem suporte: a água fica parada).
   ui.FragmentProgram? water;
 
-  /// O ruído das ondas numa imagem, para o lago que segue atrás do vidro translúcido
-  /// (ver agua.frag): 64 × 64 valores, com uma volta de folga para não ter emenda.
-  ui.Image? grain;
-
-  static Future<ui.Image> _grain() {
-    const n = 64, w = n + 2;
-    final px = Uint8List(w * w * 4);
-    for (var y = 0; y < w; y++) {
-      for (var x = 0; x < w; x++) {
-        final v = (hash01(((y - 1) % n) * n + (x - 1) % n) * 255).round(), i = (y * w + x) * 4;
-        px[i] = px[i + 1] = px[i + 2] = v;
-        px[i + 3] = 255;
-      }
-    }
-    final done = Completer<ui.Image>();
-    ui.decodeImageFromPixels(px, w, w, ui.PixelFormat.rgba8888, done.complete);
-    return done.future;
-  }
+  /// As ondas prontas do lago que segue atrás do vidro translúcido (ver agua.frag).
+  ui.Image? waves;
 
   /// Memória ocupada agora pelas imagens abertas.
   int get bytes => _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
@@ -71,7 +54,7 @@ class Scenery extends ChangeNotifier {
   Future<void> _loadWater() async {
     try {
       final program = await ui.FragmentProgram.fromAsset('shaders/agua.frag');
-      grain = await _grain();
+      waves = await _decode('ondas');
       water = program;
     } catch (_) {
       _missing.add('agua'); // sem ondas: o reflexo aparece parado
@@ -103,11 +86,16 @@ class Scenery extends ChangeNotifier {
     }
   }
 
+  static Future<ui.Image> _decode(String n) async {
+    final codec = await ui.instantiateImageCodecFromBuffer(await rootBundle.loadBuffer('assets/cenas/$n.webp'));
+    final image = (await codec.getNextFrame()).image;
+    codec.dispose();
+    return image;
+  }
+
   Future<void> _load(String n) async {
     try {
-      final codec = await ui.instantiateImageCodecFromBuffer(await rootBundle.loadBuffer('assets/cenas/$n.webp'));
-      final image = (await codec.getNextFrame()).image;
-      codec.dispose();
+      final image = await _decode(n);
       if (_resting && !clouds.contains(n)) return image.dispose(); // o treino começou enquanto ela abria
       _open[n] = image;
       _trim();
@@ -298,7 +286,7 @@ void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {
   } else {
     s
       ..setImageSampler(0, image, filterQuality: FilterQuality.low)
-      ..setImageSampler(1, Scenery.instance.grain ?? image, filterQuality: FilterQuality.low);
+      ..setImageSampler(1, Scenery.instance.waves ?? image, filterQuality: FilterQuality.low);
   }
   g.drawRect(area, Paint()..shader = s);
 }

@@ -176,6 +176,7 @@ class Backdrop extends ChangeNotifier {
 
   /// Nos testes as trocas são imediatas e as fotos, pedidas por [refresh].
   static final _testing = Platform.environment.containsKey('FLUTTER_TEST');
+  static bool get testing => _testing;
 
   /// Fotografa de novo os cenários que estão na tela e espera tudo chegar. Nos
   /// testes o tempo é de mentira: o que foi pedido durante um quadro não chega

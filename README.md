@@ -36,7 +36,7 @@ Também dá para rodar manualmente em **Actions › Compilar app › Run workflo
 - `lib/domain/black_box.dart` — leitura do arquivo em que o gravador do Android escreve
 - `platform/android/kotlin` — parte nativa: `TrackService.kt` (gravador), `Engine.kt` (app vivo sem tela), `Bridge.kt` (conversa com o Flutter)
 - `lib/ui` — telas e componentes
-- `lib/ui/glass` — o vidro de cartões, folhas, botões e menus: um material só, desenhado por `shaders/vidro.frag`. A cor vem da paisagem que está atrás, fotografada bem pequena e desfocada (`backdrop.dart`), e a luz acompanha a inclinação do celular (`tilt.dart`)
+- `lib/ui/glass` — o vidro de cartões, folhas, botões e menus, em dois acabamentos que se trocam em Perfil, "Vidro das telas". No translúcido (`shaders/claro.frag`) dá para ver a paisagem de verdade: o miolo é um véu que escurece só o que a letra branca precisa, calculado ponto a ponto a partir de uma foto dela (`veiled`, em `backdrop.dart`), e a beirada é uma lente; as páginas sem cenário têm o lago atrás (`landscape.dart`). No fosco (`shaders/vidro.frag`) a cor vem dessa foto desfocada. Nos dois, a luz acompanha a inclinação do celular (`tilt.dart`)
 - `test` — testes de cálculo e importação (com corridas reais do NRC em `test/fixtures`, com a longitude deslocada para não expor o local)
 
 ## Como a gravação resiste ao segundo plano

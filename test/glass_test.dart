@@ -11,8 +11,11 @@ import 'package:pace/ui/glass/backdrop.dart';
 import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/glass/menu.dart';
 import 'package:pace/ui/widgets/pickers.dart';
+import 'package:pace/ui/widgets/scene_scroll.dart';
 import 'package:pace/ui/widgets/settings.dart';
+import 'package:pace/ui/widgets/week_road.dart';
 import 'package:pace/ui/world/sky.dart';
+import 'package:pace/ui/world/trail.dart';
 
 void main() {
   setUpAll(() async {
@@ -192,6 +195,91 @@ void main() {
       }
     }
     expect(least, greaterThan(4.45), reason: 'fundo mais claro: $light');
+  });
+
+  testWidgets('no translúcido a cena sobe junto com a folha e para quando ela chega ao alto', (tester) async {
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    addTearDown(() => Backdrop.clear = false);
+    const scene = Key('cena'), sheet = Key('folha');
+
+    Future<void> open(GlassTone tone) async {
+      Backdrop.clear = tone == GlassTone.clear;
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(tone),
+        theme: buildTheme(tone),
+        home: Builder(
+          builder: (context) => SceneScroll(
+            sky: SkyInfo.at(DateTime(2026, 12, 29, 12)),
+            sceneHeight: 446,
+            sheetTop: 400,
+            scene: SizedBox(key: scene, height: SceneScroll.depth(context, 446) ?? 446),
+            header: const SizedBox(),
+            sheet: const SizedBox(key: sheet, height: 2200),
+          ),
+        ),
+      ));
+      await tester.pump();
+    }
+
+    Future<(double, double)> at(double y) async {
+      tester.state<ScrollableState>(find.byType(Scrollable).first).position.jumpTo(y);
+      await tester.pump();
+      return (tester.getTopLeft(find.byKey(scene)).dy, tester.getTopLeft(find.byKey(sheet)).dy);
+    }
+
+    await open(GlassTone.clear);
+    final (scene0, sheet0) = await at(0);
+    expect(scene0, 0);
+    // Juntas, ponto a ponto, enquanto a beirada da folha está na tela.
+    for (final y in [90.0, 250.0, 400.0]) {
+      final (a, b) = await at(y);
+      expect(a, closeTo(-y, 0.01));
+      expect(b, closeTo(sheet0 - y, 0.01));
+    }
+    // Depois a cena para sem tranco, e ainda cobre a tela até o pé.
+    var last = -400.0, step = 40.0;
+    for (var y = 440.0; y <= 760; y += 40) {
+      final (a, _) = await at(y);
+      expect(last - a, inInclusiveRange(-0.01, step + 0.01));
+      step = last - a;
+      last = a;
+    }
+    expect(last, closeTo(-480, 0.01));
+    expect((await at(1500)).$1, closeTo(-480, 0.01));
+    expect(tester.getBottomLeft(find.byKey(scene)).dy, greaterThanOrEqualTo(760));
+
+    // No fosco nada mudou: ela anda a 40% da folha.
+    await open(GlassTone.day);
+    expect(await at(0), (0.0, sheet0));
+    expect((await at(200)).$1, closeTo(-80, 0.01));
+  });
+
+  test('vitórias-régias só nos dias sem corrida, e dentro da tela', () {
+    for (final width in [320.0, 360.0, 412.0, 600.0]) {
+      final l = WeekRoadLayout(width, 30), step = (width - 33) / 7;
+      for (var days = 0; days < 128; days++) {
+        final busy = {for (var i = 0; i < 7; i++) if (days >> i & 1 == 1) i};
+        final pads = l.pads(shelf: 600, busy: busy);
+        for (final p in pads) {
+          expect(p.x - p.w / 2, greaterThan(0), reason: '$width $busy');
+          expect(p.x + p.w / 2, lessThan(width), reason: '$width $busy');
+          if (p.y > 600) {
+            expect(p.kind, PadKind.leaf, reason: 'embaixo há texto: nada de flor clara');
+            continue;
+          }
+          // Por cima das calhas: nenhuma entra na coluna de um dia com corrida.
+          for (final d in busy) {
+            final left = 20 + step * d, right = left + step - 7;
+            expect(p.x + p.w / 2 <= left + 3 || p.x - p.w / 2 >= right - 3, isTrue, reason: '$width dia $d de $busy: ${p.x} ± ${p.w / 2}');
+          }
+        }
+        // Sempre há lago à vista enquanto sobra dia.
+        expect(pads.where((p) => p.y < 600).isEmpty, busy.length == 7, reason: '$busy');
+      }
+    }
   });
 
   test('a última palavra não fica sozinha', () {

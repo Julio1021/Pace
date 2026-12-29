@@ -191,6 +191,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
       paintSky(g, s, l.horizon, widget.sky, body: widget.body);
       _RangePainter(_relief, widget.data, l, widget.sky, widget.selected, _rise, mirror: true).paint(g, Size(l.width, l.height));
       g.restore();
+      paintCalmTop(g, l.width, widget.sky);
       final pic = rec.endRecording();
       _mirror = pic.toImageSync((s.width * k).ceil(), (s.height * k).ceil());
       pic.dispose();
@@ -321,13 +322,16 @@ class _RangePainter extends CustomPainter {
           ..color = Colors.white.withValues(alpha: mirror ? (on ? 0.16 : 0.10) : (on ? 1 : 0.18 + 0.10 * t)),
       );
       if (mirror) continue;
+      // Com a serra subindo os anos se apertam: só o escolhido fica.
+      final seen = on ? 1.0 : 1 - smooth(110, 210, scroll?.value ?? 0);
+      if (seen <= 0) continue;
       final label = TextPainter(
         text: TextSpan(
           text: '${d.years[i]}',
           style: numStyle(
             (on ? 17 : 14.5) * l.k,
             // Encostas claras (as de longe, de dia) pedem letra escura.
-            color: !on && mixC(col, look.mist, 0.3 * (1 - t)).computeLuminance() > 0.24 ? const Color(0xFF0E3338) : Colors.white,
+            color: (!on && mixC(col, look.mist, 0.3 * (1 - t)).computeLuminance() > 0.24 ? const Color(0xFF0E3338) : Colors.white).withValues(alpha: seen),
             weight: on ? FontWeight.w700 : FontWeight.w500,
             height: 1,
           ),

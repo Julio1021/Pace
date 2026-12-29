@@ -70,12 +70,36 @@ class _LandscapePageState extends State<LandscapePage> {
 
 /// A paisagem de verdade: a foto pronta de [HourBackdrop] e, por cima dela, o que se
 /// mexe (o lago, as aves, a chuva). Ela anda um pouco quando o celular inclina.
-class Landscape extends StatelessWidget {
+class Landscape extends StatefulWidget {
   final HourBackdrop back;
 
   /// Parada agora (a lista está rolando).
   final ValueListenable<bool> still;
   const Landscape({super.key, required this.back, required this.still});
+
+  @override
+  State<Landscape> createState() => _LandscapeState();
+}
+
+class _LandscapeState extends State<Landscape> {
+  /// A última foto que já entrou por inteiro: por baixo dela não há o que desenhar.
+  int? _full, _coming;
+  Timer? _in;
+
+  void _enters(int turn) {
+    if (_coming == turn || Backdrop.testing) return;
+    _coming = turn;
+    _in?.cancel();
+    _in = Timer(const Duration(milliseconds: 600), () {
+      if (mounted) setState(() => _full = turn);
+    });
+  }
+
+  @override
+  void dispose() {
+    _in?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => IgnorePointer(
@@ -91,7 +115,7 @@ class Landscape extends StatelessWidget {
                   top: -HourBackdrop.slack,
                   right: -HourBackdrop.slack,
                   bottom: -HourBackdrop.slack,
-                  child: ListenableBuilder(listenable: back, builder: _scene),
+                  child: ListenableBuilder(listenable: widget.back, builder: _scene),
                 ),
               ],
             ),
@@ -100,16 +124,17 @@ class Landscape extends StatelessWidget {
       );
 
   Widget _scene(BuildContext context, Widget? _) {
-    final photo = back.photo, sky = back.sky;
+    final back = widget.back, photo = back.photo, sky = back.sky;
+    if (photo != null) _enters(back.turn);
     return Stack(
       fit: StackFit.expand,
       children: [
         // As cores da hora, enquanto a foto não chega.
-        RepaintBoundary(child: CustomPaint(painter: _Far(back.veil))),
+        if (photo != null && _full == back.turn) const SizedBox.expand() else RepaintBoundary(child: CustomPaint(painter: _Far(back.veil))),
         AnimatedSwitcher(
           duration: Duration(milliseconds: motionOn(context) ? 420 : 0),
           layoutBuilder: (now, before) => Stack(fit: StackFit.expand, children: [...before, if (now != null) now]),
-          child: photo == null || sky == null ? const SizedBox.expand() : _Near(key: ValueKey(back.turn), back: back, sky: sky, still: still),
+          child: photo == null || sky == null ? const SizedBox.expand() : _Near(key: ValueKey(back.turn), back: back, sky: sky, still: widget.still),
         ),
       ],
     );
