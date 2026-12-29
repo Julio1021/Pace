@@ -1108,7 +1108,8 @@ class Recorder extends ChangeNotifier {
       lon: sm.lon,
       alt: f.alt,
       accuracy: f.accuracy,
-      speed: f.speed,
+      // Sem a velocidade do satélite, a da posição que esperou seria a do salto.
+      speed: waited && f.doppler == null ? _recentMps : f.speed,
       dist: distance,
       mov: moving,
       paused: autoPaused,

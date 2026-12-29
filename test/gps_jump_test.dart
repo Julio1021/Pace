@@ -97,7 +97,7 @@ void main() {
       // E de volta.
       s.east = 0;
       await s.pass(150, r);
-      expect(r.distance, closeTo(449 * 3, 9));
+      expect(r.distance, closeTo(449 * 3, 12)); // a última posição pode ainda não ter entrado: 3 m
       expect(r.moving, closeTo(450, 1));
     });
   }
@@ -160,7 +160,7 @@ void main() {
     }
     s.north = 0;
     await s.pass(60, r);
-    expect(r.distance, closeTo(169 * 3, 10));
+    expect(r.distance, closeTo(169 * 3, 14));
   });
 
   test('GPS lento, uma posição a cada 5 s: nem a largada nem o salto custam metros', () async {

@@ -818,6 +818,8 @@ class Cena:
         self.mede("saltos", (d.get("jumps"), d.get("moved"), d.get("bridged")))
         self.ok("o começo errado saiu", d.get("jumps", 0) >= 1 or d.get("moved", 0) >= 3, [e for e in d.get("events", []) if "começo" in e or "Largada" in e or "lugar" in e])
         self.ok("as duas mudanças foram percebidas", d.get("moved", 0) >= 2, d.get("moved"))
+        # Sem tela, o app some assim que o treino acaba: abre antes de terminar.
+        self.volta_a_tela()
         self.termina(folga=15)
 
     def memoria(self):
