@@ -1224,6 +1224,29 @@ void main() {
     await tester.pump(const Duration(seconds: 20));
   }, skip: !_enabled);
 
+  // A luz que passa pelo vidro translúcido quando uma tela aparece.
+  testWidgets('76 luz que entra', (tester) async {
+    final env = await _makeEnv(tester, years: true);
+    addTearDown(tester.view.reset);
+    tester.view
+      ..physicalSize = const Size(720, 1520)
+      ..devicePixelRatio = 2
+      ..padding = const FakeViewPadding(top: 60, bottom: 96)
+      ..viewPadding = const FakeViewPadding(top: 60, bottom: 96);
+    await tester.pumpWidget(_wrap(env, const HomeShell(), still: false));
+    await _settle(tester);
+    await _tab(tester, 'Histórico');
+    await _tab(tester, 'Início');
+    await tester.tap(find.byKey(const ValueKey('nav-1')));
+    await tester.pump();
+    for (final (i, ms) in const [60, 120, 200, 320, 700].indexed) {
+      await tester.pump(Duration(milliseconds: ms));
+      await expectLater(find.byType(MaterialApp), matchesGoldenFile('prints/76-luz-${i + 1}.png'));
+    }
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  }, skip: !_enabled);
+
   testWidgets('60 quadros em movimento', (tester) async {
     final env = await _makeEnv(tester, years: true);
     tester.view.physicalSize = const Size(780, 1688);

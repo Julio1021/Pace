@@ -82,7 +82,7 @@ class _Sample extends StatelessWidget {
                 Transform.scale(
                   scale: 1 - 0.025 * v,
                   child: AspectRatio(
-                    aspectRatio: 0.66,
+                    aspectRatio: 0.6,
                     child: AnimatedContainer(
                       duration: Duration(milliseconds: motionOn(context) ? 220 : 0),
                       padding: const EdgeInsets.all(3),
