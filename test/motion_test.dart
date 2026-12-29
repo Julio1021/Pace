@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:intl/intl.dart';
 import 'package:pace/core/theme.dart';
+import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/data/import_service.dart';
 import 'package:pace/data/importers.dart';
 import 'package:pace/domain/intro_messages.dart';
@@ -65,7 +66,7 @@ Future<void> _env(WidgetTester tester, {bool data = true}) async {
 Widget _host(Widget home) => MultiProvider(
       providers: [ChangeNotifierProvider.value(value: _app), ChangeNotifierProvider.value(value: _rec)],
       child: MaterialApp(
-        theme: buildTheme(Brightness.light),
+        theme: buildTheme(GlassTone.day),
         locale: const Locale('pt', 'BR'),
         supportedLocales: const [Locale('pt', 'BR')],
         localizationsDelegates: const [GlobalMaterialLocalizations.delegate, GlobalWidgetsLocalizations.delegate, GlobalCupertinoLocalizations.delegate],

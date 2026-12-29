@@ -8,9 +8,11 @@ import 'package:intl/intl.dart';
 import 'package:pace/core/format.dart';
 import 'package:pace/core/theme.dart';
 import 'package:pace/ui/glass/backdrop.dart';
+import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/glass/menu.dart';
 import 'package:pace/ui/widgets/pickers.dart';
 import 'package:pace/ui/widgets/settings.dart';
+import 'package:pace/ui/world/sky.dart';
 
 void main() {
   setUpAll(() async {
@@ -26,7 +28,7 @@ void main() {
     addTearDown(tester.view.reset);
     final got = <Object?>[];
     await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.light),
+      theme: buildTheme(GlassTone.day),
       home: Scaffold(
         body: Center(
           child: Builder(builder: (context) => TextButton(onPressed: () async => got.add(await open(context)), child: const Text('abrir'))),
@@ -90,7 +92,7 @@ void main() {
     addTearDown(tester.view.reset);
     final got = <int>[];
     await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.light),
+      theme: buildTheme(GlassTone.day),
       home: Scaffold(
         body: Align(
           alignment: Alignment.bottomRight,
@@ -124,7 +126,7 @@ void main() {
 
   testWidgets('o que fica à direita termina junto com o risco', (tester) async {
     await tester.pumpWidget(MaterialApp(
-      theme: buildTheme(Brightness.light),
+      theme: buildTheme(GlassTone.day),
       home: Scaffold(
         body: SettingGroup(children: [
           SettingRow(title: 'Texto', trailing: const Text('Informar')),
@@ -148,7 +150,7 @@ void main() {
     ]);
     final out = milky(src, w, h);
     expect(out.length, w * 2 * h * 4);
-    const pal = Pal(false);
+    const pal = Pal(GlassTone.day);
     final inks = [pal.muted, pal.mintText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
     var least = 99.0;
     for (var y = 0; y < h; y++) {
@@ -161,6 +163,35 @@ void main() {
       }
     }
     expect(least, greaterThan(4.45));
+  });
+
+  test('no translúcido também: o véu escurece só o que precisa', () {
+    const w = 64, h = 96;
+    final r = math.Random(11);
+    final src = Uint8List.fromList([
+      for (var i = 0; i < w * h; i++) ...[for (var c = 0; c < 3; c++) i < 27 ? (i ~/ math.pow(3, c)) % 3 * 127 : r.nextInt(256), 255],
+    ]);
+    const pal = Pal(GlassTone.clear);
+    final inks = [pal.muted, pal.mintText, pal.youText, pal.bad, pal.ink].map((c) => c.computeLuminance()).toList();
+    var least = 99.0, light = 0.0;
+    for (final look in SkyLook.looks.values) {
+      final l = look.water, deep = Color.from(alpha: 1, red: l.r * 0.40, green: l.g * 0.40 + 0.01, blue: l.b * 0.40 + 0.02);
+      final out = veiled(src, w, h, deep);
+      expect(out.length, w * 2 * h * 4);
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          final i = (y * w + x) * 4, m = (y * 2 * w + w + x) * 4, a = out[m + 3];
+          // O véu por cima da paisagem, mais a claridade da folha.
+          int over(int c) => (src[i + c] * (255 - a) / 255 + out[m + c] + 0.016 * 255).round().clamp(0, 255);
+          final bg = Color.fromARGB(255, over(0), over(1), over(2)).computeLuminance();
+          light = math.max(light, bg);
+          for (final ink in inks) {
+            least = math.min(least, (ink + 0.05) / (bg + 0.05));
+          }
+        }
+      }
+    }
+    expect(least, greaterThan(4.45), reason: 'fundo mais claro: $light');
   });
 
   test('a última palavra não fica sozinha', () {

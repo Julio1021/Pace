@@ -74,6 +74,7 @@ class _HomeScreenState extends State<HomeScreen> {
             key: _scene,
             sky: sky,
             layout: layout,
+            depth: SceneScroll.depth(context, layout.height),
             km: week.distanceM / 1000,
             goalKm: goal,
             pose: mood.pose,

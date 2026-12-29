@@ -65,7 +65,7 @@ class _SubPageState extends State<SubPage> {
     final pad = MediaQuery.paddingOf(context);
     const bar = 52.0, foot = 54.0 + 8 + 14;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars(lightStatus: false, nav: p.bg),
+      value: systemBars(lightStatus: p.clear, nav: p.bg),
       child: Scaffold(
         body: GlassPage(
           child: Stack(

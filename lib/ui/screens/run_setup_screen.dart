@@ -891,11 +891,11 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(_applied!.label, style: const TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: _link)),
+                    Text(_applied!.label, style: TextStyle(fontSize: 14, height: 1.3, fontWeight: FontWeight.w700, color: _link(context))),
                     const SizedBox(height: 2),
                     Text(
                       app.plan?.plan?.sessions[_applied!.sessionIndex].detail ?? '',
-                      style: const TextStyle(fontSize: 15, height: 1.35, color: PaceColors.ink),
+                      style: TextStyle(fontSize: 15, height: 1.35, color: Pal.of(context).ink),
                     ),
                   ],
                 ),
@@ -910,7 +910,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
                     _typeBy[Sport.run] = trainingTypes.first;
                   });
                 },
-                icon: const Icon(Icons.close_rounded, color: PaceColors.muted),
+                icon: Icon(Icons.close_rounded, color: Pal.of(context).muted),
               ),
             ],
           ),
@@ -935,8 +935,8 @@ class _Notice extends StatelessWidget {
             children: [
               const GemIcon(Icons.priority_high_rounded, Bloom.guara, size: 30, round: true),
               const SizedBox(width: 12),
-              Expanded(child: Text(text, style: const TextStyle(color: PaceColors.ink, fontSize: 15, height: 1.35))),
-              TextButton(style: TextButton.styleFrom(foregroundColor: _link), onPressed: onTap, child: Text(action)),
+              Expanded(child: Text(text, style: TextStyle(color: Pal.of(context).ink, fontSize: 15, height: 1.35))),
+              TextButton(style: TextButton.styleFrom(foregroundColor: _link(context)), onPressed: onTap, child: Text(action)),
             ],
           ),
         ),
@@ -945,7 +945,10 @@ class _Notice extends StatelessWidget {
 
 /// Verde dos nomes e ações nas peças soltas sobre a paisagem, onde o vidro é
 /// menos branco que nos cartões.
-const _link = Color(0xFF005C3C);
+Color _link(BuildContext context) {
+  final p = Pal.of(context);
+  return p.clear ? p.mintText : const Color(0xFF005C3C);
+}
 
 /// Sombra leve nos ícones soltos: na estrada, eles passam por cima da faixa amarela.
 const _soft = [Shadow(color: Color(0x80000000), blurRadius: 7)];
@@ -1092,7 +1095,7 @@ class _PaceStep extends StatelessWidget {
       enabled: on,
       label: label,
       child: GlassTap(
-        spec: on ? const GlassSpec.blade(thick: 3) : const GlassSpec.well(),
+        spec: on ? GlassSpec.blade(thick: 3, tone: p.tone) : GlassSpec.well(tone: p.tone),
         onTap: on
             ? () {
                 HapticFeedback.selectionClick();

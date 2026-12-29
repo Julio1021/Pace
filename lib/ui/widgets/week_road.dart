@@ -32,6 +32,21 @@ class WeekRoadLayout {
   /// Onde o papel começa por cima da cena.
   double get sheetTop => topPad + 378 * unit;
   double get height => sheetTop + 46;
+
+  /// Vitórias-régias no lago que aparece atrás da folha translúcida: as primeiras, no
+  /// vazio em cima dos dias da semana; as outras, mais abaixo, entre os cartões.
+  List<Pad> get pads => [
+        for (final (kind, x, y, w, flip) in const [
+          (PadKind.group, 250.0, 100.0, 172.0, false),
+          (PadKind.flower, 150.0, 134.0, 52.0, false),
+          (PadKind.flower, 314.0, 140.0, 55.0, true),
+          (PadKind.leaf, 292.0, 252.0, 48.0, false),
+          (PadKind.group, 112.0, 330.0, 158.0, true),
+          (PadKind.flower, 306.0, 404.0, 54.0, false),
+          (PadKind.leaf, 62.0, 456.0, 46.0, true),
+        ])
+          (kind: kind, x: x * unit, y: sheetTop + y * unit, w: w * unit, flip: flip),
+      ];
 }
 
 /// A meta da semana como uma volta pela trilha do lago: o Guará sai da placa da
@@ -57,6 +72,9 @@ class WeekRoad extends StatefulWidget {
   final VoidCallback? onAction;
   final bool running;
 
+  /// Altura da cena quando o lago continua atrás da folha (vidro translúcido).
+  final double? depth;
+
   const WeekRoad({
     super.key,
     required this.sky,
@@ -70,6 +88,7 @@ class WeekRoad extends StatefulWidget {
     this.action,
     this.onAction,
     this.running = true,
+    this.depth,
   });
 
   @override
@@ -217,20 +236,23 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
-    final l = widget.layout;
+    final l = widget.layout, depth = widget.depth;
     final size = Size(l.width, l.height);
     // O sol e a lua ficam sempre abaixo da saudação.
     final hello = 14 + 52 * MediaQuery.textScalerOf(context).scale(10) / 10;
     final body = widget.sky.bodyAt;
     // Na chegada, o pórtico toma a direita: o sol vai para o meio das palmeiras.
     final arrived = _hasGoal && widget.km >= widget.goalKm * 0.94;
-    return SizedBox.fromSize(
-      size: size,
+    return SizedBox(
+      width: l.width,
+      height: depth ?? l.height,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
           Positioned.fill(
             child: TrailScene(
+              shallow: depth == null ? null : l.height,
+              pads: depth == null ? const [] : l.pads,
               sky: widget.sky,
               horizon: l.horizon,
               ground: l.ground,
@@ -244,12 +266,20 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
               call: _birds,
               body: Offset(arrived ? math.min(body.x, 0.40) : body.x, math.max(body.y, (l.topPad + hello + l.width * 0.07 + 8) / l.horizon)),
               running: widget.running,
-              runner: Positioned.fill(
+              runner: Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height: l.height,
                 child: RepaintBoundary(child: CustomPaint(size: size, painter: _RunnerPainter(this, Listenable.merge([_run, _sec])))),
               ),
             ),
           ),
-          Positioned.fill(
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            height: l.height,
             child: Semantics(
               label: 'Caminho da semana: ${widget.format(widget.km)} ${widget.caption}',
               child: RepaintBoundary(
@@ -270,7 +300,7 @@ class WeekRoadState extends State<WeekRoad> with TickerProviderStateMixin {
     return Positioned(
       left: right ? null : (head.dx - 26).clamp(12.0, w - 200),
       right: right ? (w - head.dx - 26).clamp(12.0, w - 200) : null,
-      bottom: widget.layout.height - head.dy + 6,
+      bottom: (widget.depth ?? widget.layout.height) - head.dy + 6,
       child: IgnorePointer(
         ignoring: _line == null,
         child: AnimatedOpacity(

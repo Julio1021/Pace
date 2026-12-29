@@ -653,7 +653,7 @@ class YearReviewBanner extends StatelessWidget {
       label: 'Abrir a retrospectiva $year',
       // A imagem emoldurada por uma lâmina de vidro.
       child: GlassPiece(
-        spec: const GlassSpec(GlassKind.pane),
+        spec: GlassSpec(GlassKind.pane, tone: Pal.of(context).tone),
         padding: const EdgeInsets.all(4),
         onTap: () => _open(context, year),
         child: ClipRRect(

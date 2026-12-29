@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -7,8 +9,9 @@ import '../world/sky.dart';
 import 'pace_ui.dart';
 
 /// Tela com uma cena no alto e uma folha de vidro que sobe por cima dela. A cena
-/// rola mais devagar que a folha e continua, desfocada, por trás do vidro. A
-/// barra de status troca de cor quando a folha chega ao topo.
+/// rola mais devagar que a folha e continua por trás do vidro: desfocada no fosco,
+/// ela mesma no translúcido. No fosco, a barra de status troca de cor quando a folha
+/// chega ao topo.
 class SceneScroll extends StatefulWidget {
   /// Céu da cena: o vidro pega a luz dele.
   final SkyInfo sky;
@@ -31,6 +34,14 @@ class SceneScroll extends StatefulWidget {
 
   /// Barra presa no alto (voltar, título); recebe se a folha já chegou nela.
   final Widget Function(BuildContext context, bool onPaper)? bar;
+
+  /// Quanto a cena anda em relação à folha.
+  static const _drift = 0.4;
+
+  /// Altura em que a cena deve ser feita: a de sempre, [base], ou, no vidro
+  /// translúcido, o bastante para aparecer atrás da folha inteira até o fim da rolagem
+  /// (null = a de sempre).
+  static double? depth(BuildContext context, double base) => Pal.of(context).clear ? math.max(base, MediaQuery.sizeOf(context).height + base * _drift + 4) : null;
 
   const SceneScroll({
     super.key,
@@ -61,10 +72,7 @@ class _SceneScrollState extends State<SceneScroll> {
   /// A folha já chegou ao pé da tela: ali o que rola some na névoa.
   final _low = ValueNotifier<bool>(false);
 
-  /// Quanto a cena anda em relação à folha.
-  static const _drift = 0.4;
-
-  double get _shift => _offset.value.clamp(0.0, widget.sceneHeight) * _drift;
+  double get _shift => _offset.value.clamp(0.0, widget.sceneHeight) * SceneScroll._drift;
 
   @override
   void initState() {
@@ -118,7 +126,7 @@ class _SceneScrollState extends State<SceneScroll> {
       builder: (context, scene) => ValueListenableBuilder<bool>(
         valueListenable: _onPaper,
         builder: (context, paper, child) => AnnotatedRegion<SystemUiOverlayStyle>(
-          value: systemBars(lightStatus: !paper, nav: p.bg),
+          value: systemBars(lightStatus: p.clear || !paper, nav: p.bg),
           child: Stack(
             children: [
               child!,
@@ -141,7 +149,8 @@ class _SceneScrollState extends State<SceneScroll> {
               builder: (context, _, child) => Positioned(top: -_shift, left: 0, right: 0, child: child!),
               child: ValueListenableBuilder<bool>(
                 valueListenable: _covered,
-                builder: (context, covered, child) => TickerMode(enabled: !covered, child: child!),
+                // Atrás do vidro translúcido ela continua à vista.
+                builder: (context, covered, child) => TickerMode(enabled: p.clear || !covered, child: child!),
                 child: scene(widget.scene),
               ),
             ),
@@ -155,20 +164,23 @@ class _SceneScrollState extends State<SceneScroll> {
 }
 
 /// Põe a folha no pé da tela e sobe a cena o quanto ela ocupar: na cena, o
-/// vidro sempre começa na altura [anchor]. Filhos: 'scene' e 'sheet'.
+/// vidro sempre começa na altura [anchor]. Filhos: 'scene' e 'sheet'. Com [through],
+/// a cena vai até o pé da tela, atrás da folha translúcida.
 class SceneOverSheet extends MultiChildLayoutDelegate {
   final double anchor;
-  SceneOverSheet(this.anchor);
+  final bool through;
+  SceneOverSheet(this.anchor, {this.through = false});
 
   @override
   void performLayout(Size size) {
     final sheet = layoutChild('sheet', BoxConstraints(minWidth: size.width, maxWidth: size.width, maxHeight: size.height));
     final top = size.height - sheet.height;
     positionChild('sheet', Offset(0, top));
-    layoutChild('scene', BoxConstraints.tight(size));
-    positionChild('scene', Offset(0, (top - anchor).clamp(-size.height, 0.0)));
+    final up = (top - anchor).clamp(-size.height, 0.0);
+    layoutChild('scene', BoxConstraints.tight(Size(size.width, size.height - (through ? up : 0))));
+    positionChild('scene', Offset(0, up));
   }
 
   @override
-  bool shouldRelayout(SceneOverSheet o) => o.anchor != anchor;
+  bool shouldRelayout(SceneOverSheet o) => o.anchor != anchor || o.through != through;
 }

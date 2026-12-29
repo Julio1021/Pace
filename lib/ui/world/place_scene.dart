@@ -51,13 +51,44 @@ Rect _frame(Size s, double horizon) {
 /// ter chegado.
 void paintFront(Canvas g, Size s, SkyInfo sky, String image, double horizon) => paintPlace(g, sky, image, _frame(s, horizon));
 
+/// O lugar inteiro numa foto só, com o céu: o fundo das páginas de vidro translúcido.
+/// [clear] é onde termina o título, escrito no céu.
+void paintPlaceStill(Canvas g, Size s, SkyInfo sky, Place place, {required double horizon, required double clear}) {
+  // O sol e a lua ficam à direita, abaixo do título e longe dos números.
+  final at = sky.bodyAt, body = Offset(s.width * (0.72 + 0.16 * at.x), horizon * at.y.clamp(0.56, 0.90));
+  paintSky(g, s, horizon, sky, body: body);
+  paintGround(g, s, horizon, sky.look);
+  paintSkyLife(g, s, horizon, sky, 6.5);
+  paintClouds(g, s, horizon, sky, 6.5, top: clear, puffs: false);
+  paintFront(g, s, sky, place.image, horizon);
+  _Shade(sky.look.top, clear).paint(g, s);
+}
+
+/// Onde há água nessa foto (o alfa), para as ondas.
+void paintPlaceWater(Canvas g, Size s, Place place, {required double horizon}) {
+  final map = Scenery.instance['${place.image}_mapa'];
+  if (map == null) return;
+  g.drawImageRect(map, Rect.fromLTWH(0, 0, map.width.toDouble(), map.height.toDouble()), _frame(s, horizon), Paint()..filterQuality = FilterQuality.medium);
+}
+
+/// O pedaço da foto em que ela se mexe.
+Rect placeAlive(Size s, Place place, double horizon) {
+  final f = _frame(s, horizon), a = place.alive;
+  return Rect.fromLTRB(f.left + a.left * f.width, f.top + a.top * f.height, f.left + a.right * f.width, f.top + a.bottom * f.height).intersect(Offset.zero & s);
+}
+
 /// Gramado aberto à beira do lago, com o horizonte em [horizon]: o chão das telas
 /// que desenham por cima dele. A imagem vai de 320 pontos acima do horizonte a
 /// 940 abaixo.
 void paintLawn(Canvas g, Size s, SkyInfo sky, double horizon) {
-  final k = math.max(s.width / _width, (s.height - horizon) / 940);
+  final k = _lawn(s, horizon);
   paintPlace(g, sky, 'gramado', Rect.fromLTWH((s.width - _width * k) / 2, horizon - 320 * k, _width * k, 1260 * k));
 }
+
+double _lawn(Size s, double horizon) => math.max(s.width / _width, (s.height - horizon) / 940);
+
+/// Até onde a imagem do gramado vai, abaixo do horizonte.
+double lawnGround(Size s, double horizon) => 940 * _lawn(s, horizon);
 
 /// Um lugar à frente de quem vai correr: céu com nuvens, a paisagem na luz de
 /// agora, a água que se mexe e as revoadas.

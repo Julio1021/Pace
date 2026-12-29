@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,8 +9,10 @@ import '../../core/theme.dart';
 import '../../domain/models.dart';
 import '../widgets/pace_ui.dart';
 import 'noise.dart';
+import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
+import 'world_scene.dart';
 
 /// Quilômetros por semana de cada ano (53 semanas), já suavizados para virar
 /// o perfil de uma serra.
@@ -68,6 +71,9 @@ class YearRangeLayout {
   double get back => topPad + text + 78 * k;
   double get front => back + math.min(190.0, 34.0 * (years - 1) + 40) * k;
   double get sheetTop => front + 20 * k;
+
+  /// A beira do lago, no vidro translúcido.
+  double get shore => front + 7 * k;
   double get height => sheetTop + 46;
   double base(int i) => years <= 1 ? front : back + math.pow(i / (years - 1), 1.12) * (front - back);
   double get horizon => back + 6;
@@ -81,7 +87,14 @@ class YearRange extends StatefulWidget {
   final SkyInfo sky;
   final int selected;
   final ValueChanged<int> onSelect;
-  const YearRange({super.key, required this.data, required this.layout, required this.sky, required this.selected, required this.onSelect});
+
+  /// Altura da cena no vidro translúcido: ao pé da serra há um lago que a reflete e
+  /// segue por trás da folha.
+  final double? depth;
+
+  /// Onde fica o sol no céu da cena, para o reflexo.
+  final Offset body;
+  const YearRange({super.key, required this.data, required this.layout, required this.sky, required this.selected, required this.onSelect, this.depth, this.body = Offset.zero});
 
   @override
   State<YearRange> createState() => YearRangeState();
@@ -113,6 +126,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
   @override
   void dispose() {
     _rise.dispose();
+    _mirror?.dispose();
     super.dispose();
   }
 
@@ -136,13 +150,64 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
   @override
   Widget build(BuildContext context) => Semantics(
         label: 'Serra dos anos, de ${widget.data.years.first} a ${widget.data.years.last}. Ano escolhido: ${widget.selected}',
-        child: RepaintBoundary(
-          child: CustomPaint(
-            size: Size(widget.layout.width, widget.layout.height),
-            painter: _RangePainter(_relief, widget.data, widget.layout, widget.sky, widget.selected, _rise),
-          ),
+        child: widget.depth == null
+            ? _range()
+            : Stack(
+                children: [
+                  _range(),
+                  Positioned.fill(
+                    top: widget.layout.shore,
+                    child: SceneryBuilder(
+                      names: Scenery.clouds,
+                      builder: (context, ready) => SceneClock(
+                        builder: (context, sec) => RepaintBoundary(child: CustomPaint(painter: _MirrorPainter(this, sec))),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+      );
+
+  Widget _range() => RepaintBoundary(
+        child: CustomPaint(
+          size: Size(widget.layout.width, widget.layout.height),
+          painter: _RangePainter(_relief, widget.data, widget.layout, widget.sky, widget.selected, _rise),
         ),
       );
+
+  ui.Image? _mirror;
+  Object? _mirrorKey;
+
+  /// Foto da serra e do céu, para o reflexo; refeita enquanto ela sobe.
+  ui.Image _reflection() {
+    final l = widget.layout, key = (_relief, widget.selected, skyKey(widget.sky), (_rise.value * 60).round(), l.shore);
+    if (_mirror == null || key != _mirrorKey) {
+      final old = _mirror, k = _rise.isAnimating ? 0.6 : 1.0, s = Size(l.width, l.shore);
+      final rec = ui.PictureRecorder(), g = Canvas(rec)..scale(k);
+      g.clipRect(Offset.zero & s);
+      paintSky(g, s, l.horizon, widget.sky, body: widget.body);
+      _RangePainter(_relief, widget.data, l, widget.sky, widget.selected, _rise, years: false).paint(g, Size(l.width, l.height));
+      final pic = rec.endRecording();
+      _mirror = pic.toImageSync((s.width * k).ceil(), (s.height * k).ceil());
+      pic.dispose();
+      _mirrorKey = key;
+      old?.dispose();
+    }
+    return _mirror!;
+  }
+}
+
+/// O lago ao pé da serra.
+class _MirrorPainter extends CustomPainter {
+  final YearRangeState scene;
+  final ValueListenable<double> sec;
+  _MirrorPainter(this.scene, this.sec) : super(repaint: Listenable.merge([sec, scene._rise]));
+
+  @override
+  void paint(Canvas g, Size s) => paintMirror(g, Offset.zero & s, scene._reflection(), scene.widget.sky, sec.value, unit: scene.widget.layout.k, deep: 128 * scene.widget.layout.k);
+
+  @override
+  bool shouldRepaint(_MirrorPainter o) => true;
 }
 
 /// Perfil de uma cadeia de montanhas: a altura (0 a ~1) a cada [step] pontos,
@@ -202,7 +267,10 @@ class _RangePainter extends CustomPainter {
   final SkyInfo sky;
   final int selected;
   final Animation<double> rise;
-  _RangePainter(this.r, this.d, this.l, this.sky, this.selected, this.rise) : super(repaint: rise);
+
+  /// Escreve os anos (no reflexo, não).
+  final bool years;
+  _RangePainter(this.r, this.d, this.l, this.sky, this.selected, this.rise, {this.years = true}) : super(repaint: rise);
 
   @override
   void paint(Canvas g, Size s) {
@@ -244,6 +312,7 @@ class _RangePainter extends CustomPainter {
           ..strokeJoin = StrokeJoin.round
           ..color = Colors.white.withValues(alpha: on ? 1 : 0.18 + 0.10 * t),
       );
+      if (!years) continue;
       final label = TextPainter(
         text: TextSpan(
           text: '${d.years[i]}',

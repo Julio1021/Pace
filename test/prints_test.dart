@@ -68,6 +68,15 @@ import 'helpers.dart';
 const _enabled = bool.fromEnvironment('PRINTS');
 const _flutterRoot = String.fromEnvironment('FLUTTER_ROOT');
 
+/// Prints com o vidro fosco: --dart-define=VIDRO=fosco.
+final _finish = GlassFinishX.parse(const String.fromEnvironment('VIDRO'));
+
+/// O vidro destes prints (os da troca de vidro mudam no meio).
+ThemeData _look(GlassFinish f) {
+  Backdrop.clear = f == GlassFinish.clear;
+  return buildTheme(f == GlassFinish.clear ? GlassTone.clear : GlassTone.day);
+}
+
 Future<void> _loadFonts() async {
   final dir = Directory('$_flutterRoot/bin/cache/artifacts/material_fonts');
   if (!dir.existsSync()) return;
@@ -163,6 +172,7 @@ Future<_Env> _makeEnv(WidgetTester tester, {bool withData = true, bool withProfi
       await app.saveProfile(app.profile);
     }
     final rec = Recorder(db: () => app.db, weightKg: () => app.profile.weightForCalc);
+    app.finish = _finish;
     env = _Env(app, rec);
   });
   return env;
@@ -201,8 +211,8 @@ Widget _wrap(_Env env, Widget home, {ThemeMode mode = ThemeMode.light, double te
       ],
       child: MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: _look(env.app.finish),
+        darkTheme: buildTheme(GlassTone.night),
         themeMode: mode,
         locale: const Locale('pt', 'BR'),
         supportedLocales: const [Locale('pt', 'BR')],

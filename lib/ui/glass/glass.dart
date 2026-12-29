@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart';
 import '../../core/theme.dart';
 import '../widgets/pace_ui.dart';
 import 'backdrop.dart';
+import 'landscape.dart';
 
 /// O vidro do PACE: um material só, em todas as peças.
 ///
@@ -21,9 +22,15 @@ import 'backdrop.dart';
 ///  * [mist]: o mesmo fundo sumindo aos poucos, para o que rola se perder
 ///    debaixo do título.
 ///
-/// A cor vem da paisagem de agora, desfocada ([Backdrop]). O desenho é feito por
-/// shaders/vidro.frag; sem ele, vale o desenho simples do fim deste arquivo.
+/// A cor vem da paisagem de agora, desfocada ([Backdrop]). Sem o programa de
+/// desenho, vale o desenho simples do fim deste arquivo.
 enum GlassKind { pane, well, gem, sheet, blade, float, page, mist }
+
+/// De que vidro é a peça: o fosco claro ([day]), o escuro das telas da noite
+/// ([night]), esse mesmo numa página clara ([smoked]) e o translúcido ([clear]), em
+/// que se vê a paisagem de verdade. O translúcido é desenhado por
+/// shaders/claro.frag; os outros, por shaders/vidro.frag.
+enum GlassTone { day, night, smoked, clear }
 
 /// Tudo o que define o desenho de uma peça.
 @immutable
@@ -40,41 +47,54 @@ class GlassSpec {
   /// Cor da peça; o alfa diz quanto ela pinta o vidro.
   final Color? tint;
 
-  /// Vidro escuro, para as telas da noite; [smoked], numa página clara.
-  final bool night, smoked;
+  final GlassTone tone;
 
-  const GlassSpec(this.kind, {this.radius = Radii.panel, this.thick = 4.5, this.bevel = 7, this.power = 1, this.cover = 1, this.tint, this.night = false, this.smoked = false});
+  /// Translúcida por cima de outra tela (janelas, menus, a barra de baixo): atrás dela
+  /// não está a paisagem limpa.
+  final bool over;
 
-  const GlassSpec.well({double radius = 99, Color? tint, bool night = false}) : this(GlassKind.well, radius: radius, thick: 0, tint: tint, night: night);
-  const GlassSpec.gem(Color color, {double radius = 99, double thick = 3, double power = 1, double cover = 1, bool night = false})
-      : this(GlassKind.gem, radius: radius, thick: thick, bevel: 5, power: power, cover: cover, tint: color, night: night);
-  const GlassSpec.blade({double radius = 99, double thick = 2.5, double power = 1, Color? tint, bool night = false})
-      : this(GlassKind.blade, radius: radius, thick: thick, bevel: 5, power: power, tint: tint, night: night);
+  const GlassSpec(this.kind, {this.radius = Radii.panel, this.thick = 4.5, this.bevel = 7, this.power = 1, this.cover = 1, this.tint, this.tone = GlassTone.day, this.over = false});
 
-  GlassSpec press(double by) => GlassSpec(kind, radius: radius, thick: math.max(0, thick - by), bevel: bevel, power: power, cover: cover, tint: tint, night: night, smoked: smoked);
+  const GlassSpec.well({double radius = 99, Color? tint, GlassTone tone = GlassTone.day}) : this(GlassKind.well, radius: radius, thick: 0, tint: tint, tone: tone);
+  const GlassSpec.gem(Color color, {double radius = 99, double thick = 3, double power = 1, double cover = 1, GlassTone tone = GlassTone.day})
+      : this(GlassKind.gem, radius: radius, thick: thick, bevel: 5, power: power, cover: cover, tint: color, tone: tone);
+  const GlassSpec.blade({double radius = 99, double thick = 2.5, double power = 1, Color? tint, GlassTone tone = GlassTone.day})
+      : this(GlassKind.blade, radius: radius, thick: thick, bevel: 5, power: power, tint: tint, tone: tone);
+
+  bool get night => tone == GlassTone.night || tone == GlassTone.smoked;
+  bool get smoked => tone == GlassTone.smoked;
+  bool get clear => tone == GlassTone.clear;
+
+  GlassSpec press(double by) => GlassSpec(kind, radius: radius, thick: math.max(0, thick - by), bevel: bevel, power: power, cover: cover, tint: tint, tone: tone, over: over);
 
   @override
   bool operator ==(Object other) =>
-      other is GlassSpec && other.kind == kind && other.radius == radius && other.thick == thick && other.bevel == bevel && other.power == power && other.cover == cover && other.tint == tint && other.night == night && other.smoked == smoked;
+      other is GlassSpec && other.kind == kind && other.radius == radius && other.thick == thick && other.bevel == bevel && other.power == power && other.cover == cover && other.tint == tint && other.tone == tone && other.over == over;
   @override
-  int get hashCode => Object.hash(kind, radius, thick, bevel, power, cover, tint, night, smoked);
+  int get hashCode => Object.hash(kind, radius, thick, bevel, power, cover, tint, tone, over);
 }
 
-/// O programa do vidro, carregado ao abrir o app.
+/// Os programas do vidro, carregados ao abrir o app.
 class Glass {
-  static ui.FragmentShader? _shader;
+  static ui.FragmentShader? _frosted, _clear;
 
   /// Avisa quando o programa chega (as peças já desenhadas se refazem).
   static final ready = ValueNotifier<bool>(false);
 
   static Future<void> load() async {
     if (ready.value) return;
-    try {
-      _shader = (await ui.FragmentProgram.fromAsset('shaders/vidro.frag')).fragmentShader();
-      ready.value = true;
-    } catch (_) {
-      // Sem o programa, fica o desenho simples.
+    Future<ui.FragmentShader?> open(String name) async {
+      try {
+        return (await ui.FragmentProgram.fromAsset('shaders/$name.frag')).fragmentShader();
+      } catch (_) {
+        return null; // sem o programa, fica o desenho simples
+      }
     }
+
+    final both = await Future.wait([open('vidro'), open('claro')]);
+    _frosted = both[0];
+    _clear = both[1];
+    ready.value = _frosted != null || _clear != null;
   }
 
   /// Inclinação do celular (-1 a 1): a luz e a paisagem de trás acompanham.
@@ -89,24 +109,26 @@ class Glass {
 
   /// Desenha uma peça com o canto em (0,0). [at] é onde ela está na tela, e
   /// [view], onde está o canto da paisagem de trás.
-  static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset view = Offset.zero, Backdrop? back, double? px, Size? screen}) {
+  static void paint(Canvas g, Size s, GlassSpec spec, {Offset? at, Offset? view, Backdrop? back, double? px, Size? screen}) {
     if (s.isEmpty) return;
-    final sh = ready.value ? _shader : null, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value;
+    final clear = spec.clear, sh = clear ? _clear : _frosted, land = back ?? Backdrop.front, all = screen ?? _screen, t = tilt.value;
     if (sh == null) return _plain(g, s, spec, land);
-    final o = at ?? Offset(0, all.height * 0.45), c = spec.tint;
+    final o = at ?? Offset(0, all.height * 0.45), c = spec.tint, from = view ?? (clear ? land.at(null) : Offset.zero);
     final v = [
       s.width, s.height, o.dx, o.dy, all.width, all.height, t.dx, t.dy, //
       spec.radius, spec.thick, spec.bevel, px ?? pixel,
-      spec.kind.index.toDouble(), spec.power, spec.night ? (spec.smoked ? 2.0 : 1.0) : 0.0, spec.cover,
+      spec.kind.index.toDouble(), spec.power, clear ? (spec.over ? 1.0 : 0.0) : (spec.night ? (spec.smoked ? 2.0 : 1.0) : 0.0), spec.cover,
       c?.r ?? 0, c?.g ?? 0, c?.b ?? 0, c?.a ?? 0,
-      view.dx, view.dy, land.area.width, land.area.height,
+      from.dx, from.dy, land.area.width, land.area.height,
       land.edge.r, land.edge.g, land.edge.b, 1.0,
       land.sun.r, land.sun.g, land.sun.b, land.side,
+      if (clear) ...[land.deep.r, land.deep.g, land.deep.b, land.sharp == null ? 0.0 : 1.0],
     ];
     for (var i = 0; i < v.length; i++) {
       sh.setFloat(i, v[i]);
     }
-    sh.setImageSampler(0, land.image, filterQuality: FilterQuality.low);
+    sh.setImageSampler(0, clear ? land.veil : land.image, filterQuality: FilterQuality.low);
+    if (clear) sh.setImageSampler(1, land.sharp ?? land.veil, filterQuality: FilterQuality.low);
     // Folga em volta para a sombra e a luz que cai embaixo: só até onde elas chegam.
     final area = switch (spec.kind) {
       GlassKind.page || GlassKind.mist => Offset.zero & s,
@@ -133,8 +155,10 @@ class GlassLayer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final moves = <Listenable>[Glass.ready, Glass.tilt];
-    // O poço e a gema não deixam ver a paisagem: não precisam seguir nada.
-    var s = spec.kind == GlassKind.well || spec.kind == GlassKind.gem ? null : Scrollable.maybeOf(context);
+    // O poço e a gema não deixam ver a paisagem (e o botão translúcido só tem o véu):
+    // não precisam seguir nada.
+    final loose = spec.kind == GlassKind.well || spec.kind == GlassKind.gem || (spec.clear && spec.kind == GlassKind.blade);
+    var s = loose ? null : Scrollable.maybeOf(context);
     while (s != null) {
       moves.add(s.position);
       s = Scrollable.maybeOf(s.context);
@@ -286,6 +310,7 @@ class GlassPiece extends StatelessWidget {
           fit: StackFit.passthrough,
           clipBehavior: Clip.none,
           children: [
+            if (s.clear && s.over) Positioned.fill(child: GlassBlur(radius: r)),
             Positioned.fill(child: GlassLayer(s)),
             Material(
               type: MaterialType.transparency,
@@ -331,7 +356,7 @@ class GlassDeco extends Decoration {
   Decoration? lerpTo(Decoration? b, double t) => b is GlassDeco ? _mix(this, b, t) : super.lerpTo(b, t);
   static GlassDeco _mix(GlassDeco a, GlassDeco b, double t) {
     final x = a.spec, y = b.spec;
-    if (x.kind != y.kind || x.night != y.night) return t < 0.5 ? a : b;
+    if (x.kind != y.kind || x.tone != y.tone) return t < 0.5 ? a : b;
     double n(double p, double q) => p + (q - p) * t;
     return GlassDeco(GlassSpec(x.kind,
         radius: n(x.radius, y.radius),
@@ -340,8 +365,8 @@ class GlassDeco extends Decoration {
         power: n(x.power, y.power),
         cover: n(x.cover, y.cover),
         tint: Color.lerp(x.tint, y.tint, t),
-        night: x.night,
-        smoked: x.smoked));
+        tone: x.tone,
+        over: x.over));
   }
 
   @override
@@ -386,23 +411,24 @@ class GlassSheet extends StatelessWidget {
   const GlassSheet({super.key, required this.child, this.padding = EdgeInsets.zero, this.radius = Radii.sheet});
 
   @override
-  Widget build(BuildContext context) => Stack(
-        fit: StackFit.passthrough,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            bottom: -MediaQuery.sizeOf(context).height,
-            child: GlassLayer(GlassSpec(GlassKind.sheet, radius: radius, thick: 0, bevel: 9, night: Pal.of(context).dark)),
-          ),
-          Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
-        ],
-      );
+  Widget build(BuildContext context) {
+    final tone = Pal.of(context).tone, foot = -MediaQuery.sizeOf(context).height;
+    final over = tone == GlassTone.clear && (BackdropScope.of(context)?.$1.over ?? false);
+    Widget fill(Widget child) => Positioned(left: 0, right: 0, top: 0, bottom: foot, child: child);
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        if (over) fill(GlassBlur(radius: BorderRadius.vertical(top: Radius.circular(radius)))),
+        fill(GlassLayer(GlassSpec(GlassKind.sheet, radius: radius, thick: 0, bevel: 9, tone: tone, over: over))),
+        Material(type: MaterialType.transparency, child: Padding(padding: padding, child: child)),
+      ],
+    );
+  }
 }
 
-/// Fundo das páginas sem cenário: a paisagem de agora lá longe, atrás do vidro.
+/// Fundo das páginas sem cenário: a paisagem de agora atrás do vidro. No fosco, só as
+/// cores dela, lá longe; no translúcido, ela mesma, com o lago se mexendo.
 class GlassPage extends StatelessWidget {
   final Widget child;
   const GlassPage({super.key, required this.child});
@@ -410,12 +436,17 @@ class GlassPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     Backdrop.hour.sync(context);
+    final clear = Pal.of(context).clear;
+    final page = Stack(
+      fit: StackFit.expand,
+      children: [
+        GlassLayer(GlassSpec(GlassKind.page, thick: 0, tone: clear ? GlassTone.clear : GlassTone.day)),
+        Material(type: MaterialType.transparency, child: child),
+      ],
+    );
     return BackdropScope(
       backdrop: Backdrop.hour,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [const GlassLayer(GlassSpec(GlassKind.page, thick: 0)), Material(type: MaterialType.transparency, child: child)],
-      ),
+      child: clear ? LandscapePage(back: Backdrop.hour, child: page) : page,
     );
   }
 }
@@ -434,7 +465,7 @@ class GlassMist extends StatelessWidget {
           duration: Duration(milliseconds: motionOn(context) ? 180 : 0),
           child: SizedBox(
             height: solid + fade,
-            child: GlassLayer(GlassSpec(GlassKind.mist, radius: up ? fade : solid, thick: up ? 0 : solid + fade)),
+            child: GlassLayer(GlassSpec(GlassKind.mist, radius: up ? fade : solid, thick: up ? 0 : solid + fade, tone: Pal.of(context).clear ? GlassTone.clear : GlassTone.day)),
           ),
         ),
       );
@@ -463,6 +494,37 @@ class FootMist extends StatelessWidget {
   }
 }
 
+/// Desfoca, aviva e escurece o que está atrás de uma peça translúcida que fica por cima
+/// de outra tela. [light] diz quanta luz passa.
+class GlassBlur extends StatelessWidget {
+  final BorderRadius radius;
+  final bool bar;
+
+  /// Uma janela precisa esconder bem o texto de trás; na barra de baixo, [bar], ainda se
+  /// vê o que passa.
+  const GlassBlur({super.key, required this.radius, this.bar = false});
+
+  static final _window = _dusk(22, 0.50, 7), _bar = _dusk(8, 0.80, 3);
+
+  static ui.ImageFilter _dusk(double blur, double light, double lift) {
+    // Cores 25% mais vivas, com a luz já reduzida.
+    const r = -0.05315, g = -0.1788, b = -0.01805;
+    double k(double v) => v * light;
+    return ui.ImageFilter.compose(
+      outer: ui.ImageFilter.blur(sigmaX: blur, sigmaY: blur, tileMode: TileMode.clamp),
+      inner: ColorFilter.matrix(<double>[
+        k(1.25 + r), k(g), k(b), 0, lift, //
+        k(r), k(1.25 + g), k(b), 0, lift, //
+        k(r), k(g), k(1.25 + b), 0, lift, //
+        0, 0, 0, 1, 0, //
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => ClipRRect(borderRadius: radius, child: BackdropFilter(filter: bar ? _bar : _window, child: const SizedBox.expand()));
+}
+
 /// Vidro solto sobre o que está passando atrás, desfocado de verdade.
 class GlassFloat extends StatelessWidget {
   final Widget child;
@@ -482,20 +544,29 @@ class GlassFloat extends StatelessWidget {
   );
 
   @override
-  Widget build(BuildContext context) => Stack(
-        fit: StackFit.passthrough,
-        clipBehavior: Clip.none,
-        children: [
-          Positioned.fill(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(radius),
-              child: BackdropFilter(filter: _filter, child: const SizedBox.expand()),
-            ),
-          ),
-          Positioned.fill(child: GlassLayer(GlassSpec(GlassKind.float, radius: radius, thick: 4, bevel: 9, cover: 0.62))),
-          child,
-        ],
-      );
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(radius), clear = Pal.of(context).clear;
+    return Stack(
+      fit: StackFit.passthrough,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(
+          child: clear
+              ? GlassBlur(radius: r, bar: true)
+              : ClipRRect(
+                  borderRadius: r,
+                  child: BackdropFilter(filter: _filter, child: const SizedBox.expand()),
+                ),
+        ),
+        Positioned.fill(
+          child: GlassLayer(clear
+              ? GlassSpec(GlassKind.float, radius: radius, thick: 4, bevel: 9, tone: GlassTone.clear, over: true)
+              : GlassSpec(GlassKind.float, radius: radius, thick: 4, bevel: 9, cover: 0.62)),
+        ),
+        child,
+      ],
+    );
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -504,8 +575,8 @@ class GlassFloat extends StatelessWidget {
 
 /// Campo de texto: um rebaixo no vidro; o foco e o erro acendem a beirada.
 class WellBorder extends OutlineInputBorder {
-  final bool night;
-  const WellBorder({super.borderRadius = const BorderRadius.all(Radius.circular(Radii.tile)), super.borderSide = BorderSide.none, super.gapPadding, this.night = false});
+  final GlassTone tone;
+  const WellBorder({super.borderRadius = const BorderRadius.all(Radius.circular(Radii.tile)), super.borderSide = BorderSide.none, super.gapPadding, this.tone = GlassTone.day});
 
   /// O nome do campo fica dentro do rebaixo, e não cortando a beirada.
   @override
@@ -513,9 +584,9 @@ class WellBorder extends OutlineInputBorder {
 
   @override
   WellBorder copyWith({BorderSide? borderSide, BorderRadius? borderRadius, double? gapPadding}) =>
-      WellBorder(borderSide: borderSide ?? this.borderSide, borderRadius: borderRadius ?? this.borderRadius, gapPadding: gapPadding ?? this.gapPadding, night: night);
+      WellBorder(borderSide: borderSide ?? this.borderSide, borderRadius: borderRadius ?? this.borderRadius, gapPadding: gapPadding ?? this.gapPadding, tone: tone);
   @override
-  WellBorder scale(double t) => WellBorder(borderSide: borderSide.scale(t), borderRadius: borderRadius * t, gapPadding: gapPadding * t, night: night);
+  WellBorder scale(double t) => WellBorder(borderSide: borderSide.scale(t), borderRadius: borderRadius * t, gapPadding: gapPadding * t, tone: tone);
   @override
   ShapeBorder? lerpFrom(ShapeBorder? a, double t) => a is WellBorder ? _mix(a, this, t) : super.lerpFrom(a, t);
   @override
@@ -524,14 +595,14 @@ class WellBorder extends OutlineInputBorder {
         borderRadius: BorderRadius.lerp(a.borderRadius, b.borderRadius, t)!,
         borderSide: BorderSide.lerp(a.borderSide, b.borderSide, t),
         gapPadding: b.gapPadding,
-        night: b.night,
+        tone: b.tone,
       );
 
   @override
   void paint(Canvas canvas, Rect rect, {double? gapStart, double gapExtent = 0.0, double gapPercentage = 0.0, TextDirection? textDirection}) {
     canvas.save();
     canvas.translate(rect.left, rect.top);
-    Glass.paint(canvas, rect.size, GlassSpec.well(radius: borderRadius.topLeft.x, night: night));
+    Glass.paint(canvas, rect.size, GlassSpec.well(radius: borderRadius.topLeft.x, tone: tone));
     canvas.restore();
     if (borderSide.style == BorderStyle.none || borderSide.width <= 0) return;
     canvas.drawRRect(
@@ -545,9 +616,9 @@ class WellBorder extends OutlineInputBorder {
 
   @override
   bool operator ==(Object other) =>
-      other is WellBorder && other.borderSide == borderSide && other.borderRadius == borderRadius && other.gapPadding == gapPadding && other.night == night;
+      other is WellBorder && other.borderSide == borderSide && other.borderRadius == borderRadius && other.gapPadding == gapPadding && other.tone == tone;
   @override
-  int get hashCode => Object.hash(borderSide, borderRadius, gapPadding, night);
+  int get hashCode => Object.hash(borderSide, borderRadius, gapPadding, tone);
 }
 
 /// Contorno das janelas e menus do sistema: fio de luz no alto, grossura e
@@ -608,7 +679,49 @@ class GlassShape extends RoundedRectangleBorder {
 // Desenho simples, para quando o programa não carrega
 // ---------------------------------------------------------------------------
 
+/// O translúcido sem o programa: um véu escuro e um fio de luz em volta.
+void _plainClear(Canvas g, Size s, GlassSpec spec, Backdrop land) {
+  final rect = Offset.zero & s, deep = land.deep;
+  final rr = RRect.fromRectAndRadius(rect, Radius.circular(math.min(spec.radius, s.shortestSide / 2)));
+  void rim(double a) => g.drawRRect(
+        rr.deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Colors.white.withValues(alpha: a),
+      );
+  switch (spec.kind) {
+    case GlassKind.page:
+      g.drawRect(rect, Paint()..color = deep.withValues(alpha: 0.45));
+    case GlassKind.mist:
+      g.drawRect(rect, Paint()..shader = ui.Gradient.linear(Offset(0, spec.radius), Offset(0, spec.thick), [deep, deep.withValues(alpha: 0)]));
+    case GlassKind.sheet:
+      final top = RRect.fromRectAndCorners(rect, topLeft: Radius.circular(spec.radius), topRight: Radius.circular(spec.radius));
+      g.drawRRect(top, Paint()..color = deep.withValues(alpha: 0.5));
+      g.drawRRect(
+        top.deflate(0.5),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = Colors.white.withValues(alpha: 0.6),
+      );
+    case GlassKind.well:
+      g.drawRRect(rr, Paint()..color = deep.withValues(alpha: 0.4));
+      if (spec.tint != null) g.drawRRect(rr, Paint()..color = spec.tint!);
+      rim(0.14);
+    case GlassKind.gem:
+      final c = spec.tint ?? PaceColors.vivid;
+      if (spec.thick > 0) g.drawRRect(rr.shift(Offset(0, spec.thick)), Paint()..color = Color.lerp(c, Colors.black, 0.36)!);
+      g.drawRRect(rr, Paint()..color = c.withValues(alpha: spec.cover));
+      rim(0.4);
+    case GlassKind.pane || GlassKind.blade || GlassKind.float:
+      if (spec.thick > 0) g.drawRRect(rr.shift(Offset(0, spec.thick)), Paint()..color = land.edge.withValues(alpha: 0.5));
+      g.drawRRect(rr, Paint()..color = deep.withValues(alpha: spec.kind == GlassKind.blade ? 0.45 : 0.6));
+      if (spec.tint != null) g.drawRRect(rr, Paint()..color = spec.tint!);
+      rim(0.5);
+  }
+}
+
 void _plain(Canvas g, Size s, GlassSpec spec, Backdrop land) {
+  if (spec.clear) return _plainClear(g, s, spec, land);
   final rect = Offset.zero & s, dark = spec.night;
   final rr = RRect.fromRectAndRadius(rect, Radius.circular(math.min(spec.radius, s.shortestSide / 2)));
   ui.Gradient down(Color a, Color b) => ui.Gradient.linear(rect.topCenter, rect.bottomCenter, [a, b]);

@@ -37,7 +37,7 @@ class _ShapePainter extends CustomPainter {
       final col = b.level >= 0.8 ? p.mint : (b.level >= 0.45 ? const Color(0xFF86DBBE) : p.mintMid);
       final r = Rect.fromLTWH(x, s.height - h, w, h), round = (w / 2).clamp(0.0, big ? 5.0 : 2.6);
       if (big && w > 6 && !dim) {
-        paintGel(g, r, col, radius: round, night: p.dark);
+        paintGel(g, r, col, radius: round, tone: p.tone);
       } else {
         g.drawRRect(RRect.fromRectAndRadius(r, Radius.circular(round)), Paint()..color = dim ? col.withValues(alpha: 0.5) : col);
       }
@@ -82,7 +82,7 @@ class _LoadPainter extends CustomPainter {
     for (final (i, v) in week.indexed) {
       final h = s.height * (v / top).clamp(0.12, 1.0);
       final color = now == i + 1 ? PaceColors.go : (now != null && i + 1 < now! ? p.mint : p.mintMid);
-      paintGel(g, Rect.fromLTWH(i * (w + gap), s.height - h, w, h), color, radius: 5, night: p.dark);
+      paintGel(g, Rect.fromLTWH(i * (w + gap), s.height - h, w, h), color, radius: 5, tone: p.tone);
     }
   }
 

@@ -47,6 +47,16 @@ extension IntroModeX on IntroMode {
       };
 }
 
+/// De que vidro são as telas: o translúcido, que deixa ver a paisagem, ou o fosco,
+/// claro e leitoso.
+enum GlassFinish { clear, frosted }
+
+extension GlassFinishX on GlassFinish {
+  String get key => switch (this) { GlassFinish.clear => 'translucido', GlassFinish.frosted => 'fosco' };
+  String get label => switch (this) { GlassFinish.clear => 'Translúcido', GlassFinish.frosted => 'Fosco' };
+  static GlassFinish parse(String? s) => s == 'fosco' ? GlassFinish.frosted : GlassFinish.clear;
+}
+
 /// Estado global: perfil e lista de corridas concluídas (mais recentes primeiro).
 class AppState extends ChangeNotifier {
   AppState() {
@@ -112,6 +122,16 @@ class AppState extends ChangeNotifier {
     priorityMode = v;
     notifyListeners();
     await db.setKv('priority_mode', v ? '1' : '0');
+  }
+
+  /// O vidro das telas.
+  GlassFinish finish = GlassFinish.clear;
+
+  Future<void> setFinish(GlassFinish v) async {
+    if (v == finish) return;
+    finish = v;
+    notifyListeners();
+    await db.setKv('glass_finish', v.key);
   }
 
   /// A luz do vidro acompanha a inclinação do celular.
@@ -362,6 +382,7 @@ class AppState extends ChangeNotifier {
       sport = SportX.parse(await db.getKv('sport'));
       bikeVoiceEveryKm = int.tryParse(await db.getKv('bike_voice_every_km') ?? '') ?? 5;
       priorityMode = (await db.getKv('priority_mode')) != '0';
+      finish = GlassFinishX.parse(await db.getKv('glass_finish'));
       movingLight = (await db.getKv('moving_light')) != '0';
       introMode = IntroModeX.parse(await db.getKv('intro_mode'), legacyEnabled: await db.getKv('intro_enabled'));
       try {

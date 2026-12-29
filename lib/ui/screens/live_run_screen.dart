@@ -490,7 +490,7 @@ class _Capsule extends StatelessWidget {
   Widget build(BuildContext context) => Container(
         constraints: const BoxConstraints(minHeight: 60),
         padding: EdgeInsets.fromLTRB(14, 7, trailing == null ? 20 : 8, 7),
-        decoration: GlassDeco(GlassSpec.blade(radius: 30, night: true, tint: color.withValues(alpha: 0.86))),
+        decoration: GlassDeco(GlassSpec.blade(radius: 30, tone: GlassTone.night, tint: color.withValues(alpha: 0.86))),
         child: Row(
           children: [
             leading,
@@ -603,7 +603,7 @@ class _Controls extends StatelessWidget {
               button: true,
               label: 'Pausar',
               child: GlassTap(
-                spec: const GlassSpec.gem(PaceColors.go, thick: 4, night: true),
+                spec: const GlassSpec.gem(PaceColors.go, thick: 4, tone: GlassTone.night),
                 onTap: () {
                   HapticFeedback.mediumImpact();
                   onPauseResume();

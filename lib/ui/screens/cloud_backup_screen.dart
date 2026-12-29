@@ -131,11 +131,11 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
                         ? ('Conectado', 'Nenhum backup enviado ainda')
                         : ('Tudo guardado', '${cloudWhen(last, sentence: true).replaceFirstMapped(RegExp('^.'), (m) => m[0]!.toUpperCase())}\n${_countRuns(app)}${app.lastCloudSize == null ? '' : ', ${cloudSize(app.lastCloudSize!)}'}');
     final top = MediaQuery.paddingOf(context).top;
-    final sheetTop = CloudScene.cloudTop(top) + CloudScene.cloudHeight(k) + 34;
+    final sheetTop = CloudScene.cloudTop(top) + CloudScene.cloudHeight(k) + 34, base = sheetTop + 46;
     return Scaffold(
       body: SceneScroll(
         sky: sky,
-        sceneHeight: sheetTop + 46,
+        sceneHeight: base,
         sheetTop: sheetTop,
         bar: (context, paper) => Row(
           children: [
@@ -150,7 +150,7 @@ class _CloudBackupScreenState extends State<CloudBackupScreen> {
             ),
           ],
         ),
-        scene: CloudScene(sky: sky, height: sheetTop + 46, topPad: top, title: title, detail: detail, safe: on && last != null && !app.cloudWaitingWifi, busy: on && app.cloudBusy),
+        scene: CloudScene(sky: sky, height: base, depth: SceneScroll.depth(context, base), topPad: top, title: title, detail: detail, safe: on && last != null && !app.cloudWaitingWifi, busy: on && app.cloudBusy),
         header: const SizedBox(),
         sheet: _sheet(app),
       ),

@@ -13,6 +13,7 @@ import '../../domain/coach.dart';
 import '../../services/pcloud.dart';
 import '../../state/app_state.dart';
 import '../widgets/common.dart';
+import '../widgets/finish_picker.dart';
 import '../widgets/goals_card.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/race_bib.dart';
@@ -99,17 +100,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
         final bib = BibLayout(width: c.maxWidth, top: top + 24 + BibLayout.peek, k: k.clamp(1.0, 1.5));
         final ground = bib.bottom + 20, sheetTop = ground + 18;
         final unit = c.maxWidth / 360 * 1.15, street = ground - Trail.feet * unit;
+        final base = sheetTop + 46, depth = SceneScroll.depth(context, base);
         return SceneScroll(
           sky: sky,
-          sceneHeight: sheetTop + 46,
+          sceneHeight: base,
           sheetTop: sheetTop,
           onTapScene: (at) => _holder.currentState?.tapAt(at),
           scene: SizedBox(
-            height: sheetTop + 46,
+            height: depth ?? base,
             child: Stack(
               children: [
                 Positioned.fill(
                   child: TrailScene(
+                    shallow: depth == null ? null : base,
                     sky: sky,
                     horizon: street - 26,
                     ground: street,
@@ -119,7 +122,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     birds: false,
                   ),
                 ),
-                Positioned.fill(child: BibHolder(key: _holder, layout: bib, groundY: ground)),
+                Positioned(top: 0, left: 0, right: 0, height: base, child: BibHolder(key: _holder, layout: bib, groundY: ground)),
               ],
             ),
           ),
@@ -217,6 +220,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
         SettingGroup(
           indent: SettingGroup.gems,
           children: [
+            SettingRow(
+              leading: const GemIcon(Icons.water_drop_rounded, Bloom.hydrangea),
+              title: 'Vidro das telas',
+              end: 12,
+              onTap: () => pickFinish(context),
+              trailing: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(app.finish.label, style: TextStyle(fontSize: 15, height: 1.2, fontWeight: FontWeight.w600, color: p.mintText)),
+                  const SizedBox(width: 2),
+                  Icon(Icons.unfold_more_rounded, size: 20, color: p.muted),
+                ],
+              ),
+            ),
             SettingChoice<IntroMode>(
               leading: const GemIcon(Icons.auto_awesome_rounded, Bloom.goldIpe),
               title: 'Animação de abertura',

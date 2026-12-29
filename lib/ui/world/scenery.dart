@@ -126,8 +126,9 @@ List<String> scenesFor(SkyInfo sky, Iterable<String> places) => [
         for (final (h, _) in sky.lights) '${p}_$h',
     ];
 
-/// Pinta [place] em [dst] misturando as horas vizinhas (e o tempo fechado).
-void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst) {
+/// Pinta [place] em [dst] misturando as horas vizinhas (e o tempo fechado). [part] é o
+/// pedaço da imagem, em pontos dela (null = inteira).
+void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst, {Rect? part}) {
   final s = Scenery.instance;
   var first = true;
   for (final (h, w) in sky.lights) {
@@ -137,7 +138,7 @@ void paintPlace(Canvas g, SkyInfo sky, String place, Rect dst) {
       ..filterQuality = FilterQuality.medium
       ..color = Color.fromRGBO(0, 0, 0, first ? 1 : w);
     if (h == SkyInfo.cloudy) p.colorFilter = ColorFilter.mode(sky.dim, BlendMode.modulate);
-    g.drawImageRect(im, Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), dst, p);
+    g.drawImageRect(im, part ?? Rect.fromLTWH(0, 0, im.width.toDouble(), im.height.toDouble()), dst, p);
     first = false;
   }
 }
@@ -235,8 +236,10 @@ class Rise extends StatelessWidget {
 // ---------------------------------------------------------------------------
 
 /// Reflexo vivo: [image] guarda o que está acima da água, com a linha d'água no
-/// pé, e é desenhada de cabeça para baixo em [area], tremendo com as ondas.
-void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {required double unit}) {
+/// pé, e é desenhada de cabeça para baixo em [area], tremendo com as ondas. [deep]:
+/// o lago continua por trás de uma folha de vidro translúcido, e só os primeiros
+/// [deep] pontos são a parte que aparece sem ela.
+void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {required double unit, double? deep}) {
   final l = sky.look;
   final program = Scenery.instance.water;
   final scale = area.width / image.width; // pontos da tela por ponto do espelho
@@ -261,7 +264,7 @@ void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {
   final s = program.fragmentShader();
   _uniforms(s, [
     area.left, area.top, area.width, area.height, //
-    sec, unit, 0,
+    sec, unit, deep == null ? 0 : -deep,
     l.water.r, l.water.g, l.water.b, 0.86 - 0.30 * sky.overcast,
     l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
     image.width * scale, image.height * scale, sky.wind,

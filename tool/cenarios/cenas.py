@@ -1145,7 +1145,22 @@ def so_serra(det=1.0):
     return E.luzes()
 
 
-CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, gramado=gramado, campo=campo, fundo=fundo, so_serra=so_serra)
+def regias(det=1.0):
+    """Vitórias-régias de perto, para a água que aparece atrás do vidro translúcido:
+    um grupo de quatro e duas soltas, lado a lado na mesma imagem."""
+    pecas = [
+        # x, y, raio, giro, flor, semente
+        (0.28, 0.12, 0.235, 0.9, False, 1), (0.66, -0.20, 0.245, 5.5, 1.25, 0), (1.03, 0.21, 0.275, 2.3, False, 2), (1.58, -0.04, 0.315, 4.2, 1.35, 3),
+        (2.22, 0.0, 0.265, 5.0, 1.25, 5), (2.85, 0.0, 0.25, 2.9, False, 6),
+    ]
+    for i, (x, y, r, giro, flor, s) in enumerate(pecas):
+        E.objeto(f"regia{i}", E.malha(f"regia{i}", P.vitoria_regia(s, r, flor=flor), suave=True), (x, y, 0.004 * i), (0, 0, giro))
+    E.nevoa((0, -60, 0), 1e6, 9000)
+    _plano((1.6, 0.0, 0.0), 3.2, 1280, 220, 200, 23.0)
+    return E.luzes(**LADO)
+
+
+CENAS = dict(lago=lago, parque=parque, serra=serra, estrada=estrada, gramado=gramado, campo=campo, fundo=fundo, so_serra=so_serra, regias=regias)
 for _i in range(5):
     CENAS[f"trilha{_i}"] = lambda det=1.0, i=_i: trilha(det, i)
     CENAS[f"frente{_i}"] = lambda det=1.0, i=_i: trilha(det, i, True)

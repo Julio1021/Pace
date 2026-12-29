@@ -121,6 +121,11 @@ class TrailScene extends StatefulWidget {
   /// Quem corre na trilha, entre a paisagem e as plantas da margem.
   final Widget? runner;
 
+  /// Altura da cena sem o lago fundo. No vidro translúcido a cena é mais alta que isso:
+  /// daí para baixo só há água, que aparece por trás da folha, com as [pads].
+  final double? shallow;
+  final List<Pad> pads;
+
   const TrailScene({
     super.key,
     required this.sky,
@@ -139,6 +144,8 @@ class TrailScene extends StatefulWidget {
     this.running = true,
     this.call,
     this.runner,
+    this.shallow,
+    this.pads = const [],
   });
 
   @override
@@ -183,7 +190,7 @@ class _TrailSceneState extends State<TrailScene> {
   /// Reflexo do que está acima da água; refeito quando algo muda de lugar.
   ui.Image _reflection(Size s, double sec) {
     final v = widget;
-    final key = (skyKey(v.sky), v.arch, v.scale, v.ground, s, (v.cam() * 4).round(), Scenery.instance.settled('nuvem0'));
+    final key = (skyKey(v.sky), v.arch, v.scale, v.ground, s.width, (v.cam() * 4).round(), Scenery.instance.settled('nuvem0'));
     if (_mirror == null || key != _mirrorKey) {
       final old = _mirror;
       _mirror = _snapshot(s, v.ground + 1, v.moving ? 0.75 : 1.25, (g) {
@@ -204,7 +211,10 @@ class _TrailSceneState extends State<TrailScene> {
     return LayoutBuilder(builder: (context, c) {
       final w = c.maxWidth / v.scale;
       final (a, b) = v.span ?? (v.cam(), v.cam());
-      final names = scenesFor(sky, Trail.places(a, b - a + w));
+      final names = scenesFor(sky, [...Trail.places(a, b - a + w), if (v.pads.isNotEmpty) 'regias']);
+      final shallow = v.shallow;
+      // Tudo o que não é água fica na parte de cima.
+      Widget above(Widget child) => shallow == null ? child : Positioned(top: 0, left: 0, right: 0, height: shallow, child: child);
       return SceneryBuilder(
         names: names,
         builder: (context, ready) {
@@ -218,23 +228,24 @@ class _TrailSceneState extends State<TrailScene> {
           return Stack(
             fit: StackFit.expand,
             children: [
-              StillScene(
+              if (shallow != null) ColoredBox(color: sky.look.water),
+              above(StillScene(
                 sceneKey: (skyKey(sky), v.horizon.round(), v.body, v.weight),
                 paint: (g, s) {
                   paintSky(g, s, v.horizon, sky, body: _bodyAt(s), weight: v.weight);
                   paintGround(g, s, v.horizon, sky.look, shore: v.ground + Trail.shore * v.scale);
                 },
-              ),
-              LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back),
-              Rise(on: ready, child: land(_back)),
+              )),
+              above(LivingSky(info: sky, horizon: v.horizon, running: v.running, top: top, birds: false, part: SkyPart.back)),
+              above(Rise(on: ready, child: land(_back))),
               // As revoadas passam entre a serra e as copas da trilha.
               if (v.birds)
-                IgnorePointer(
+                above(IgnorePointer(
                   child: SceneClock(
                     running: v.running,
                     builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: FlockPainter(sky, top, v.ground - 104 * v.scale, sec))),
                   ),
-                ),
+                )),
               IgnorePointer(
                 child: Rise(
                   on: ready,
@@ -244,10 +255,10 @@ class _TrailSceneState extends State<TrailScene> {
                   ),
                 ),
               ),
-              Rise(on: ready, child: land(_near)),
+              above(Rise(on: ready, child: land(_near))),
               if (v.runner != null) v.runner!,
-              IgnorePointer(child: Rise(on: ready, child: land(_front))),
-              IgnorePointer(
+              above(IgnorePointer(child: Rise(on: ready, child: land(_front)))),
+              above(IgnorePointer(
                 child: Rise(
                   on: ready,
                   child: SceneClock(
@@ -255,9 +266,9 @@ class _TrailSceneState extends State<TrailScene> {
                     builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LifePainter(sky, v.ground, v.scale, v.cam, sec, v.moving ? v.tick : null))),
                   ),
                 ),
-              ),
-              if (v.call != null) IgnorePointer(child: TakeoffLayer(sky: sky, call: v.call!)),
-              LivingSky(info: sky, horizon: v.horizon, running: v.running, part: SkyPart.front),
+              )),
+              if (v.call != null) above(IgnorePointer(child: TakeoffLayer(sky: sky, call: v.call!))),
+              above(LivingSky(info: sky, horizon: v.horizon, running: v.running, part: SkyPart.front)),
             ],
           );
         },
@@ -287,7 +298,7 @@ class _LakePainter extends CustomPainter {
   final ValueListenable<double> sec;
   final Object _key;
   _LakePainter(this.scene, this.sec, Listenable? tick)
-      : _key = (skyKey(scene.widget.sky), scene.widget.ground, scene.widget.scale, scene.widget.cam(), scene.widget.arch),
+      : _key = (skyKey(scene.widget.sky), scene.widget.ground, scene.widget.scale, scene.widget.cam(), scene.widget.arch, scene.widget.shallow, scene.widget.pads.length),
         super(repaint: tick == null ? sec : Listenable.merge([sec, tick]));
 
   @override
@@ -296,7 +307,9 @@ class _LakePainter extends CustomPainter {
     // Começa um pouco atrás da margem, que é pintada por cima.
     final area = Rect.fromLTRB(0, v.ground + (Trail.shore - 4) * v.scale, s.width, s.height);
     if (area.height <= 0) return;
-    paintMirror(g, area, scene._reflection(s, sec.value), v.sky, sec.value, unit: v.scale);
+    final shallow = v.shallow;
+    paintMirror(g, area, scene._reflection(s, sec.value), v.sky, sec.value, unit: v.scale, deep: shallow == null ? null : math.max(shallow - area.top, 60 * v.scale));
+    if (v.pads.isNotEmpty) Trail.paintPads(g, v.sky, v.pads, sec.value);
   }
 
   @override

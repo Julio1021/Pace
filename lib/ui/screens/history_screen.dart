@@ -336,7 +336,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
     }
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: systemBars(lightStatus: false, nav: p.bg),
+      value: systemBars(lightStatus: p.clear, nav: p.bg),
       child: Scaffold(
         body: GlassPage(
           child: Stack(
@@ -358,10 +358,10 @@ class _HistoryScreenState extends State<HistoryScreen> {
   }
 
   /// Cartão de vidro em volta de uma lista comprida, montada aos poucos.
-  static Widget _card(Widget sliver, {double top = 14}) => SliverPadding(
+  Widget _card(Widget sliver, {double top = 14}) => SliverPadding(
         padding: EdgeInsets.fromLTRB(14, top, 14, 4),
         sliver: DecoratedSliver(
-          decoration: const GlassDeco(GlassSpec(GlassKind.pane), follow: true),
+          decoration: GlassDeco(GlassSpec(GlassKind.pane, tone: Pal.of(context).tone), follow: true),
           sliver: SliverPadding(padding: const EdgeInsets.symmetric(vertical: 5), sliver: sliver),
         ),
       );

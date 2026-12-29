@@ -1,7 +1,9 @@
 #version 460 core
 
 // Água do PACE. Três usos:
-//   0  lago visto de lado: uImage traz a paisagem de cima e aparece refletida;
+//   0  lago visto de lado: uImage traz a paisagem de cima e aparece refletida.
+//      Negativo, ele continua bem mais fundo, por trás da folha de vidro
+//      translúcido: o número é a altura em que a parte de sempre termina;
 //   1  lago dentro de um cenário: a própria imagem ondula onde uMask manda;
 //   2  mar de nuvens: a névoa escorre devagar.
 #include <flutter/runtime_effect.glsl>
@@ -45,7 +47,8 @@ void main() {
   float t = uTime * (0.8 + 0.2 * uWind);
 
   if (uKind < 0.5) {
-    float d = clamp(p.y / uArea.w, 0.0, 1.0);
+    float deep = uKind < -0.5 ? 1.0 : 0.0, base = mix(uArea.w, -uKind, deep);
+    float d = clamp(p.y / base, 0.0, 1.0);
     // Linhas de onda: finas junto à margem, largas perto de quem olha.
     float z = log(1.0 + q.y * 0.060) * 26.0;
     vec2 w = vec2(q.x * mix(0.16, 0.055, d), z);
@@ -56,13 +59,19 @@ void main() {
     uv.y = clamp(uv.y, 1.0, uSource.y - 1.0);
     vec3 sky = texture(uImage, uv / uSource).rgb;
     // De perto se vê o fundo; ao longe, só o reflexo.
-    float mirror = uWater.a * mix(1.0, 0.24, smoothstep(0.0, 1.0, d));
+    float mirror = uWater.a * mix(1.0, 0.24, smoothstep(0.0, 1.0, d)), low = 0.0, below = 0.0;
+    if (deep > 0.5) {
+      // Embaixo do vidro o reflexo fica mais tempo, e a água escurece devagar.
+      low = clamp((p.y - base * 0.6) / (uArea.w - base * 0.6), 0.0, 1.0);
+      below = smoothstep(0.62, 1.20, p.y / base);
+      mirror = mix(mirror, uWater.a * 0.52 * (1.0 - 0.40 * low), below);
+    }
     mirror *= 1.0 - 0.30 * smoothstep(0.02, 0.20, b);
     vec3 c = mix(uWater.rgb, sky, mirror);
     // Sombra do barranco na linha d'água.
-    c *= 1.0 - 0.45 * exp(-q.y * 0.42);
+    c *= (1.0 - 0.45 * exp(-q.y * 0.42)) * (1.0 - 0.30 * low);
     float spark = smoothstep(0.17, 0.30, a) * smoothstep(0.55, 0.95, noise(vec2(q.x * 0.45 + t * 0.6, z * 2.3 - t * 1.1)));
-    c += uGlint.rgb * uGlint.a * spark * mix(0.55, 0.30, d);
+    c += uGlint.rgb * uGlint.a * spark * mix(0.55, 0.30, d) * (1.0 - 0.55 * below);
     fragColor = vec4(c, 1.0);
     return;
   }

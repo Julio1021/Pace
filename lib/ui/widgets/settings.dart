@@ -231,7 +231,7 @@ class SheetBody extends StatelessWidget {
                     margin: const EdgeInsets.only(top: 16, bottom: 13),
                     width: 44,
                     height: 5,
-                    decoration: GlassDeco(GlassSpec.well(night: Pal.of(context).dark, tint: const Color(0x3351645D))),
+                    decoration: GlassDeco(GlassSpec.well(tone: Pal.of(context).tone, tint: Pal.of(context).clear ? const Color(0x66FFFFFF) : const Color(0x3351645D))),
                   ),
                 ),
               if (title != null)
@@ -366,7 +366,7 @@ class PickPill extends StatelessWidget {
       button: true,
       selected: selected,
       child: GlassTap(
-        spec: selected ? GlassSpec.gem(p.dark ? PaceColors.mintBright : PaceColors.vivid, night: p.dark) : GlassSpec.blade(thick: 3, night: p.dark),
+        spec: selected ? GlassSpec.gem(p.chosen, tone: p.tone) : GlassSpec.blade(thick: 3, tone: p.tone),
         onTap: () {
           HapticFeedback.selectionClick();
           onTap();

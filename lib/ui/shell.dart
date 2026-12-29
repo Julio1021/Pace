@@ -166,7 +166,7 @@ class _LivePill extends StatelessWidget {
   Widget build(BuildContext context) {
     final paused = rec.state == RecState.paused;
     return GlassTap(
-      spec: const GlassSpec.gem(Color(0xFF12281F), thick: 3.5, power: 0.6),
+      spec: GlassSpec.gem(const Color(0xFF12281F), thick: 3.5, power: 0.6, tone: Pal.of(context).tone),
       onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const LiveRunScreen())),
       child: Padding(
         padding: const EdgeInsets.fromLTRB(18, 10, 20, 10),
@@ -244,7 +244,7 @@ class PaceNavBar extends StatelessWidget {
                   bottom: 6,
                   child: AnimatedContainer(
                     duration: motion ? const Duration(milliseconds: 300) : Duration.zero,
-                    decoration: GlassDeco(GlassSpec.blade(radius: round)),
+                    decoration: GlassDeco(GlassSpec.blade(radius: round, tone: p.tone)),
                   ),
                 ),
                 Padding(
@@ -252,7 +252,7 @@ class PaceNavBar extends StatelessWidget {
                   child: Row(
                     children: [
                       for (final (i, it) in _items.indexed)
-                        if (it == null) SizedBox(width: mid, child: Center(child: _go(sport.verb))) else Expanded(child: _place(context, p, i, it.$1, it.$2)),
+                        if (it == null) SizedBox(width: mid, child: Center(child: _go(sport.verb, p.tone))) else Expanded(child: _place(context, p, i, it.$1, it.$2)),
                     ],
                   ),
                 ),
@@ -264,7 +264,7 @@ class PaceNavBar extends StatelessWidget {
     );
   }
 
-  Widget _go(String verb) => Semantics(
+  Widget _go(String verb, GlassTone tone) => Semantics(
         button: true,
         label: verb,
         selected: index == 2,
@@ -275,7 +275,7 @@ class PaceNavBar extends StatelessWidget {
           width: 78,
           height: 48,
           child: GlassTap(
-            spec: const GlassSpec.gem(PaceColors.go, thick: 3.5),
+            spec: GlassSpec.gem(PaceColors.go, thick: 3.5, tone: tone),
             onTap: () {
               HapticFeedback.selectionClick();
               onSelect(2);
@@ -310,7 +310,7 @@ class PaceNavBar extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            PaceGlyph(glyph, size: 25, color: on ? p.mintBar : p.onFloat, solid: on),
+            PaceGlyph(glyph, size: 25, color: on ? (p.clear ? p.mintText : p.mintBar) : p.onFloat, solid: on),
             const SizedBox(height: 3),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 2),

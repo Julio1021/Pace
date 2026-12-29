@@ -88,7 +88,7 @@ class _BarsPainter extends CustomPainter {
       if (km > 0) {
         final h = math.max(w * 0.6, (base - head) * km / top);
         final on = sel == null || sel == i;
-        paintGel(g, Rect.fromLTWH(cx - w / 2, base - h, w, h), on ? PaceColors.mint : (p.dark ? const Color(0xFF1F6A50) : const Color(0xFFA6DCC7)), radius: math.min(w / 2, 9), night: p.dark);
+        paintGel(g, Rect.fromLTWH(cx - w / 2, base - h, w, h), on ? PaceColors.mint : p.mintPale, radius: math.min(w / 2, 9), tone: p.tone);
         // O valor vai na barra: em todas se couber; senão, na maior e na tocada.
         if (roomy || i == sel || (sel == null && i == maxI)) {
           final t = text(km >= 99.5 ? Fmt.integer(km) : Fmt.kmShort(km * 1000), numStyle((i == sel ? 19 : 16) * k, color: on ? p.ink : p.muted, height: 1));
@@ -99,7 +99,7 @@ class _BarsPainter extends CustomPainter {
       } else {
         g.save();
         g.translate(cx - w / 2, base - 6);
-        Glass.paint(g, Size(w, 6), GlassSpec.well(radius: 3, night: p.dark));
+        Glass.paint(g, Size(w, 6), GlassSpec.well(radius: 3, tone: p.tone));
         g.restore();
       }
       // Rótulos espaçados por igual, a partir do mais recente.
@@ -114,5 +114,5 @@ class _BarsPainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(_BarsPainter o) => o.data != data || o.sel != sel || o.k != k || o.p.dark != p.dark;
+  bool shouldRepaint(_BarsPainter o) => o.data != data || o.sel != sel || o.k != k || o.p.tone != p.tone;
 }

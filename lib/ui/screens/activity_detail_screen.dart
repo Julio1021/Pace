@@ -19,6 +19,7 @@ import '../../domain/records.dart';
 import '../../domain/route_profile.dart';
 import '../../state/app_state.dart';
 import '../glass/backdrop.dart';
+import '../glass/landscape.dart';
 import '../glass/menu.dart';
 import '../widgets/achievement_widgets.dart';
 import '../widgets/common.dart';
@@ -29,6 +30,7 @@ import '../widgets/route_widgets.dart';
 import '../widgets/settings.dart';
 import '../widgets/share_card.dart';
 import '../world/sculpture.dart';
+import '../world/sky.dart';
 import 'achievements_screen.dart';
 import 'records_screen.dart';
 
@@ -60,6 +62,9 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
   Timer? _auto;
 
   final _scroll = ScrollController();
+
+  /// Vidro translúcido: atrás da folha, o lago na luz da hora em que você correu.
+  HourBackdrop? _then;
   final _onPaper = ValueNotifier<bool>(false);
 
   /// A folha já aparece no pé da tela (dá a cor da barra de navegação).
@@ -88,6 +93,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
     _cursor.dispose();
     _running.dispose();
     _scroll.dispose();
+    _then?.dispose();
     _onPaper.dispose();
     _footOnPaper.dispose();
     _notes.dispose();
@@ -248,13 +254,24 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
       return Scaffold(appBar: AppBar(), body: const Center(child: Text('Treino não encontrado.')));
     }
     final a = b.activity;
-    // Aqui não há cenário: atrás do vidro da folha fica a paisagem da hora.
-    Backdrop.hour.sync(context);
+    // Aqui não há cenário: atrás do vidro da folha fica a paisagem da hora (no fosco,
+    // só as cores da de agora).
+    final clear = Pal.of(context).clear;
+    final HourBackdrop back;
+    if (clear) {
+      final at = b.points.firstOrNull;
+      back = _then ??= HourBackdrop(SkyInfo.at(a.start.toLocal(), lat: at?.lat ?? SkyInfo.defaultLat, lon: at?.lon ?? SkyInfo.defaultLon));
+    } else {
+      back = Backdrop.hour;
+    }
+    back.sync(context);
     return Scaffold(
       backgroundColor: Pal.of(context).bg,
       body: BackdropScope(
-        backdrop: Backdrop.hour,
-        child: Stack(
+        backdrop: back,
+        child: _behind(
+          clear ? back : null,
+          Stack(
           children: [
             SingleChildScrollView(
               controller: _scroll,
@@ -269,10 +286,13 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
             ValueListenableBuilder<bool>(valueListenable: _onPaper, builder: (context, on, _) => Stack(children: [if (on) const FootMist()])),
             _bar(a, b),
           ],
+          ),
         ),
       ),
     );
   }
+
+  Widget _behind(HourBackdrop? back, Widget page) => back == null ? page : LandscapePage(back: back, seen: _footOnPaper, child: page);
 
   /// Barra de cima: transparente no palco; quando a folha chega nela, o que rola
   /// some na névoa.
@@ -283,7 +303,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
           final paper = _onPaper.value;
           final ink = paper ? p.ink : Colors.white;
           return AnnotatedRegion<SystemUiOverlayStyle>(
-            value: systemBars(lightStatus: !paper, nav: _footOnPaper.value ? p.bg : PaceColors.bgDark),
+            value: systemBars(lightStatus: p.clear || !paper, nav: _footOnPaper.value ? p.bg : PaceColors.bgDark),
             child: Stack(
               children: [
                 GlassMist(solid: MediaQuery.paddingOf(context).top + 48, on: paper),
@@ -334,19 +354,30 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
   Widget _stage(ActivityBundle b) {
     final a = b.activity;
     final profile = _profile;
-    final top = MediaQuery.paddingOf(context).top + 56;
+    final top = MediaQuery.paddingOf(context).top + 56, clear = Pal.of(context).clear;
     return Theme(
       data: nightTheme,
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          // O escuro continua um pouco abaixo, por trás dos cantos da folha.
-          const Positioned(
+          // O escuro continua um pouco abaixo, por trás dos cantos da folha. Se ela é
+          // translúcida, ele se desfaz aos poucos e a paisagem aparece.
+          if (clear)
+            const Positioned(
+              left: 0,
+              right: 0,
+              bottom: -190,
+              height: 190,
+              child: DecoratedBox(
+                decoration: BoxDecoration(gradient: LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [PaceColors.bgDark, Color(0x0007140F)])),
+              ),
+            ),
+          Positioned(
             top: 0,
             left: 0,
             right: 0,
-            bottom: -40,
-            child: DecoratedBox(
+            bottom: clear ? 0 : -40,
+            child: const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(center: Alignment(0, -0.13), radius: 1.05, colors: [Color(0xFF16473A), PaceColors.bgDark]),
               ),
@@ -529,7 +560,7 @@ class _ActivityDetailScreenState extends State<ActivityDetailScreen> with Single
                   button: true,
                   label: on ? 'Pausar' : 'Refazer o percurso',
                   child: GlassTap(
-                    spec: const GlassSpec.gem(PaceColors.mintBright, night: true),
+                    spec: const GlassSpec.gem(PaceColors.mintBright, tone: GlassTone.night),
                     onTap: _toggleReplay,
                     child: SizedBox.square(dimension: 50, child: Icon(on ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 30, color: PaceColors.onVivid)),
                   ),

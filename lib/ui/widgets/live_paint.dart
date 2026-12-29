@@ -283,7 +283,7 @@ class _HoldPillState extends State<HoldPill> with SingleTickerProviderStateMixin
         },
         onTapCancel: () => _c.reverse(),
         child: DecoratedBox(
-          decoration: GlassDeco(GlassSpec.gem(widget.color, thick: 3.5, night: true)),
+          decoration: GlassDeco(GlassSpec.gem(widget.color, thick: 3.5, tone: GlassTone.night)),
           child: SizedBox(
             height: widget.height,
             child: Stack(
