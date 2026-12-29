@@ -564,7 +564,7 @@ class _SceneGlassState extends State<SceneGlass> with WidgetsBindingObserver {
 
   /// As primeiras fotos vêm logo (a paisagem está chegando e a câmera anda);
   /// depois, só para acompanhar a hora e as nuvens.
-  static const _waits = [60, 480, 900, 1500, 2600];
+  static const _waits = [60, 480, 900, 1500, 2600, 5000, 9000];
 
   @override
   void initState() {

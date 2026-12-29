@@ -291,6 +291,50 @@ void paintMirror(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {
   g.drawRect(area, Paint()..shader = s);
 }
 
+/// O lago que continua por trás de uma folha de vidro translúcido ([paintMirror] com
+/// `deep`). É água de ponta a ponta da tela: a parte de baixo, de ondas largas e mansas,
+/// fica guardada numa imagem um pouco menor, refeita umas 16 vezes por segundo. Assim
+/// rolar a página não custa refazer a conta de cada ponto a cada quadro.
+class DeepWater {
+  /// Pontos da imagem por ponto da tela.
+  static const _fine = 1.2;
+  ui.Image? _low;
+  Object? _key;
+  double _at = 0;
+
+  void paint(Canvas g, Rect area, ui.Image image, SkyInfo sky, double sec, {required double unit, required double deep}) {
+    // Dali para baixo as ondas já são só as largas.
+    final cut = (area.top + deep * 1.5).roundToDouble();
+    if (area.bottom - cut < 60) return paintMirror(g, area, image, sky, sec, unit: unit, deep: deep);
+    g.save();
+    g.clipRect(Rect.fromLTRB(area.left, area.top, area.right, cut + 1));
+    paintMirror(g, area, image, sky, sec, unit: unit, deep: deep);
+    g.restore();
+
+    final low = Rect.fromLTRB(area.left, cut, area.right, area.bottom);
+    final key = (identityHashCode(image), Scenery.instance.water == null, sky.look, sky.wind, area, unit, deep);
+    if (_low == null || key != _key || (sec - _at).abs() >= 0.06) {
+      final rec = ui.PictureRecorder();
+      final c = Canvas(rec)
+        ..scale(_fine)
+        ..translate(-low.left, -low.top);
+      paintMirror(c, area, image, sky, sec, unit: unit, deep: deep);
+      final pic = rec.endRecording(), old = _low;
+      _low = pic.toImageSync((low.width * _fine).ceil(), (low.height * _fine).ceil());
+      pic.dispose();
+      old?.dispose();
+      _key = key;
+      _at = sec;
+    }
+    g.drawImageRect(_low!, Rect.fromLTWH(0, 0, low.width * _fine, low.height * _fine), low, Paint()..filterQuality = FilterQuality.low);
+  }
+
+  void dispose() {
+    _low?.dispose();
+    _low = null;
+  }
+}
+
 /// Ondas sobre a água (ou névoa) que já está na imagem [scene]: [mask] diz onde.
 /// Só faz efeito com o programa de água; sem ele a imagem fica parada.
 void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sky, double sec, {required double horizon, bool mist = false}) {

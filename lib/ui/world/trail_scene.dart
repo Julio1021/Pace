@@ -156,10 +156,12 @@ class TrailScene extends StatefulWidget {
 class _TrailSceneState extends State<TrailScene> {
   ui.Image? _mirror;
   Object? _mirrorKey;
+  final _deep = DeepWater();
 
   @override
   void dispose() {
     _mirror?.dispose();
+    _deep.dispose();
     super.dispose();
   }
 
@@ -254,7 +256,7 @@ class _TrailSceneState extends State<TrailScene> {
               IgnorePointer(
                 child: Rise(
                   on: ready,
-                  child: SceneClock(
+                  child: LakeClock(
                     running: v.running,
                     builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: _LakePainter(this, sec, v.moving ? v.tick : null))),
                   ),
@@ -312,8 +314,12 @@ class _LakePainter extends CustomPainter {
     // Começa um pouco atrás da margem, que é pintada por cima.
     final area = Rect.fromLTRB(0, v.ground + (Trail.shore - 4) * v.scale, s.width, s.height);
     if (area.height <= 0) return;
-    final shallow = v.shallow;
-    paintMirror(g, area, scene._reflection(s, sec.value), v.sky, sec.value, unit: v.scale, deep: shallow == null ? null : math.max(shallow - area.top, 60 * v.scale));
+    final shallow = v.shallow, mirror = scene._reflection(s, sec.value);
+    if (shallow == null) {
+      paintMirror(g, area, mirror, v.sky, sec.value, unit: v.scale);
+    } else {
+      scene._deep.paint(g, area, mirror, v.sky, sec.value, unit: v.scale, deep: math.max(shallow - area.top, 60 * v.scale));
+    }
     if (v.pads.isNotEmpty) Trail.paintPads(g, v.sky, v.pads, sec.value);
   }
 

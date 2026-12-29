@@ -916,7 +916,8 @@ class Cena:
             self.mede(nome, api("/quadros", tries=3))
             self.foto(nome)
 
-        for qual, fim in (("translucido", ""), ("fosco", "-fosco")):
+        # Duas voltas, para o cansaço do emulador pesar igual nos dois.
+        for qual, fim in (("translucido", ""), ("fosco", "-fosco"), ("translucido", "-2"), ("fosco", "-fosco-2")):
             api("/vidro", qual=qual)
             self.toca_parte("Início")
             time.sleep(5)
@@ -929,6 +930,8 @@ class Cena:
             self.toca_parte("Correr", ultimo=True)
             time.sleep(4)
             trecho("correr" + fim, False)
+        meio = lambda n: min((self.r["medidas"].get(n + v) or {}).get("desenhaMeio") or 1e9 for v in ("", "-2"))
+        self.mede("custo_do_translucido", {n: [round(meio(n)), round(meio(n + "-fosco")), round(meio(n) / meio(n + "-fosco"), 2)] for n in ("inicio", "inicio-rolando", "historico", "evolucao", "perfil", "correr")})
         api("/vidro", qual="translucido")
         self.toca_parte("Perfil")
         time.sleep(3)

@@ -32,7 +32,7 @@ Map<String, Object?> _paceOf(List<FrameTiming> l) {
   final span = (l.last.timestampInMicroseconds(FramePhase.rasterFinish) - l.first.timestampInMicroseconds(FramePhase.buildStart)) / 1e6;
   double mean(List<double> v) => (v.reduce((a, b) => a + b) / v.length * 10).round() / 10;
   double p90(List<double> v) => (v[(v.length * 0.9).floor()] * 10).round() / 10;
-  return {'n': l.length, 'porSegundo': (l.length / span).round(), 'monta': mean(build), 'monta90': p90(build), 'desenha': mean(draw), 'desenha90': p90(draw)};
+  return {'n': l.length, 'porSegundo': (l.length / span).round(), 'monta': mean(build), 'monta90': p90(build), 'desenha': mean(draw), 'desenhaMeio': draw[draw.length ~/ 2], 'desenha90': p90(draw)};
 }
 
 /// A tela [T] está montada?

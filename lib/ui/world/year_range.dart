@@ -128,6 +128,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
   void dispose() {
     _rise.dispose();
     _mirror?.dispose();
+    _deep.dispose();
     super.dispose();
   }
 
@@ -160,7 +161,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
                     top: widget.layout.shore,
                     child: SceneryBuilder(
                       names: Scenery.clouds,
-                      builder: (context, ready) => SceneClock(
+                      builder: (context, ready) => LakeClock(
                         builder: (context, sec) => RepaintBoundary(child: CustomPaint(painter: _MirrorPainter(this, sec))),
                       ),
                     ),
@@ -178,6 +179,7 @@ class YearRangeState extends State<YearRange> with SingleTickerProviderStateMixi
 
   ui.Image? _mirror;
   Object? _mirrorKey;
+  final _deep = DeepWater();
 
   /// Foto da serra e do céu, para o reflexo; refeita enquanto ela sobe.
   ui.Image _reflection() {
@@ -209,7 +211,7 @@ class _MirrorPainter extends CustomPainter {
   _MirrorPainter(this.scene, this.sec) : super(repaint: Listenable.merge([sec, scene._rise]));
 
   @override
-  void paint(Canvas g, Size s) => paintMirror(g, Offset.zero & s, scene._reflection(), scene.widget.sky, sec.value, unit: scene.widget.layout.k, deep: 128 * scene.widget.layout.k);
+  void paint(Canvas g, Size s) => scene._deep.paint(g, Offset.zero & s, scene._reflection(), scene.widget.sky, sec.value, unit: scene.widget.layout.k, deep: 128 * scene.widget.layout.k);
 
   @override
   bool shouldRepaint(_MirrorPainter o) => true;
