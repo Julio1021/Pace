@@ -241,7 +241,7 @@ def ruido(alt, larg, seed, escala=(60, 30), oit=4):
 def agua_viva(pasta, d):
     """Por onde a água corre: força, velocidade na imagem (unidades por segundo) e a
     névoa de cada pé de queda, tudo no tamanho do mapa."""
-    from scipy.ndimage import gaussian_filter as borra
+    from scipy.ndimage import gaussian_filter as borra, minimum_filter
 
     L, A = MAPA
     H, W = d["alfa"].shape
@@ -249,17 +249,34 @@ def agua_viva(pasta, d):
     x, y = z["x"] / 1080 * L, z["y"] / 2100 * A
     px, py = (z["x"] / 1080 * W).astype(int), (z["y"] / 2100 * H).astype(int)
     k = (px >= 0) & (py >= 0) & (px < W) & (py < H) & (z["k"] > 0.02)
-    # Fica de fora o que está atrás de uma pedra, uma folha ou da ponte.
+    # Fica de fora o que está atrás de uma pedra, uma folha, um barco ou da ponte.
+    todos = np.zeros((A, L))
+    np.add.at(todos, (y[k].astype(int).clip(0, A - 1), x[k].astype(int).clip(0, L - 1)), 1)
     k[k] &= d["d"][py[k], px[k]] > z["d"][k] * 0.985 - 0.45
     x, y, f, vx, vy = x[k], y[k], z["k"][k], z["vx"][k] / 3, z["vy"][k] / 3
     i, j = np.floor(y).astype(int).clip(0, A - 1), np.floor(x).astype(int).clip(0, L - 1)
     n, F, X, Y = (np.zeros((A, L)) for _ in range(4))
     np.add.at(n, (i, j), 1), np.add.at(F, (i, j), f), np.add.at(X, (i, j), vx * f), np.add.at(Y, (i, j), vy * f)
-    s = 1.1
-    nb = borra(n, s) + 1e-4
-    forca = np.clip(borra(F, s) / nb, 0, 1) * np.clip(borra((n > 0).astype(float), s) * 1.6 - 0.12, 0, 1)
-    fb = borra(F, 2.2) + 1e-6
-    return forca, borra(X, 2.2) / fb, borra(Y, 2.2) / fb, (z["bruma"] if "bruma" in z else np.zeros((0, 4)))
+    # Os vãos entre os pontos se enchem com a média dos vizinhos, cada vez mais de longe.
+    forca, vx, vy, falta = np.zeros((A, L)), np.zeros((A, L)), np.zeros((A, L)), np.ones((A, L), bool)
+    tem = (n > 0).astype(float)
+    for s in (1.1, 2.4, 5.0):
+        t = borra(tem, s)
+        q = falta & (t > 0.10)
+        forca[q] = (borra(F, s) / (borra(n, s) + 1e-9))[q]
+        fb = borra(F, s) + 1e-9
+        vx[q], vy[q] = (borra(X, s) / fb)[q], (borra(Y, s) / fb)[q]
+        falta &= ~q
+    aberto = np.zeros((A, L))
+    falta = np.ones((A, L), bool)
+    for s in (0.8, 1.6, 3.2):
+        t = borra(todos, s)
+        q = falta & (borra((todos > 0).astype(float), s) > 0.12)
+        aberto[q] = (borra(n, s) / (t + 1e-9))[q]
+        falta &= ~q
+    # Perto de uma folha ou de um barco a água sossega: nada deles é arrastado.
+    forca = forca * borra(np.clip((minimum_filter(aberto, 5) - 0.45) / 0.35, 0, 1), 0.8)
+    return borra(np.clip(forca, 0, 1), 0.7), borra(vx, 0.9), borra(vy, 0.9), (z["bruma"] if "bruma" in z else np.zeros((0, 4)))
 
 
 def bruma(focos, alt, larg):
@@ -281,7 +298,7 @@ def exporta(origem, cena, saida, horas=HORAS):
     d = le(f"{origem}/{cena}")
     tot = 0
     vivo, corre = VIVO.get(cena), None
-    if vivo in ("queda", "mar"):
+    if vivo in ("queda", "mar") and os.path.exists(f"{origem}/{cena}/corre.npz"):
         corre = agua_viva(f"{origem}/{cena}", d)
     if vivo == "queda":
         H, W = d["alfa"].shape
@@ -315,7 +332,7 @@ def exporta(origem, cena, saida, horas=HORAS):
             a = m[..., 3] + som
             img = (m[..., :3] + hexa(AGUA[h]) * 0.22 * som[..., None]) / np.maximum(a, 1e-3)[..., None]
         elif cena not in ("campo", "fundo"):
-            img = foco(img, 1240)
+            img = foco(img, 1240 * img.shape[0] // 2100)
         img = enche(img, a)
         x = (np.dstack([img, a[..., None]]) * 255 + 0.5).clip(0, 255).astype(np.uint8)
         p = f"{saida}/{cena}_{h}.webp"

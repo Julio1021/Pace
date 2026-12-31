@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../widgets/pace_ui.dart';
+import 'ducks.dart';
 import 'sky.dart';
 
 /// Paisagens do app (assets/cenas), abertas quando uma tela precisa. Cada lugar
@@ -26,6 +27,12 @@ class Scenery extends ChangeNotifier {
 
   /// As ondas prontas do lago que segue atrás do vidro translúcido (ver agua.frag).
   ui.Image? waves;
+
+  /// Cachoeira, mar e vento (vivo.frag), aberto quando um desses lugares aparece.
+  ui.FragmentProgram? life;
+
+  /// Os patos dos lagos.
+  Ducks? ducks;
 
   /// Memória ocupada agora pelas imagens abertas.
   int get bytes => _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
@@ -71,7 +78,8 @@ class Scenery extends ChangeNotifier {
   }
 
   /// Já chegou (ou não existe)?
-  bool settled(String name) => _open.containsKey(name) || _missing.contains(name);
+  bool settled(String name) =>
+      _open.containsKey(name) || _missing.contains(name) || (name == 'vivo' && life != null) || (name == Ducks.asset && ducks != null);
 
   /// Pede imagens; os ouvintes são avisados quando a última chegar.
   void want(Iterable<String> names) {
@@ -95,6 +103,14 @@ class Scenery extends ChangeNotifier {
 
   Future<void> _load(String n) async {
     try {
+      if (n == 'vivo') {
+        life = await ui.FragmentProgram.fromAsset('shaders/vivo.frag');
+        return;
+      }
+      if (n == Ducks.asset) {
+        ducks = await Ducks.load();
+        return;
+      }
       final image = await _decode(n);
       if (_resting && !clouds.contains(n)) return image.dispose(); // o treino começou enquanto ela abria
       _open[n] = image;
@@ -352,6 +368,27 @@ void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sk
   s
     ..setImageSampler(0, scene)
     ..setImageSampler(1, mask);
+  g.drawRect(area, Paint()..shader = s);
+}
+
+/// A água que cai ([kind] 1), o mar (2) ou o vento no campo (3), sobre a imagem [scene]
+/// do lugar. [map] diz onde e para que lado (ver vivo.frag); [foot], de que ponto da
+/// imagem a névoa tira a cor.
+void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, double sec, {required double horizon, required int kind, Offset foot = Offset.zero}) {
+  final program = Scenery.instance.life;
+  if (program == null) return;
+  final l = sky.look;
+  final s = program.fragmentShader();
+  _uniforms(s, [
+    area.left, area.top, area.width, area.height, //
+    sec, area.width / 360, kind.toDouble(), horizon,
+    l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
+    foot.dx, foot.dy, 0.022, 0.016, //
+    sky.wind,
+  ]);
+  s
+    ..setImageSampler(0, scene, filterQuality: FilterQuality.low)
+    ..setImageSampler(1, map, filterQuality: FilterQuality.low);
   g.drawRect(area, Paint()..shader = s);
 }
 

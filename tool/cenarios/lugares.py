@@ -823,7 +823,7 @@ def _ondas(linha, linhas, seed=5, ate=16.0, nd=230, sobe=1.0, forca=1.0):
     # O vai e vem: para a areia, mais forte perto dela.
     k = np.exp(-np.maximum(D, 0) / 9.0) * (Y > 0.5)
     v = np.stack([-N[:, 0][None] + 0 * D, -N[:, 1][None] + 0 * D, 0 * D], -1)
-    E.corre(np.stack([X, Y, Z], -1)[::3, ::2].reshape(-1, 3), v[::3, ::2].reshape(-1, 3), k[::3, ::2].ravel())
+    E.corre(np.stack([X, Y, Z], -1).reshape(-1, 3), v.reshape(-1, 3), k.ravel())
 
 
 def _ilha(cx, cy, rx, ry, alto, seed, copa=4.5, n=260):

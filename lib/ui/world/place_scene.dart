@@ -6,33 +6,85 @@ import 'package:flutter/material.dart';
 
 import '../../domain/models.dart';
 import 'birds.dart';
+import 'drifting.dart';
+import 'ducks.dart';
 import 'scenery.dart';
 import 'sky.dart';
 import 'world_paint.dart';
 import 'world_scene.dart';
 
-/// Lugares vistos por quem vai correr. O da corrida muda a cada dia; o pedal
-/// tem a estrada. [spot] é o trecho da trilha que aparece na contagem, escolhido
-/// para a linha de largada não ficar atrás das taboas.
-enum Place {
-  lake('lago', 880, Rect.fromLTRB(0, 0.36, 1, 0.56)),
-  park('parque', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47)),
-  hills('serra', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52)),
-  road('estrada', 1592, Rect.fromLTRB(0, 0.38, 0.55, 0.48));
+/// O que se mexe num lugar além do céu: a água do lago, o mar de nuvens no vale, a
+/// água que cai, as ondas da praia ou o vento nas flores.
+enum Motion { lake, mist, falls, sea, field }
 
-  final String image;
+/// Lugares vistos por quem vai correr ou pedalar. Sem escolha, muda um por dia.
+/// [spot] é o trecho da trilha que aparece na contagem, escolhido para a linha de
+/// largada não ficar atrás das taboas.
+enum Place {
+  lake('lago', 'Lago da serra', 880, Rect.fromLTRB(0, 0.36, 1, 0.56), Motion.lake),
+  park('parque', 'Alameda dos ipês', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47), Motion.lake),
+  hills('serra', 'Mar de nuvens', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52), Motion.mist),
+  veil('cachoeira', 'Véu da mata', 1310, Rect.fromLTRB(0, 0.10, 1, 0.66), Motion.falls, foot: Offset(0.382, 0.411), drift: Drift.morpho),
+  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.20, 0.47)),
+  ducks('patos', 'Lago dos patos', 1010, Rect.fromLTRB(0, 0.36, 1, 0.58), Motion.lake, eye: 2.665, swimmers: _duckLake),
+  cherry('cerejeiras', 'Cerejeiras', 850, Rect.fromLTRB(0, 0.36, 1, 0.60), Motion.lake, eye: 3.161, swimmers: _cherryPond, drift: Drift.petals),
+  lavender('lavanda', 'Lavandário', 2010, Rect.fromLTRB(0, 0.33, 1, 1), Motion.field, drift: Drift.butterflies),
+  beach('praia', 'Praia dos coqueiros', 1600, Rect.fromLTRB(0, 0.36, 1, 0.66), Motion.sea),
+  road('estrada', 'Estrada do lago', 1592, Rect.fromLTRB(0, 0.38, 0.55, 0.48), Motion.lake),
+  sunflowers('girassois', 'Estrada dos girassóis', 1400, Rect.fromLTRB(0, 0.33, 1, 0.72), Motion.field),
+  coast('litoral', 'Estrada do mar', 1640, Rect.fromLTRB(0, 0.36, 0.72, 0.62), Motion.sea);
+
+  final String image, title;
   final double spot;
 
-  /// Onde há água (ou névoa) na imagem, em frações dela.
+  /// Onde há o que mexer na imagem, em frações dela.
   final Rect alive;
-  const Place(this.image, this.spot, this.alive);
+  final Motion motion;
 
-  static Place of(Sport sport, DateTime now) {
-    if (sport == Sport.bike) return road;
+  /// De onde a névoa da queda tira a cor, em frações da imagem.
+  final Offset foot;
+
+  /// Altura de quem olha acima da água (m) e quem nada nela.
+  final double eye;
+  final List<Swimmer> swimmers;
+
+  /// O que flutua na frente dele.
+  final Drift drift;
+  const Place(this.image, this.title, this.spot, this.alive, this.motion, {this.foot = Offset.zero, this.eye = 0, this.swimmers = const [], this.drift = Drift.none});
+
+  /// Onde a imagem se mexe: a água (o alfa) nos lagos; nos outros, o mapa de vivo.frag.
+  String get map => switch (motion) { Motion.lake || Motion.mist => '${image}_mapa', _ => '${image}_vivo' };
+
+  /// Os lugares de cada modalidade, na ordem do rodízio: água, flor e serra se alternam.
+  static const runs = [hills, steps, lake, park, veil, ducks, beach, lavender, cherry];
+  static const rides = [road, coast, sunflowers];
+  static List<Place> forSport(Sport sport) => sport == Sport.bike ? rides : runs;
+
+  /// O lugar de hoje, ou o que a pessoa escolheu ([picked] é o nome da imagem).
+  static Place of(Sport sport, DateTime now, [String? picked]) {
+    final all = forSport(sport);
+    for (final p in all) {
+      if (p.image == picked) return p;
+    }
     final day = DateTime.utc(now.year, now.month, now.day).difference(DateTime.utc(2026)).inDays;
-    return const [hills, lake, park][day % 3];
+    return all[day % all.length];
   }
 }
+
+const _duckLake = [
+  Swimmer(Duck.white, -2.1, 9.4, 1.35, 0.55, turn: 58, start: 0.4),
+  Swimmer(Duck.drake, -0.7, 11.4, 1.5, 0.7, turn: 66, start: 2.1),
+  Swimmer(Duck.hen, -1.2, 14.4, 1.7, 0.8, turn: 74, start: 3.6, tail: 5),
+  Swimmer(Duck.white, 0.6, 22.0, 2.8, 1.5, turn: 90, start: 5.2),
+  Swimmer(Duck.drake, -3.2, 27.0, 3.4, 1.8, turn: 96, start: 1.2),
+];
+
+const _cherryPond = [
+  Swimmer(Duck.white, -2.9, 8.9, 0.95, 0.45, turn: 54, start: 1.3),
+  Swimmer(Duck.drake, -3.3, 10.9, 1.2, 0.5, turn: 62, start: 3.0),
+  Swimmer(Duck.hen, -4.2, 13.6, 1.4, 0.6, turn: 70, start: 0.2, tail: 4),
+  Swimmer(Duck.white, 5.2, 13.6, 1.1, 0.6, turn: 66, start: 4.4),
+];
 
 /// Medidas das imagens (tool/cenarios): o horizonte fica a 760 pontos do alto.
 const _width = 1080.0, _height = 2100.0, _horizon = 760.0;
@@ -114,7 +166,7 @@ class PlaceScene extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SceneryBuilder(
-        names: [...scenesFor(sky, [place.image]), '${place.image}_mapa'],
+        names: [...scenesFor(sky, [place.image]), place.map, if (place.motion.index > 1) 'vivo', if (place.swimmers.isNotEmpty) Ducks.asset],
         builder: (context, ready) => Stack(
           fit: StackFit.expand,
           children: [
@@ -137,6 +189,13 @@ class PlaceScene extends StatelessWidget {
                 builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: FlockPainter(sky, clear + 6, horizon - 26, sec))),
               ),
             ),
+            if (place.drift != Drift.none && ready)
+              IgnorePointer(
+                child: SceneClock(
+                  running: running,
+                  builder: (context, sec) => RepaintBoundary(child: CustomPaint(size: Size.infinite, painter: DriftPainter(place.drift, sky, horizon - 70, horizon + 210, sec))),
+                ),
+              ),
             LivingSky(info: sky, horizon: horizon, running: running, part: SkyPart.front),
           ],
         ),
@@ -200,14 +259,21 @@ class _LandState extends State<_Land> {
 
   @override
   Widget build(BuildContext context) {
-    final im = _scene();
+    final im = _scene(), ducks = Scenery.instance.ducks;
     return Stack(
       fit: StackFit.expand,
       children: [
         RepaintBoundary(child: CustomPaint(painter: _LandPainter(im, widget.horizon))),
         SceneClock(
           running: widget.running,
-          builder: (context, sec) => RepaintBoundary(child: CustomPaint(painter: _RipplePainter(im, widget.sky, widget.place, widget.horizon, sec))),
+          builder: (context, sec) => Stack(
+            fit: StackFit.expand,
+            children: [
+              RepaintBoundary(child: CustomPaint(painter: _RipplePainter(im, widget.sky, widget.place, widget.horizon, sec))),
+              if (ducks != null && widget.place.swimmers.isNotEmpty)
+                RepaintBoundary(child: CustomPaint(painter: DuckPainter(ducks, widget.place.swimmers, widget.place.eye, widget.sky, (s) => _frame(s, widget.horizon), sec))),
+            ],
+          ),
         ),
       ],
     );
@@ -241,12 +307,17 @@ class _RipplePainter extends CustomPainter {
 
   @override
   void paint(Canvas g, Size s) {
-    final map = Scenery.instance['${place.image}_mapa'];
+    final map = Scenery.instance[place.map];
     if (map == null) return;
     final f = _frame(s, horizon), a = place.alive;
     g.save();
     g.clipRect(Rect.fromLTRB(f.left + a.left * f.width, f.top + a.top * f.height, f.left + a.right * f.width, f.top + a.bottom * f.height).intersect(Offset.zero & s));
-    paintRipples(g, f, image, map, sky, sec.value, horizon: horizon - f.top, mist: place == Place.hills);
+    switch (place.motion) {
+      case Motion.lake || Motion.mist:
+        paintRipples(g, f, image, map, sky, sec.value, horizon: horizon - f.top, mist: place.motion == Motion.mist);
+      case Motion.falls || Motion.sea || Motion.field:
+        paintLife(g, f, image, map, sky, sec.value, horizon: horizon - f.top, kind: place.motion.index - Motion.falls.index + 1, foot: place.foot);
+    }
     g.restore();
   }
 

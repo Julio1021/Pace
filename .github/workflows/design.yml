@@ -40,7 +40,7 @@ jobs:
               return m.group(1).strip() if m else ""
           partes = [
               "01 boas|02 in|50 fonte|04 hist|05 correr|06 evo",
-              "05b|05c|05d|07 perfil|08 det|09 det|10 corrida|10b|10c|03 corrida|20 etapa|32 retro",
+              "05b|05c|05d|05e|07 perfil|08 det|09 det|10 corrida|10b|10c|03 corrida|20 etapa|32 retro",
               "02b|34 backup|33 tela|29 todas|51 telas|70 celular|30 compart|40 pedal",
               "71 janelas|73 estados|72 vidro|74 folha|75 troca|76 luz|77 troca|60 quadros|12 in|13 abert|14 carr|11 import",
           ]
