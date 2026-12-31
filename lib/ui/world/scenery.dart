@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../widgets/pace_ui.dart';
+import 'alive.dart';
+import 'ducks.dart';
 import 'sky.dart';
 
 /// Paisagens do app (assets/cenas), abertas quando uma tela precisa. Cada lugar
@@ -26,6 +28,12 @@ class Scenery extends ChangeNotifier {
 
   /// As ondas prontas do lago que segue atrás do vidro translúcido (ver agua.frag).
   ui.Image? waves;
+
+  /// Cachoeira, mar e vento (vivo.frag), aberto quando um desses lugares aparece.
+  ui.FragmentProgram? life;
+
+  /// Os patos dos lagos.
+  Ducks? ducks;
 
   /// Memória ocupada agora pelas imagens abertas.
   int get bytes => _open.values.fold(0, (a, i) => a + i.width * i.height * 4);
@@ -71,7 +79,8 @@ class Scenery extends ChangeNotifier {
   }
 
   /// Já chegou (ou não existe)?
-  bool settled(String name) => _open.containsKey(name) || _missing.contains(name);
+  bool settled(String name) =>
+      _open.containsKey(name) || _missing.contains(name) || (name == 'vivo' && life != null) || (name == Ducks.asset && ducks != null);
 
   /// Pede imagens; os ouvintes são avisados quando a última chegar.
   void want(Iterable<String> names) {
@@ -95,6 +104,14 @@ class Scenery extends ChangeNotifier {
 
   Future<void> _load(String n) async {
     try {
+      if (n == 'vivo') {
+        life = await ui.FragmentProgram.fromAsset('shaders/vivo.frag');
+        return;
+      }
+      if (n == Ducks.asset) {
+        ducks = await Ducks.load();
+        return;
+      }
       final image = await _decode(n);
       if (_resting && !clouds.contains(n)) return image.dispose(); // o treino começou enquanto ela abria
       _open[n] = image;
@@ -353,6 +370,36 @@ void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sk
     ..setImageSampler(0, scene)
     ..setImageSampler(1, mask);
   g.drawRect(area, Paint()..shader = s);
+}
+
+/// A água que cai ([kind] 1), o mar (2) ou o vento no campo (3), sobre a imagem [scene]
+/// do lugar. [map] diz onde e para que lado (ver vivo.frag); [foot], de que ponto da
+/// imagem a névoa tira a cor; [breath], em quantos segundos cada fio da queda se renova
+/// (menos nas quedas baixas) e [rush], a pressa deles. Só pinta em [parts] (alive.dart).
+void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, double sec,
+    {required double horizon, required int kind, required List<int> parts, Offset foot = Offset.zero, double breath = 0.7, double rush = 60}) {
+  final program = Scenery.instance.life;
+  if (program == null) return;
+  final l = sky.look;
+  final s = program.fragmentShader();
+  _uniforms(s, [
+    area.left, area.top, area.width, area.height, //
+    sec, area.width / 360, kind.toDouble(), horizon,
+    l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
+    foot.dx, foot.dy, breath, rush, //
+    sky.wind,
+  ]);
+  s
+    ..setImageSampler(0, scene, filterQuality: FilterQuality.low)
+    ..setImageSampler(1, map, filterQuality: FilterQuality.low);
+  // Sem suavizar as bordas: os trechos se encostam, e uma emenda apareceria.
+  final p = Paint()
+    ..shader = s
+    ..isAntiAlias = false;
+  final u = area.width / aliveGrid;
+  for (var i = 0; i + 3 < parts.length; i += 4) {
+    g.drawRect(Rect.fromLTRB(area.left + parts[i] * u, area.top + parts[i + 1] * u, area.left + parts[i + 2] * u, math.min(area.top + parts[i + 3] * u, area.bottom)), p);
+  }
 }
 
 void _uniforms(ui.FragmentShader s, List<double> v) {

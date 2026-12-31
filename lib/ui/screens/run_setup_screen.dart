@@ -27,6 +27,7 @@ import '../widgets/goal_editor.dart';
 import '../widgets/guara.dart';
 import '../widgets/pace_ui.dart';
 import '../widgets/phone_checks.dart';
+import '../widgets/place_picker.dart';
 import '../widgets/route_widgets.dart';
 import '../widgets/settings.dart';
 import '../widgets/start_button.dart';
@@ -36,7 +37,7 @@ import '../world/place_scene.dart';
 import '../world/sky_now.dart';
 import 'live_run_screen.dart';
 
-/// Preparação do treino: o lugar do dia (lago, parque ou serra) à sua frente e o
+/// Preparação do treino: o lugar do dia (ou o escolhido) à sua frente e o
 /// botão embaixo. Permissões, sinal de GPS e opções ficam à mão.
 class RunSetupScreen extends StatefulWidget {
   /// Se a aba está visível (liga a prévia do GPS só quando necessário).
@@ -257,6 +258,12 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     );
   }
 
+  /// A escolha da paisagem. Escolhida uma, as folhas se fecham e ela aparece.
+  Future<void> _pickPlace() async {
+    final app = context.read<AppState>(), now = RunSetupScreen.clock(), nav = Navigator.of(context);
+    if (await pickPlace(context, sky: skyNow(app, now).sky, now: now) && mounted) nav.pop();
+  }
+
   Widget _trainingTab(AppState app, void Function(VoidCallback) upd) {
     final p = Pal.of(context);
     final bike = app.sport == Sport.bike;
@@ -389,6 +396,13 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             value: app.coachStyle,
             options: [for (final s in CoachStyle.values) (value: s, label: s.label.split(' ').first, hint: s.hint)],
             onChanged: app.setCoachStyle,
+          ),
+          SettingRow(
+            leading: const GemIcon(Icons.landscape_rounded, Bloom.goldIpe),
+            title: 'Paisagem',
+            subtitle: '${app.place == null ? 'Uma por dia. Hoje' : 'Fixa'}: ${Place.of(app.sport, RunSetupScreen.clock(), app.place).title}',
+            opens: true,
+            onTap: _pickPlace,
           ),
         ],
       ),
@@ -584,7 +598,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
     }
     if (!mounted) return;
     final app = context.read<AppState>(), at = RunSetupScreen.clock();
-    if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: Place.of(app.sport, at).spot)) return;
+    if (!await showStartCountdown(context, sky: skyNow(app, at).sky, spot: Place.of(app.sport, at, app.place).spot)) return;
     if (!mounted) return;
     setState(() => _starting = true);
     final warm = _preview;
@@ -676,7 +690,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
       }
     }
 
-    final place = Place.of(app.sport, now);
+    final place = Place.of(app.sport, now, app.place);
     final phrase = sportPhrase(sky.phrase, app.sport);
     final day = _dayLine(Fmt.weekdayDate(now.toUtc()).split(',').first, sky.label, sky.weather);
     return SceneGlass(
@@ -697,7 +711,7 @@ class _RunSetupScreenState extends State<RunSetupScreen> with WidgetsBindingObse
             final body = Offset(c.maxWidth * sky.bodyAt.x, math.max(sky.bodyAt.y * horizon, said + c.maxWidth * 0.07 + 10));
             return Stack(
               children: [
-                // Um lugar por dia na corrida; no pedal, a estrada.
+                // Um lugar por dia, ou o que a pessoa escolheu.
                 Positioned.fill(
                   child: scene(AnimatedSwitcher(
                     duration: Duration(milliseconds: motionOn(context) ? 420 : 0),

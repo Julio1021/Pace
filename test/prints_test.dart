@@ -439,11 +439,12 @@ void main() {
     _allowLocation(tester);
     final env = await _makeEnv(tester);
     final today = DateTime.now();
+    final sun = SunTimes.of(today, SkyInfo.defaultLat, SkyInfo.defaultLon);
     for (final p in Place.values) {
-      // Um dia em que a corrida cai neste lugar.
-      final day = [for (var i = 0; i < 3; i++) today.add(Duration(days: i))].firstWhere((d) => p == Place.road || Place.of(Sport.run, d) == p);
-      final sun = SunTimes.of(day, SkyInfo.defaultLat, SkyInfo.defaultLon);
-      await tester.runAsync(() => env.app.setSport(p == Place.road ? Sport.bike : Sport.run));
+      await tester.runAsync(() async {
+        await env.app.setSport(Place.rides.contains(p) ? Sport.bike : Sport.run);
+        await env.app.setPlace(p.image);
+      });
       for (final (name, at, kind) in [
         ('a-nascer', sun.sunrise.add(const Duration(minutes: 15)), WeatherKind.clear),
         ('b-dia', sun.sunrise.add(const Duration(hours: 4)), WeatherKind.clear),
@@ -458,6 +459,48 @@ void main() {
         await _tab(tester, 'Correr');
         await _shot(tester, '05-lugar-${p.image}-$name');
       }
+    }
+    RunSetupScreen.clock = DateTime.now;
+  }, skip: !_enabled);
+
+  testWidgets('05e escolha da paisagem', (tester) async {
+    _allowLocation(tester);
+    final env = await _makeEnv(tester);
+    final sun = SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon);
+    for (final (name, at, sport) in [
+      ('dia', sun.sunrise.add(const Duration(hours: 4)), Sport.run),
+      ('por-do-sol', sun.sunset.subtract(const Duration(minutes: 20)), Sport.run),
+      ('pedal', sun.sunrise.add(const Duration(hours: 4)), Sport.bike),
+    ]) {
+      RunSetupScreen.clock = () => at;
+      await tester.runAsync(() => env.app.setSport(sport));
+      await tester.pumpWidget(_wrap(env, HomeShell(key: ValueKey(name))));
+      await _settle(tester);
+      await _tab(tester, 'Correr');
+      await tester.tap(find.byKey(const ValueKey('run-settings')));
+      await _settle(tester);
+      await tester.tap(find.text(sport == Sport.bike ? 'Ajustes do pedal' : 'Ajustes da corrida'));
+      await _settle(tester);
+      await tester.ensureVisible(find.text('Paisagem'));
+      await _settle(tester);
+      await _shot(tester, '05-paisagem-$name-ajuste');
+      await tester.tap(find.text('Paisagem'));
+      await _settle(tester);
+      // As miniaturas abrem fora do relógio de teste.
+      await tester.runAsync(() => Future<void>.delayed(const Duration(milliseconds: 1200)));
+      await _settle(tester);
+      await _shot(tester, '05-paisagem-$name');
+      await _shot(tester, '05-paisagem-$name-inteira', height: 1500);
+      // Escolhida uma, as folhas se fecham e ela aparece.
+      final today = Place.of(sport, at), pick = Place.forSport(sport).lastWhere((p) => p != today);
+      await tester.ensureVisible(find.text(pick.title));
+      await _settle(tester);
+      await tester.tap(find.text(pick.title));
+      await _settle(tester);
+      expect(env.app.place, pick.image);
+      expect(find.text('Uma por dia'), findsNothing);
+      await _shot(tester, '05-paisagem-$name-escolhida');
+      await tester.runAsync(() => env.app.setPlace(null));
     }
     RunSetupScreen.clock = DateTime.now;
   }, skip: !_enabled);
@@ -1468,10 +1511,9 @@ void main() {
     await tester.pumpWidget(_wrap(env, const SplashScreen()));
     await _shot(tester, '14-carregando');
     final sun = SunTimes.of(DateTime.now(), SkyInfo.defaultLat, SkyInfo.defaultLon);
+    final hours = [sun.sunrise.add(const Duration(hours: 2)), sun.sunset.subtract(const Duration(minutes: 30)), sun.sunset.add(const Duration(hours: 2))];
     final cases = <String, (DateTime, double)>{
-      'lago': (sun.sunrise.add(const Duration(hours: 2)), Place.lake.spot),
-      'parque': (sun.sunset.subtract(const Duration(minutes: 30)), Place.park.spot),
-      'serra': (sun.sunset.add(const Duration(hours: 2)), Place.hills.spot),
+      for (final (i, p) in Place.values.indexed) p.image: (hours[i < 3 ? i : i % 2], p.spot),
     };
     for (final e in cases.entries) {
       await tester.pumpWidget(_wrap(env, StartCountdown(key: ValueKey(e.key), sky: SkyInfo.at(e.value.$1), spot: e.value.$2)));

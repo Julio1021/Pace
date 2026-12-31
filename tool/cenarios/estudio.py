@@ -11,7 +11,7 @@ import time
 import bpy
 import numpy as np
 
-from plantas import CASCA, FLOR, FOLHA, MADEIRA, PEDRA, PENA
+from plantas import CASCA, FLOR, FOLHA, FOLHAO, MADEIRA, PEDRA, PENA
 
 LUZES = ("domo", "faixa", "brilhoD", "brilhoE", "solD", "solA", "solE", "lua", "nevoa")
 
@@ -37,6 +37,9 @@ def limpa():
     c.pixel_filter_type = "BLACKMAN_HARRIS"
     c.filter_width = 1.4
     MAT.clear()
+    CORRE.clear()
+    BRUMA.clear()
+    CAMPO.clear()
     return s
 
 
@@ -207,7 +210,10 @@ def _principled(k, cor, rug=0.6, esp=0.3, normal=None):
         b.inputs["Roughness"].default_value = rug
     else:
         k.liga(rug, b.inputs["Roughness"])
-    b.inputs["Specular IOR Level"].default_value = esp
+    if isinstance(esp, (int, float)):
+        b.inputs["Specular IOR Level"].default_value = esp
+    else:
+        k.liga(esp, b.inputs["Specular IOR Level"])
     if normal is not None:
         k.liga(normal, b.inputs["Normal"])
     return b.outputs[0]
@@ -231,16 +237,21 @@ def _varia(k, cor, valor=0.28, matiz=0.022):
     return h.outputs[0]
 
 
-def _folha(k):
+def _folha(k, rug=0.42, esp=0.35):
     c = _varia(k, k.cor())
     luz = k.mistura(1.0, c, (1.9, 1.75, 0.75), "MULTIPLY")
     t = k.no("ShaderNodeBsdfTranslucent")
     k.liga(luz, t.inputs[0])
     m = k.no("ShaderNodeMixShader")
     m.inputs[0].default_value = 0.42
-    k.liga(_principled(k, c, 0.42, 0.35), m.inputs[1])
+    k.liga(_principled(k, c, rug, esp), m.inputs[1])
     k.liga(t.outputs[0], m.inputs[2])
     return m.outputs[0]
+
+
+def _folhao(k):
+    """Folha grande (girassol, bananeira): sem o brilho de espelho."""
+    return _folha(k, 0.66, 0.16)
 
 
 def _flor(k):
@@ -301,6 +312,18 @@ def _chao(k):
     return _principled(k, s, rug, 0.3, _bump(k, h, 0.55, 0.02))
 
 
+def _areia(k):
+    """Areia: grão fino, clara e fosca; perto do mar, escura e espelhada."""
+    p = k.no("ShaderNodeNewGeometry").outputs["Position"]
+    a, b = k.ruido(1.4, 5, p, 0.6).outputs[0], k.ruido(70, 5, p, 0.7).outputs[0]
+    s = k.mistura(1.0, k.cor(), k.rampa(a, [(0.3, (0.90, 0.90, 0.90)), (0.7, (1.09, 1.08, 1.07))]), "MULTIPLY")
+    s = k.mistura(1.0, s, k.rampa(b, [(0.3, (0.84, 0.83, 0.82)), (0.7, (1.14, 1.14, 1.13))]), "MULTIPLY")
+    m = k.no("ShaderNodeAttribute", attribute_name="molhado", attribute_type="GEOMETRY").outputs["Fac"]
+    seco = k.conta("SUBTRACT", 1.0, k.conta("MULTIPLY", m, 0.92))
+    h = k.conta("MULTIPLY", k.conta("ADD", k.conta("MULTIPLY", b, 0.5), k.conta("MULTIPLY", k.ruido(9, 4, p, 0.6).outputs[0], 0.8)), seco)
+    return _principled(k, s, k.conta("SUBTRACT", 0.92, k.conta("MULTIPLY", m, 0.80)), k.conta("ADD", 0.12, k.conta("MULTIPLY", m, 0.45)), _bump(k, h, 0.45, 0.018))
+
+
 def _asfalto(k):
     p = k.no("ShaderNodeNewGeometry").outputs["Position"]
     a, b = k.ruido(0.7, 5, p, 0.6).outputs[0], k.ruido(160, 3, p, 0.6).outputs[0]
@@ -336,7 +359,8 @@ def _agua(k):
     brisa = k.rampa(k.ruido(0.075, 3, p, 0.5).outputs[0], [(0.40, (0.16, 0.16, 0.16)), (0.62, (1, 1, 1))])
     h = k.conta("ADD", k.conta("MULTIPLY", n1, 1.0), k.conta("ADD", k.conta("MULTIPLY", n2, 0.34), k.conta("MULTIPLY", n3, 0.085)))
     b = k.no("ShaderNodeBump")
-    k.liga(k.conta("MULTIPLY", brisa, 0.15 * AGUA["calma"]), b.inputs["Strength"])
+    agito = k.no("ShaderNodeAttribute", attribute_name="agito", attribute_type="GEOMETRY").outputs["Fac"]
+    k.liga(k.conta("ADD", k.conta("MULTIPLY", brisa, 0.15 * AGUA["calma"]), k.conta("MULTIPLY", agito, 0.75), prende=True), b.inputs["Strength"])
     b.inputs["Distance"].default_value = 0.5
     k.liga(h, b.inputs["Height"])
     fundo = k.cor("fundo")
@@ -357,8 +381,82 @@ def _agua(k):
     return m.outputs[0]
 
 
+def _rocha(k):
+    """Paredão: pedra com fendas e grão; escura e lustrosa onde a água molha."""
+    p = k.no("ShaderNodeNewGeometry").outputs["Position"]
+    n = k.ruido(1.5, 10, p, 0.66).outputs[0]
+    fino = k.ruido(9.0, 6, p, 0.7).outputs[0]
+    torto = k.no("ShaderNodeVectorMath", operation="ADD")
+    k.liga(p, torto.inputs[0])
+    k.liga(k.ruido(0.9, 4, p, 0.6).outputs[1], torto.inputs[1])
+    v = k.no("ShaderNodeTexVoronoi", feature="DISTANCE_TO_EDGE")
+    v.inputs["Scale"].default_value = 0.62
+    k.liga(torto.outputs[0], v.inputs["Vector"])
+    fenda = k.rampa(v.outputs["Distance"], [(0.0, (0.30, 0.29, 0.28)), (0.045, (1, 1, 1))])
+    c = k.mistura(1.0, k.cor(), k.rampa(n, [(0.28, (0.50, 0.49, 0.48)), (0.72, (1.50, 1.47, 1.42))]), "MULTIPLY")
+    c = k.mistura(1.0, c, k.rampa(fino, [(0.3, (0.74, 0.74, 0.73)), (0.7, (1.26, 1.25, 1.23))]), "MULTIPLY")
+    c = k.mistura(1.0, c, fenda, "MULTIPLY")
+    molhado = k.no("ShaderNodeAttribute", attribute_name="molhado", attribute_type="GEOMETRY").outputs["Fac"]
+    h = k.conta("ADD", k.conta("MULTIPLY", n, 1.0), k.conta("ADD", k.conta("MULTIPLY", fino, 0.22), k.conta("MULTIPLY", fenda, 0.20)))
+    return _principled(k, c, k.conta("SUBTRACT", 0.88, k.conta("MULTIPLY", molhado, 0.60)), 0.35, _bump(k, h, 0.9, 0.16))
+
+
+def _branca(k, corta=0.96, lado=7.0, desce=0.42, solto=0.36, atras=None):
+    """Água branca: fios que deixam ver o que há atrás (ou [atras], outro material). O
+    atributo "fio" traz (metros de lado, metros caídos, quanto de água)."""
+    a = k.no("ShaderNodeAttribute", attribute_name="fio", attribute_type="GEOMETRY").outputs["Vector"]
+    sep = k.no("ShaderNodeSeparateXYZ")
+    k.liga(a, sep.inputs[0])
+
+    def fios(l, d, det, asp):
+        c = k.no("ShaderNodeCombineXYZ")
+        k.liga(k.conta("MULTIPLY", sep.outputs[0], l), c.inputs[0])
+        k.liga(k.conta("MULTIPLY", sep.outputs[1], d), c.inputs[1])
+        k.liga(k.conta("MULTIPLY", k.conta("FLOOR", k.conta("DIVIDE", sep.outputs[0], 40.0)), 7.7), c.inputs[2])
+        return k.ruido(1.0, det, c.outputs[0], asp).outputs[0]
+
+    n = k.conta("ADD", k.conta("MULTIPLY", fios(lado, desce, 6, 0.62), 0.68), k.conta("MULTIPLY", fios(lado * 4.2, desce * 3.1, 4, 0.6), 0.32))
+    n = k.conta("DIVIDE", k.conta("SUBTRACT", n, 0.33), 0.34)
+    lim = k.conta("SUBTRACT", 1.0, sep.outputs[2])
+    t = k.no("ShaderNodeMapRange", interpolation_type="SMOOTHSTEP")
+    k.liga(n, t.inputs["Value"])
+    k.liga(k.conta("SUBTRACT", lim, solto * 0.55), t.inputs["From Min"])
+    k.liga(k.conta("ADD", lim, solto), t.inputs["From Max"])
+    alfa = k.conta("MULTIPLY", t.outputs[0], k.conta("MULTIPLY", k.conta("MINIMUM", k.conta("MULTIPLY", sep.outputs[2], 6.0), 1.0), corta))
+    cor = k.mistura(alfa, (0.56, 0.70, 0.76), (0.90, 0.94, 0.96))
+    nor = _bump(k, n, 0.55, 0.06)
+    dif, tra = k.no("ShaderNodeBsdfDiffuse"), k.no("ShaderNodeBsdfTranslucent")
+    for q in (dif, tra):
+        k.liga(cor, q.inputs[0])
+    k.liga(nor, dif.inputs["Normal"])
+    br = k.no("ShaderNodeMixShader")
+    br.inputs[0].default_value = 0.36
+    k.liga(dif.outputs[0], br.inputs[1])
+    k.liga(tra.outputs[0], br.inputs[2])
+    m = k.no("ShaderNodeMixShader")
+    k.liga(alfa, m.inputs[0])
+    k.liga(atras or k.no("ShaderNodeBsdfTransparent").outputs[0], m.inputs[1])
+    k.liga(br.outputs[0], m.inputs[2])
+    return m.outputs[0]
+
+
+def _corredeira(k):
+    """Rio que desce em degraus: água clara nos patamares; nas quedas, fios brancos
+    com a pedra aparecendo entre eles."""
+    m = k.no("ShaderNodeMixShader")
+    k.liga(k.no("ShaderNodeAttribute", attribute_name="cai", attribute_type="GEOMETRY").outputs["Fac"], m.inputs[0])
+    k.liga(_agua(k), m.inputs[1])
+    k.liga(k.no("ShaderNodeBsdfTransparent").outputs[0], m.inputs[2])
+    return _branca(k, 1.0, 6.4, 0.80, 0.42, atras=m.outputs[0])
+
+
+def _espuma(k):
+    """Espuma na água: a mesma água branca, sem direção."""
+    return _branca(k, 0.92, 2.6, 2.6, 0.42)
+
+
 def material(nome):
-    f = dict(folha=_folha, flor=_flor, casca=_casca, pedra=_pedra, madeira=_madeira, pena=_pena, chao=_chao, asfalto=_asfalto, serra=_serra, agua=_agua)[nome]
+    f = dict(folha=_folha, folhao=_folhao, flor=_flor, casca=_casca, pedra=_pedra, madeira=_madeira, pena=_pena, chao=_chao, asfalto=_asfalto, serra=_serra, agua=_agua, rocha=_rocha, queda=_branca, espuma=_espuma, corredeira=_corredeira, areia=_areia)[nome]
     return _material(nome, f)
 
 
@@ -380,7 +478,7 @@ def vazado():
     return MAT["vazado"]
 
 
-DE_PLANTA = {CASCA: "casca", FOLHA: "folha", FLOR: "flor", PEDRA: "pedra", MADEIRA: "madeira", PENA: "pena"}
+DE_PLANTA = {CASCA: "casca", FOLHA: "folha", FLOR: "flor", PEDRA: "pedra", MADEIRA: "madeira", PENA: "pena", FOLHAO: "folhao"}
 
 
 # --------------------------------------------------------------------------- geometria
@@ -419,6 +517,8 @@ def malha(nome, m, mats=None, suave=False, extra=None):
         a = me.attributes.new(n, tipo, "POINT")
         if tipo == "FLOAT":
             a.data.foreach_set("value", np.asarray(dado, np.float32).ravel())
+        elif tipo == "FLOAT_VECTOR":
+            a.data.foreach_set("vector", np.asarray(dado, np.float32).ravel())
         else:
             d = np.ones((len(v), 4), np.float32)
             d[:, :3] = dado
@@ -475,6 +575,8 @@ def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0, fixo=Fals
             continue
         chave = f"fonte {me.name}"
         fonte = bpy.data.objects.get(chave) or objeto(chave, me, pos=(0, 0, -5000), render=False)
+        if nome in CAMPO:
+            fonte.pass_index = 9
         p = bpy.data.meshes.new(f"{nome} {i}")
         p.vertices.add(len(k))
         p.vertices.foreach_set("co", pos[k].ravel())
@@ -490,6 +592,8 @@ def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0, fixo=Fals
         a = p.attributes.new("tam", "FLOAT", "POINT")
         a.data.foreach_set("value", tam[k].astype(np.float32))
         o = objeto(f"{nome} {i}", p)
+        if nome in CAMPO:
+            o.pass_index = 9
         md = o.modifiers.new("espalha", "NODES")
         md.node_group = _nos_espalha(fonte)
 
@@ -507,11 +611,45 @@ def grade(x, y, z, cor):
 
 # --------------------------------------------------------------------------- câmera e luz
 
+CAMERA = {}
+CORRE = []  # água que corre: pontos no espaço, a velocidade ali (m/s) e quanto de água
+BRUMA = []  # névoa no pé das quedas: x, y, z, raio (m) e força
+CAMPO = []  # nomes das plantas que o vento balança
+
+
+def corre(pontos, vel, forca):
+    """Anota a água que cai ou desce, para o mapa de movimento do app."""
+    pontos = np.asarray(pontos, float).reshape(-1, 3)
+    CORRE.append((pontos, np.broadcast_to(np.asarray(vel, float), pontos.shape).copy(), np.broadcast_to(np.asarray(forca, float), len(pontos)).copy()))
+
+
+def projeta(p):
+    """Onde um ponto do espaço cai na imagem (pontos, com y para baixo) e a distância."""
+    c = CAMERA
+    d = np.maximum(p[:, 1] - c["pos"][1], 0.01)
+    f = c["larg"] / 2 / math.tan(math.radians(c["hfov"]) / 2)
+    return c["larg"] / 2 + f * (p[:, 0] - c["pos"][0]) / d, c["acima"] - f * (p[:, 2] - c["pos"][2]) / d, d
+
+
+def _guarda_corre(saida):
+    if not CORRE:
+        return
+    p, v, k = (np.concatenate([q[i] for q in CORRE]) for i in range(3))
+    x, y, d = projeta(p)
+    x2, y2, _ = projeta(p + v * 0.02)
+    b = np.array(BRUMA, float).reshape(-1, 5)
+    bx, by, bd = projeta(b[:, :3])
+    f = CAMERA["larg"] / 2 / math.tan(math.radians(CAMERA["hfov"]) / 2)
+    np.savez_compressed(os.path.join(saida, "corre.npz"), bruma=np.stack([bx, by, f * b[:, 3] / bd, b[:, 4]], 1).astype(np.float32), x=x.astype(np.float32), y=y.astype(np.float32), d=d.astype(np.float32),
+                        vx=((x2 - x) / 0.02).astype(np.float32), vy=((y2 - y) / 0.02).astype(np.float32), k=k.astype(np.float32))
+
+
 
 def camera(pos=(0, 0, 1.6), hfov=53.0, larg=1080, acima=760, abaixo=1340, orto=None, desce=0.0, azimute=0.0):
     """Câmera sempre na horizontal (as árvores ficam retas); o horizonte cai a
     [acima] pontos do alto. [orto]: metros na largura; [desce]: graus para baixo."""
     s = bpy.context.scene
+    CAMERA.update(pos=pos, hfov=hfov, larg=larg, acima=acima, abaixo=abaixo)
     c = bpy.data.cameras.new("cam")
     o = objeto("cam", c, pos, (math.radians(90 - desce), 0, -math.radians(azimute)))
     c.sensor_fit = "HORIZONTAL"
@@ -622,6 +760,7 @@ def render(L, saida, escala=1.0, amostras=64, quais=LUZES, passes=True, janela=N
         vl.use_pass_position = com
         vl.use_pass_z = com
         vl.use_pass_material_index = com
+        vl.use_pass_object_index = com and bool(CAMPO)
         try:
             f.media_type = "MULTI_LAYER_IMAGE"
         except (AttributeError, TypeError):
@@ -633,6 +772,8 @@ def render(L, saida, escala=1.0, amostras=64, quais=LUZES, passes=True, janela=N
         s.render.filepath = os.path.join(saida, n + ".exr")
         bpy.ops.render.render(write_still=True)
         compacta(s.render.filepath, com)
+        if com:
+            _guarda_corre(saida)
         print(f"  {n}: {time.time() - t:.0f} s", flush=True)
 
 
@@ -650,5 +791,7 @@ def compacta(caminho, com):
     OpenEXR.File(cab, can).write(caminho)
     if com:
         geo = dict(z=c["Position.Z"], d=np.minimum(c["Depth.Z"], 6e4), agua=(np.abs(c["Material Index.X"] - 7) < 0.5))
+        if "Object Index.X" in c:
+            geo["campo"] = np.abs(c["Object Index.X"] - 9) < 0.5
         geo = {k: np.ascontiguousarray(v).astype(np.float16) for k, v in geo.items()}
         OpenEXR.File(dict(compression=OpenEXR.ZIP_COMPRESSION, type=OpenEXR.scanlineimage), geo).write(os.path.join(os.path.dirname(caminho), "geo.exr"))

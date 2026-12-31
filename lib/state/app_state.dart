@@ -146,6 +146,19 @@ class AppState extends ChangeNotifier {
     await db.setKv('accent', v.key);
   }
 
+  /// Paisagem escolhida em cada modalidade (o nome da imagem). Sem escolha, uma por dia.
+  final _places = <Sport, String?>{};
+  String? get place => _places[sport];
+
+  Future<void> setPlace(String? v) async {
+    if (v == place) return;
+    _places[sport] = v;
+    notifyListeners();
+    await db.setKv(_placeKey(sport), v ?? '');
+  }
+
+  static String _placeKey(Sport s) => 'place_${s.name}';
+
   /// A luz do vidro acompanha a inclinação do celular.
   bool movingLight = true;
 
@@ -398,6 +411,10 @@ class AppState extends ChangeNotifier {
       accent = AccentX.parse(await db.getKv('accent'));
       HomeWidget.lime = accent == Accent.lime;
       movingLight = (await db.getKv('moving_light')) != '0';
+      for (final s in Sport.values) {
+        final v = await db.getKv(_placeKey(s));
+        _places[s] = v == null || v.isEmpty ? null : v;
+      }
       introMode = IntroModeX.parse(await db.getKv('intro_mode'), legacyEnabled: await db.getKv('intro_enabled'));
       try {
         _introRecent = ((jsonDecode(await db.getKv('intro_recent') ?? '[]') as List).cast<String>());

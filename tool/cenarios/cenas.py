@@ -681,6 +681,36 @@ def _cerca(m, pts, alt, g, cor=(0.20, 0.155, 0.115)):
                 P.tubo(m, [(a0, b0, z0 + h), ((a + a0) / 2, (b + b0) / 2, (z + z0) / 2 + h - 0.02), (a, b, z + h)], [0.036, 0.034, 0.036], 6, np.array(cor) * (0.85 + 0.3 * g.random()), mat=P.MADEIRA)
 
 
+def _pista(tr, L, ht, x, y, n=700):
+    """Fita de asfalto com faixas ao longo de [tr]; devolve o eixo e a normal dele."""
+    s = np.linspace(0, 1, n)
+    C = np.stack([np.interp(s, L / L[-1], tr[:, q]) for q in range(2)], 1)
+    nor = P._une(np.stack([-np.gradient(C[:, 1]), np.gradient(C[:, 0])], 1))
+    lat = np.array([-2.30, -2.14, -2.05, -1.0, -0.16, -0.06, 0.06, 0.16, 1.0, 2.05, 2.14, 2.30])
+    V = C[:, None] + nor[:, None] * lat[None, :, None]
+    zc = np.interp(s, L / L[-1], ht(np.clip(tr[:, 0], x[0], x[-1]), np.clip(tr[:, 1], 0, y[-1])))
+    Z = zc[:, None] + 0.085 - 0.012 * np.abs(lat)[None]
+    asf, am, br = np.array([0.060, 0.062, 0.066]), np.array([0.62, 0.40, 0.045]), np.array([0.60, 0.60, 0.57])
+    vv, vc, qq = [], [], []
+    base = 0
+    for j in range(len(lat) - 1):
+        borda = j in (1, 9)
+        eixo = j == 5
+        a = np.stack([np.concatenate([V[:, j], Z[:, j : j + 1]], 1), np.concatenate([V[:, j + 1], Z[:, j + 1 : j + 2]], 1)], 1).reshape(-1, 3)
+        q = np.arange(n - 1)[:, None] * 2 + np.array([[0, 1, 3, 2]])
+        cc = np.broadcast_to(asf, (len(a), 3)).copy()
+        if borda:
+            cc[:] = br
+        if eixo:
+            trac = ((s * L[-1]) % 6.0 < 3.4)
+            cc[np.repeat(trac, 2)] = am
+        vv.append(a), vc.append(cc), qq.append(q + base)
+        base += len(a)
+    md = dict(v=np.concatenate(vv).astype(np.float32), c=np.concatenate(vc), q=np.concatenate(qq), t=np.zeros((0, 3), np.int32), mt=np.zeros(0, np.int32), mq=np.zeros(sum(len(z) for z in qq), np.int32))
+    E.objeto("pista", E.malha("pista", md, ["asfalto"], suave=False))
+    return C, nor
+
+
 def estrada(det=1.0):
     """Estrada do pedal: asfalto que desce em curvas até o lago, no meio dos campos."""
     g = np.random.default_rng(41)
@@ -702,35 +732,7 @@ def estrada(det=1.0):
     H = H * (1 - k) + (hu + 0.05) * k
     c = Terreno(x, y, H, m, tr, [(0, 2.7), (60, 2.7), (120, 2.7)], seed=9, terra=(0.215, 0.135, 0.080), funda=0.0)
     alt, mar = c.alt, c.mar
-    # Pista: fita de asfalto com faixas.
-    n = 700
-    s = np.linspace(0, 1, n)
-    C = np.stack([np.interp(s, L / L[-1], tr[:, q]) for q in range(2)], 1)
-    nor = P._une(np.stack([-np.gradient(C[:, 1]), np.gradient(C[:, 0])], 1))
-    lat = np.array([-2.30, -2.14, -2.05, -1.0, -0.16, -0.06, 0.06, 0.16, 1.0, 2.05, 2.14, 2.30])
-    V = C[:, None] + nor[:, None] * lat[None, :, None]
-    zc = np.interp(s, L / L[-1], ht(np.clip(tr[:, 0], x[0], x[-1]), np.clip(tr[:, 1], 0, y[-1])))
-    Z = zc[:, None] + 0.085 - 0.012 * np.abs(lat)[None]
-    asf, am, br = np.array([0.060, 0.062, 0.066]), np.array([0.62, 0.40, 0.045]), np.array([0.60, 0.60, 0.57])
-    cor = np.broadcast_to(asf, (n, len(lat), 3)).copy()
-    faces, cf = [], []
-    vv, vc, qq = [], [], []
-    base = 0
-    for j in range(len(lat) - 1):
-        borda = j in (1, 9)
-        eixo = j == 5
-        a = np.stack([np.concatenate([V[:, j], Z[:, j : j + 1]], 1), np.concatenate([V[:, j + 1], Z[:, j + 1 : j + 2]], 1)], 1).reshape(-1, 3)
-        q = np.arange(n - 1)[:, None] * 2 + np.array([[0, 1, 3, 2]])
-        cc = np.broadcast_to(asf, (len(a), 3)).copy()
-        if borda:
-            cc[:] = br
-        if eixo:
-            trac = ((s * L[-1]) % 6.0 < 3.4)
-            cc[np.repeat(trac, 2)] = am
-        vv.append(a), vc.append(cc), qq.append(q + base)
-        base += len(a)
-    md = dict(v=np.concatenate(vv).astype(np.float32), c=np.concatenate(vc), q=np.concatenate(qq), t=np.zeros((0, 3), np.int32), mt=np.zeros(0, np.int32), mq=np.zeros(sum(len(z) for z in qq), np.int32))
-    E.objeto("pista", E.malha("pista", md, ["asfalto"], suave=False))
+    C, nor = _pista(tr, L, ht, x, y)
     _agua_plano(mar, y=(3, 118))
     f = _flora(det)
     c.gramado(g, f, det, perto=(0.7, 20), longe=(12, 115), x=60, alto=0.8, livre=0, flores=(("branca", 0.30), ("amarela", 0.24), ("lilas", 0.32)))

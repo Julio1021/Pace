@@ -45,6 +45,7 @@ flutter:
     - assets/vidro/
   shaders:
     - shaders/agua.frag
+    - shaders/vivo.frag
     - shaders/vidro.frag
     - shaders/claro.frag
   fonts:
