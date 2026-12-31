@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 import '../../domain/models.dart';
+import 'alive.dart';
 import 'birds.dart';
 import 'drifting.dart';
 import 'ducks.dart';
@@ -25,7 +26,7 @@ enum Place {
   park('parque', 'Alameda dos ipês', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47), Motion.lake),
   hills('serra', 'Mar de nuvens', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52), Motion.mist),
   veil('cachoeira', 'Véu da mata', 1310, Rect.fromLTRB(0, 0.10, 1, 0.66), Motion.falls, foot: Offset(0.376, 0.290), drift: Drift.morpho),
-  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.433, 0.438), breath: 0.38, rush: 38),
+  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.561, 0.374), breath: 0.38, rush: 38),
   ducks('patos', 'Lago dos patos', 421, Rect.fromLTRB(0, 0.36, 1, 0.58), Motion.lake, eye: 2.665, swimmers: _duckLake),
   cherry('cerejeiras', 'Cerejeiras', 750, Rect.fromLTRB(0, 0.36, 1, 0.60), Motion.lake, eye: 3.161, swimmers: _cherryPond, drift: Drift.petals),
   lavender('lavanda', 'Lavandário', 1894, Rect.fromLTRB(0, 0.33, 1, 1), Motion.field, drift: Drift.butterflies),
@@ -318,7 +319,7 @@ class _RipplePainter extends CustomPainter {
       case Motion.lake || Motion.mist:
         paintRipples(g, f, image, map, sky, sec.value, horizon: horizon - f.top, mist: place.motion == Motion.mist);
       case Motion.falls || Motion.sea || Motion.field:
-        paintLife(g, f, image, map, sky, sec.value, horizon: horizon - f.top, kind: place.motion.index - Motion.falls.index + 1, foot: place.foot, breath: place.breath, rush: place.rush);
+        paintLife(g, f, image, map, sky, sec.value, horizon: horizon - f.top, kind: place.motion.index - Motion.falls.index + 1, parts: aliveParts[place.image]!, foot: place.foot, breath: place.breath, rush: place.rush);
     }
     g.restore();
   }

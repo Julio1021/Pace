@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import '../widgets/pace_ui.dart';
+import 'alive.dart';
 import 'ducks.dart';
 import 'sky.dart';
 
@@ -374,9 +375,9 @@ void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sk
 /// A água que cai ([kind] 1), o mar (2) ou o vento no campo (3), sobre a imagem [scene]
 /// do lugar. [map] diz onde e para que lado (ver vivo.frag); [foot], de que ponto da
 /// imagem a névoa tira a cor; [breath], em quantos segundos cada fio da queda se renova
-/// (menos nas quedas baixas) e [rush], a pressa deles.
+/// (menos nas quedas baixas) e [rush], a pressa deles. Só pinta em [parts] (alive.dart).
 void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, double sec,
-    {required double horizon, required int kind, Offset foot = Offset.zero, double breath = 0.7, double rush = 60}) {
+    {required double horizon, required int kind, required List<int> parts, Offset foot = Offset.zero, double breath = 0.7, double rush = 60}) {
   final program = Scenery.instance.life;
   if (program == null) return;
   final l = sky.look;
@@ -391,7 +392,14 @@ void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, d
   s
     ..setImageSampler(0, scene, filterQuality: FilterQuality.low)
     ..setImageSampler(1, map, filterQuality: FilterQuality.low);
-  g.drawRect(area, Paint()..shader = s);
+  // Sem suavizar as bordas: os trechos se encostam, e uma emenda apareceria.
+  final p = Paint()
+    ..shader = s
+    ..isAntiAlias = false;
+  final u = area.width / aliveGrid;
+  for (var i = 0; i + 3 < parts.length; i += 4) {
+    g.drawRect(Rect.fromLTRB(area.left + parts[i] * u, area.top + parts[i + 1] * u, area.left + parts[i + 2] * u, math.min(area.top + parts[i + 3] * u, area.bottom)), p);
+  }
 }
 
 void _uniforms(ui.FragmentShader s, List<double> v) {

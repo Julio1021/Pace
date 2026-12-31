@@ -241,7 +241,7 @@ def ruido(alt, larg, seed, escala=(60, 30), oit=4):
 def agua_viva(pasta, d, tam):
     """Por onde a água corre: força, velocidade na imagem (unidades por segundo) e a
     névoa de cada pé de queda, tudo no tamanho do mapa."""
-    from scipy.ndimage import gaussian_filter as borra, minimum_filter
+    from scipy.ndimage import binary_dilation, binary_erosion, gaussian_filter as borra, minimum_filter
 
     L, A = tam
     e = L // 270
@@ -262,32 +262,38 @@ def agua_viva(pasta, d, tam):
     i, j = np.floor(y).astype(int).clip(0, A - 1), np.floor(x).astype(int).clip(0, L - 1)
     n, F, X, Y = (np.zeros((A, L)) for _ in range(4))
     np.add.at(n, (i, j), 1), np.add.at(F, (i, j), f), np.add.at(X, (i, j), vx * f), np.add.at(Y, (i, j), vy * f)
-    # Os vãos entre os pontos se enchem com a média dos vizinhos, cada vez mais de longe.
+    # Os vãos entre os pontos se enchem com a média dos vizinhos, cada vez mais de longe, sem
+    # passar da borda da água: a rocha ao lado da queda não anda junto com ela.
     forca, vx, vy, falta = np.zeros((A, L)), np.zeros((A, L)), np.zeros((A, L)), np.ones((A, L), bool)
     tem = (n > 0).astype(float)
     for s in (1.1, 2.4, 5.0, 9.0)[: 3 + (e > 1)]:
         t = borra(tem, s)
-        q = falta & (t > 0.10)
+        r = int(np.ceil(2 * s))
+        o = np.hypot(*np.mgrid[-r : r + 1, -r : r + 1]) <= r + 0.3
+        q = falta & (t > 0.10) & binary_erosion(binary_dilation(tem > 0, o), o, border_value=1)
         forca[q] = (borra(F, s) / (borra(n, s) + 1e-9))[q]
         fb = borra(F, s) + 1e-9
         vx[q], vy[q] = (borra(X, s) / fb)[q], (borra(Y, s) / fb)[q]
         falta &= ~q
     # Perto de uma folha ou de um barco a água sossega: nada deles é arrastado.
-    forca = forca * borra(np.clip((minimum_filter(aberto, 5) - 0.45) / 0.35, 0, 1), 0.8)
+    # Na praia, até a ponta de uma folha conta: ali ela passaria na frente da espuma.
+    ini, faixa, volta = (0.45, 0.35, 5) if e > 1 else (0.86, 0.12, 7)
+    forca = forca * borra(np.clip((minimum_filter(aberto, volta) - ini) / faixa, 0, 1), 0.8)
     forca = borra(np.clip(forca, 0, 1), 0.7)
-    return forca, borra(vx, 3.0 * e), borra(vy, 3.0 * e), folga(forca, 360 / L), (z["bruma"] if "bruma" in z else np.zeros((0, 4)))
+    return forca, borra(vx, 3.0 * e), borra(vy, 3.0 * e), folga(forca, 360 / L, cv2.resize(d["d"], tam, interpolation=cv2.INTER_NEAREST)), (z["bruma"] if "bruma" in z else np.zeros((0, 4)))
 
 
-def folga(forca, unidade):
+def folga(forca, unidade, fundo):
     """Quanto a água ainda corre para cima e para baixo de cada ponto (o menor dos dois),
-    em unidades: perto da borda e do pé da queda o app encurta o passo."""
-    tem = forca > 0.42
+    em unidades: perto da borda e do pé da queda o app encurta o passo. Num degrau, onde a
+    distância até quem olha ([fundo]) salta, a conta recomeça: a beira dele fica parada."""
+    tem, salto = forca > 0.42, np.zeros(forca.shape, bool)
+    salto[1:] = np.abs(np.diff(fundo, axis=0)) > 0.25
     o = np.full(forca.shape, 1e9)
     for q in (1, -1):
         c, v = np.zeros(forca.shape[1]), np.zeros(forca.shape)
         for i in range(len(forca))[::q]:
-            c = np.where(tem[i], c + unidade, 0)
-            v[i] = c
+            v[i] = c = np.where(tem[i], np.where(salto[min(i + (q < 0), len(forca) - 1)], 0, c) + unidade, 0)
         o = np.minimum(o, v)
     return o
 
@@ -382,6 +388,49 @@ def exporta(origem, cena, saida, horas=HORAS):
     print(f"{cena}: {tot / 1024:.0f} KB")
 
 
+GRADE = 24  # quadradinhos na largura da imagem
+
+
+def trechos(saida, dart):
+    """Escreve em [dart] os retângulos de cada imagem que se mexem, tirados do mapa: o app só
+    pinta ali, e o resto da tela não custa nada."""
+    from PIL import Image
+
+    linhas = []
+    for cena in sorted(VIVO):
+        m = np.array(Image.open(f"{saida}/{cena}_vivo.webp").convert("RGB")).astype(int)
+        A, L = m.shape[0], m.shape[1] // 2
+        # Um ponto de folga: entre dois pontos do mapa, o app usa a média deles.
+        m = cv2.dilate((m[:, :L].max(-1) > 1).astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
+        k = L / GRADE
+        q = int(np.ceil(A / k))
+        abertos, prontos = {}, []
+        for j in range(q + 1):
+            cheio = [j < q and m[int(j * k) : int(np.ceil((j + 1) * k)), int(i * k) : int(np.ceil((i + 1) * k))].any() for i in range(GRADE)]
+            faixas, i = set(), 0
+            while i < GRADE:
+                if cheio[i]:
+                    f = i
+                    while f + 1 < GRADE and (cheio[f + 1] or (f + 2 < GRADE and cheio[f + 2])):
+                        f += 1
+                    faixas.add((i, f + 1))
+                    i = f
+                i += 1
+            for f in [f for f in abertos if f not in faixas]:
+                prontos.append((f[0], abertos.pop(f), f[1], j))
+            for f in faixas:
+                abertos.setdefault(f, j)
+        prontos.sort(key=lambda r: (r[1], r[0]))
+        area = sum((c - a) * (d - b) for a, b, c, d in prontos) / GRADE / q
+        print(f"{cena}: {len(prontos)} trechos, {area:.0%} da imagem")
+        linhas.append(f"  '{cena}': [" + ", ".join(str(v) for r in prontos for v in r) + "],")
+    with open(dart, "w") as f:
+        f.write("// Gerado por tool/cenarios/acabamento.py a partir dos mapas *_vivo.webp: não mude à mão.\n\n")
+        f.write("/// Trechos de cada paisagem em que há o que mexer: esquerda, alto, direita e pé, em\n")
+        f.write(f"/// quadradinhos de 1/$aliveGrid da largura da imagem.\nconst aliveGrid = {GRADE};\n")
+        f.write("const aliveParts = <String, List<int>>{\n" + "\n".join(linhas) + "\n};\n")
+
+
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description="Exporta as imagens do app: python acabamento.py <pasta dos EXR> <assets/cenas> [cena ...]")
     p.add_argument("origem")
@@ -391,3 +440,5 @@ if __name__ == "__main__":
     os.makedirs(o.saida, exist_ok=True)
     for c in o.cenas or sorted(x for x in os.listdir(o.origem) if os.path.isdir(f"{o.origem}/{x}") and not x.startswith(".")):
         exporta(o.origem, c, o.saida)
+    if all(os.path.exists(f"{o.saida}/{c}_vivo.webp") for c in VIVO):
+        trechos(o.saida, f"{o.saida}/../../lib/ui/world/alive.dart")

@@ -5,6 +5,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pace/domain/models.dart';
+import 'package:pace/ui/world/alive.dart';
 import 'package:pace/ui/world/ducks.dart';
 import 'package:pace/ui/world/place_scene.dart';
 import 'package:pace/ui/world/sky.dart';
@@ -34,6 +35,37 @@ void main() {
         expect(File('assets/cenas/${p.image}_$h.webp').existsSync(), isTrue, reason: '${p.image} $h');
       }
       expect(File('assets/cenas/${p.map}.webp').existsSync(), isTrue, reason: p.map);
+    }
+  });
+
+  testWidgets('o que se mexe fica dentro dos trechos pintados, e nenhum se sobrepõe', (tester) async {
+    expect(aliveParts.keys.toSet(), {for (final p in Place.values) if (p.map.endsWith('_vivo')) p.image});
+    for (final MapEntry(key: name, value: l) in aliveParts.entries) {
+      final (w, h, data) = (await tester.runAsync(() async {
+        final codec = await ui.instantiateImageCodec(File('assets/cenas/${name}_vivo.webp').readAsBytesSync());
+        final im = (await codec.getNextFrame()).image;
+        return (im.width, im.height, (await im.toByteData())!);
+      }))!;
+      final cell = w / 2 / aliveGrid, times = <int, int>{};
+      for (var i = 0; i < l.length; i += 4) {
+        for (var y = l[i + 1]; y < l[i + 3]; y++) {
+          for (var x = l[i]; x < l[i + 2]; x++) {
+            times.update(y * aliveGrid + x, (n) => n + 1, ifAbsent: () => 1);
+          }
+        }
+      }
+      expect(times.values.every((n) => n == 1), isTrue, reason: '$name: trechos sobrepostos');
+      var moving = 0, out = 0;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w ~/ 2; x++) {
+          final o = (y * w + x) * 4;
+          if (data.getUint8(o) < 4 && data.getUint8(o + 1) < 4 && data.getUint8(o + 2) < 4) continue;
+          moving++;
+          if (!times.containsKey(((y + 0.5) / cell).floor() * aliveGrid + ((x + 0.5) / cell).floor())) out++;
+        }
+      }
+      expect(moving, greaterThan(1000), reason: name);
+      expect(out, 0, reason: name);
     }
   });
 
