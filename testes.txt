@@ -1,0 +1,264 @@
+
+┌─ Shader Warning ─────────────────────────────────────────────────────────────────────────────────┐
+│ [WARNING] "/home/runner/work/Pace/Pace/shaders/agua.frag": Fragment shader uses texture samplers │
+│ alongside multiple 'return' statements in `main()`. This has the potential to cause compilation  │
+│ errors during shader compilation on Windows.                                                     │
+│ To avoid crashes on Windows, consider removing multiple 'return;' statements in `main()`.See     │
+│ https://github.com/flutter/flutter/issues/190809 for details.                                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+┌─ Shader Warning ─────────────────────────────────────────────────────────────────────────────────┐
+│ [WARNING] "/home/runner/work/Pace/Pace/shaders/vivo.frag": Fragment shader uses texture samplers │
+│ alongside multiple 'return' statements in `main()`. This has the potential to cause compilation  │
+│ errors during shader compilation on Windows.                                                     │
+│ To avoid crashes on Windows, consider removing multiple 'return;' statements in `main()`.See     │
+│ https://github.com/flutter/flutter/issues/190809 for details.                                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+::group::✅ Passing tests
+✅ /home/runner/work/Pace/Pace/test/gps_smoother_test.dart: suavização corta o zigue-zague sem perder a distância real
+✅ /home/runner/work/Pace/Pace/test/gps_smoother_test.dart: parado com sinal ruim não soma distância
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: rodas hora: gira, dá a volta e devolve
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: rodas sem mexer devolve a hora de antes; fechar não muda nada
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: rodas data: 31 de janeiro vira 28 em fevereiro
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: rodas data: não passa do último dia
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: menu de três pontinhos abre, escolhe e fecha
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: o que fica à direita termina junto com o risco
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: o texto lê bem sobre as folhas, seja qual for a paisagem
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: no translúcido também: o véu escurece só o que precisa
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: no translúcido a cena sobe junto com a folha e para quando ela chega ao alto
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: vitórias-régias só nos dias sem corrida, e dentro da tela
+✅ /home/runner/work/Pace/Pace/test/glass_test.dart: a última palavra não fica sozinha
+✅ /home/runner/work/Pace/Pace/test/speech_test.dart: chave igual à do gerador
+✅ /home/runner/work/Pace/Pace/test/speech_test.dart: durações em trechos
+✅ /home/runner/work/Pace/Pace/test/speech_test.dart: todas as falas possíveis estão gravadas
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: TCX do Nike Run Club 24/11/2016: totais do resumo, GPS parcial
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: TCX do Nike Run Club 20/11/2016: totais do resumo, GPS parcial
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: GPX trajeto completo gera parciais e pace coerente
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: GPX exportar GPX e importar de novo mantém a distância
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: GPX exportar TCX e importar de novo mantém os totais
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: Arquivos inválidos XML quebrado vira erro legível
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: Arquivos inválidos formato desconhecido
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: Importação com banco não duplica corridas e lê .zip
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: estilo discreto e desligado não falam frases
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: corrida livre: 1º km e depois a cada 2 km, com 60 s de intervalo
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: ritmo mais rápido que a média gera a frase de ritmo
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: com meta: 25, 50, 75 e 90% uma vez cada, sem repetir frases
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: marco atrasado não dispara os anteriores em sequência
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: avisos a cada 2 km: frase no 1º aviso e em todos os seguintes
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: estilos treinador e aleatório falam; aleatório mistura os bancos
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: todo momento tem frase em todos os estilos
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: frases recentes de outras corridas ficam para depois
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: chuva e calor: aviso no início
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: recorde de distância: perto e batido, uma vez cada
+✅ /home/runner/work/Pace/Pace/test/coach_test.dart: segunda metade mais rápida é notada
+✅ /home/runner/work/Pace/Pace/test/voice_test.dart: reconhece vozes femininas e masculinas pelos nomes
+✅ /home/runner/work/Pace/Pace/test/import_test.dart: Importação com banco backup e restauração
+✅ /home/runner/work/Pace/Pace/test/weather_test.dart: códigos do tempo viram o tipo certo
+✅ /home/runner/work/Pace/Pace/test/weather_test.dart: lê a resposta e acha a chuva das próximas horas
+✅ /home/runner/work/Pace/Pace/test/weather_test.dart: frases por condição
+✅ /home/runner/work/Pace/Pace/test/pcloud_test.dart: lê o retorno do login (token no fragmento)
+✅ /home/runner/work/Pace/Pace/test/pcloud_test.dart: sem hostname usa o local pelo locationid
+✅ /home/runner/work/Pace/Pace/test/pcloud_test.dart: recusa vira erro claro
+✅ /home/runner/work/Pace/Pace/test/pcloud_test.dart: data da pCloud (+0000) vira hora certa
+✅ /home/runner/work/Pace/Pace/test/accent_test.dart: os tons do verde menta leem bem onde são usados
+✅ /home/runner/work/Pace/Pace/test/accent_test.dart: os tons do verde limao leem bem onde são usados
+✅ /home/runner/work/Pace/Pace/test/accent_test.dart: no limão, os dias do calendário e o que é chapado levam letra escura
+✅ /home/runner/work/Pace/Pace/test/accent_test.dart: do lento ao rápido, o laranja nunca se confunde com o verde
+✅ /home/runner/work/Pace/Pace/test/accent_test.dart: a escolha do verde fica guardada; quem nunca mexeu continua na menta
+✅ /home/runner/work/Pace/Pace/test/accent_test.dart: a troca não perde o lugar nem o que estava aberto, e a onda acaba
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Retrospectiva soma o ano, separa pedal e acha os destaques
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Retrospectiva ano vazio
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Fantasma treino anterior: tempo, distância, posição e quem está na frente
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Fantasma ignora pausas e começa do zero
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Fantasma treino curto demais não vira fantasma
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Fantasma ritmo-alvo
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Widget da tela inicial meta da semana com progresso e quanto falta
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Widget da tela inicial meta batida e sem meta
+✅ /home/runner/work/Pace/Pace/test/stage3_test.dart: Widget da tela inicial corrida ao vivo
+✅ /home/runner/work/Pace/Pace/test/wake_test.dart: reaberto no meio do treino: mostra o treino, sem abertura nem pergunta
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: abas
+✅ /home/runner/work/Pace/Pace/test/wake_test.dart: parado há meia hora: pergunta, e salvar desliga o GPS
+::endgroup::
+::group::⏭️ Skipped tests
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 01 boas-vindas (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 02 início (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 50 fonte grande em celular pequeno (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 02b Guará do Início em cada humor (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 04 histórico (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 05 correr (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 05b céu da tela Correr em cada momento (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 05c céu com o tempo e meta editável (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 05d cada lugar da tela Correr (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 05e escolha da paisagem (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 06 evolução (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 07 perfil (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 08 detalhe com GPS (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 09 detalhe NRC (GPS parcial) (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 10 corrida em andamento (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 10b corrida contra o fantasma (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 10c corrida com o GPS impedido (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 32 retrospectiva (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 03 corrida salva (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 20 etapa 2 (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 34 backup (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 33 tela apagada (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 29 todas as medalhas (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 51 telas com fonte grande (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 70 celular compacto (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 71 janelas e menus (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 73 estados do meio do caminho (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 72 vidro em cada hora (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 74 folha rolada (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 75 troca do vidro (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 77 troca do verde (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 76 luz que entra (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 60 quadros em movimento (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 30 compartilhar e anos (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 12 início vazio (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 13 abertura (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 14 carregando e contagem (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 11 importar (skipped)
+⏭️ /home/runner/work/Pace/Pace/test/prints_test.dart: 40 pedal (skipped)
+::endgroup::
+::group::✅ Passing tests
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: importa GPX de ciclismo como pedal, sem cortar a velocidade de 25 km/h
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: TCX Biking vira pedal; Running continua corrida
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: exporta e reimporta mantendo a modalidade
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: pontos de pedal importado são compactados (recalculáveis) e voltam idênticos
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: banco antigo (versão 1) ganha a coluna sport e tudo vira corrida
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: pedal salvo no banco continua pedal
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: pausa automática do pedal: só pausa abaixo de ~5 km/h
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: GPS do pedal aceita 50 km/h (descida) e a corrida não
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: fala da velocidade
+✅ /home/runner/work/Pace/Pace/test/bike_test.dart: recordes do pedal
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: botões do Android legíveis em todas as telas
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: app encerrado várias vezes: o treino termina igual ao de quem nunca caiu
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: enquanto esteve fora, fala só o último km e a meta uma vez
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: tudo caiu por 70 s: volta sozinho, conta o tempo e avisa
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: celular desligado por 5 min: o trecho sem gravação fica de fora
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: fora por meia hora: não volta a gravar do nada, mas nada se perde
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: recordes e medalhas
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: salvar como está e descartar desligam o GPS
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: pausado continua pausado
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: o fantasma e a configuração voltam iguais
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: gravador fora do ar: o app chama de volta
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: GPS mudo: avisa uma vez, conta o tempo e avisa quando volta
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: abrir o app com o GPS mudo chama o gravador de novo
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: fonte reserva imprecisa não inventa distância
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: economia de bateria cortando o GPS: diz a causa
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: posição ruim do Wi-Fi não esconde que o GPS foi cortado
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: modo bolso: diz por que a tela ficou acesa
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: localização desligada: avisa na hora
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: sem treino guardado, um gravador esquecido é desligado
+✅ /home/runner/work/Pace/Pace/test/recorder_live_test.dart: terminar sem GPS vale o tempo que estava na tela
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: linhas posição, batida e acontecimento
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: linhas linha estragada não derruba a leitura
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: leitura aos poucos a linha que ainda está sendo escrita fica para depois
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: leitura aos poucos continua do ponto guardado e lê em blocos
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: leitura aos poucos arquivo que ainda não existe é só vazio
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada tudo certo
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada primeira posição demorou um pouco: ainda passa
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada dentro de casa: o GPS procura e não acha
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada Android desliga o GPS com a tela apagada
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada encerrado e religado
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada encerrado e não voltou
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada tela acesa não prova nada
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada um treino começou no meio
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: teste da tela apagada guarda e lê de volta
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou dentro de casa, só o Wi-Fi responde
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou com céu aberto, uma posição a cada 5 s é o celular
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou GPS desligado não se esconde atrás do Wi-Fi
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou modo bolso: a tela acesa de propósito não reprova
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou celular que cochila e entrega cinco de uma vez não perdeu nenhuma
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou GPS e reserva juntos valem uma por segundo
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou batida com tudo
+✅ /home/runner/work/Pace/Pace/test/black_box_test.dart: de onde veio e por que faltou resultado antigo é refeito a partir do arquivo
+✅ /home/runner/work/Pace/Pace/test/point_codec_test.dart: pontos gravados ao vivo (valores quebrados, nulos, pausas) voltam idênticos
+✅ /home/runner/work/Pace/Pace/test/point_codec_test.dart: coordenadas com poucas casas viram inteiros, sem perda
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: cadastro inteiro
+✅ /home/runner/work/Pace/Pace/test/sky_test.dart: nascer e pôr do sol em Guaratinguetá (22/11)
+✅ /home/runner/work/Pace/Pace/test/sky_test.dart: momentos seguem o sol
+✅ /home/runner/work/Pace/Pace/test/sky_test.dart: texto branco sobre o céu tem contraste em qualquer hora
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: sem erro do GPS, nada muda: conta desde a primeira posição
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: a primeira posição de outro lugar não entra no mapa nem atrasa a conta
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: largada errada por 9 s: o começo errado sai do mapa, e o banco também
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: o GPS muda 30 m de lugar e fica: o salto não vira distância
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: o GPS muda 60 m de lugar e fica: o salto não vira distância
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: o GPS muda 120 m de lugar e fica: o salto não vira distância
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: sem a velocidade do satélite, os metros vêm do ritmo de agora
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: posição solta e rajada curta: o caminho segue como se nada fosse
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: com o sinal piorando, a posição longe espera mais antes de valer
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: o GPS fica para trás e alcança de uma vez: a distância é a corrida
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: abertura em todos os modos fecha sozinha
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: GPS lento, uma posição a cada 5 s: nem a largada nem o salto custam metros
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: pedal: a mesma regra, com a velocidade da bicicleta
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: pausar e retomar: a volta também espera confirmar, sem perder nada
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: terminar logo depois de começar guarda o lugar
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: retrospectiva do começo ao fim
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: app encerrado no meio da dúvida: termina igual ao de quem nunca caiu
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: o que está à espera é guardado e volta igual
+✅ /home/runner/work/Pace/Pace/test/gps_jump_test.dart: duas leituras quase juntas não são um salto
+✅ /home/runner/work/Pace/Pace/test/backup_roundtrip_test.dart: backup sem GPX restaura corridas, pontos, parciais, voltas, perfil e ajustes idênticos
+TAMANHO backup: completo 101667 B, nuvem 38670 B
+✅ /home/runner/work/Pace/Pace/test/intro_test.dart: tempo de leitura confortável (6 a 16 s, cresce com o texto)
+✅ /home/runner/work/Pace/Pace/test/intro_test.dart: recado usa os dados reais e não repete os recentes
+✅ /home/runner/work/Pace/Pace/test/intro_test.dart: sem treinos: convite para o primeiro
+✅ /home/runner/work/Pace/Pace/test/intro_test.dart: de madrugada o Guará está com sono
+✅ /home/runner/work/Pace/Pace/test/rec_diag_test.dart: explica corrida sem nenhuma posição do GPS
+✅ /home/runner/work/Pace/Pace/test/rec_diag_test.dart: explica posições imprecisas e localização aproximada
+✅ /home/runner/work/Pace/Pace/test/rec_diag_test.dart: salva e lê de volta
+✅ /home/runner/work/Pace/Pace/test/rec_diag_test.dart: modo resgate: o filtro aceita precisão maior quando liberado
+✅ /home/runner/work/Pace/Pace/test/rec_diag_test.dart: GPS mudo com a tela apagada é apontado, e o começo do registro é mantido
+✅ /home/runner/work/Pace/Pace/test/rec_diag_test.dart: GPS lento é dito como tal, e não como mudo
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: melhores esforços acha o trecho mais rápido no meio da corrida
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: melhores esforços distância exata conta
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: recordes calcula e encontra quem detém
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: recordes recordes batidos pela corrida
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: conquistas desbloqueia na corrida certa e mostra progresso
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: metas previsão no ritmo atual
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: planos todos os planos têm treinos em todas as semanas
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: planos marca treinos automaticamente em ordem
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: planos salva e lê
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: lembretes agenda nos dias escolhidos, pula hoje se já correu
+✅ /home/runner/work/Pace/Pace/test/stage2_test.dart: lembretes sugere dias e horário do histórico
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: botões vivos e links continuam legíveis
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: título em duas linhas não deixa palavra sozinha
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: tempo longo perde os minutos em centenas de horas
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: desenho do treino todo treino de todo plano tem desenho
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: desenho do treino intervalado tem um bloco forte por tiro
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: desenho do treino corrida e caminhada alternam
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: história do recorde só entra quem baixou o tempo
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: história do recorde distância sem marca
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: ano em desenho semanas e dias batem com a retrospectiva
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: ano em desenho a sequência marcada tem o tamanho da melhor sequência
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: ano em desenho a serra não passa do teto e zera nas pontas
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: ano em desenho ano sem corrida não quebra
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: perfil do percurso voltas na pista viram andares
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: perfil do percurso sem pontos não há maquete
+✅ /home/runner/work/Pace/Pace/test/design_test.dart: perfil do percurso leituras ficam dentro do percurso
+✅ /home/runner/work/Pace/Pace/test/motion_test.dart: treino, replay e compartilhar
+✅ /home/runner/work/Pace/Pace/test/place_test.dart: o rodízio passa por todos os lugares, um por dia, sem repetir
+✅ /home/runner/work/Pace/Pace/test/place_test.dart: o lugar escolhido fica; um nome que não é da modalidade volta ao rodízio
+✅ /home/runner/work/Pace/Pace/test/place_test.dart: cada lugar tem as sete luzes e o mapa do que se mexe
+✅ /home/runner/work/Pace/Pace/test/place_test.dart: o que se mexe fica dentro dos trechos pintados, e nenhum se sobrepõe
+✅ /home/runner/work/Pace/Pace/test/place_test.dart: patos nadam sem saltos e param para comer
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Distância 1 grau de latitude ≈ 111,2 km
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Distância ponto igual = 0
+✅ /home/runner/work/Pace/Pace/test/place_test.dart: patos aparecem no lago em todas as luzes
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Filtro de GPS precisão pior que 20 m é descartada
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Filtro de GPS salto impossível (> 9 m/s) é descartado
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Filtro de GPS menos de 3 m é tremulação
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Filtro de GPS ponto normal é aceito
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Pausa automática pausa após 8 s abaixo de 0,8 m/s e retoma acima de 1,2 m/s
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Pace arredonda ao segundo mais próximo
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Pace janela de 30 s
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Parciais por km velocidade constante de 4 m/s em 2,5 km
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Parciais por km interpola o tempo exato de passagem
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Elevação ignora oscilações menores que 2 m
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: Elevação subida de 20 m e descida de 10 m
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: calorias = peso × km
+✅ /home/runner/work/Pace/Pace/test/calc_test.dart: formatação
+::endgroup::
+
+🎉 199 tests passed, 39 skipped.
