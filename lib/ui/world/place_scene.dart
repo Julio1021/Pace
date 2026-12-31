@@ -25,7 +25,7 @@ enum Place {
   park('parque', 'Alameda dos ipês', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47), Motion.lake),
   hills('serra', 'Mar de nuvens', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52), Motion.mist),
   veil('cachoeira', 'Véu da mata', 1310, Rect.fromLTRB(0, 0.10, 1, 0.66), Motion.falls, foot: Offset(0.382, 0.411), drift: Drift.morpho),
-  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.20, 0.47)),
+  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.44, 0.375), breath: 0.38, rush: 38),
   ducks('patos', 'Lago dos patos', 1010, Rect.fromLTRB(0, 0.36, 1, 0.58), Motion.lake, eye: 2.665, swimmers: _duckLake),
   cherry('cerejeiras', 'Cerejeiras', 850, Rect.fromLTRB(0, 0.36, 1, 0.60), Motion.lake, eye: 3.161, swimmers: _cherryPond, drift: Drift.petals),
   lavender('lavanda', 'Lavandário', 2010, Rect.fromLTRB(0, 0.33, 1, 1), Motion.field, drift: Drift.butterflies),
@@ -41,8 +41,10 @@ enum Place {
   final Rect alive;
   final Motion motion;
 
-  /// De onde a névoa da queda tira a cor, em frações da imagem.
+  /// Na queda: de onde a névoa tira a cor (frações da imagem), em quantos segundos cada
+  /// fio se renova e a pressa dele.
   final Offset foot;
+  final double breath, rush;
 
   /// Altura de quem olha acima da água (m) e quem nada nela.
   final double eye;
@@ -50,7 +52,7 @@ enum Place {
 
   /// O que flutua na frente dele.
   final Drift drift;
-  const Place(this.image, this.title, this.spot, this.alive, this.motion, {this.foot = Offset.zero, this.eye = 0, this.swimmers = const [], this.drift = Drift.none});
+  const Place(this.image, this.title, this.spot, this.alive, this.motion, {this.foot = Offset.zero, this.breath = 0.7, this.rush = 66, this.eye = 0, this.swimmers = const [], this.drift = Drift.none});
 
   /// Onde a imagem se mexe: a água (o alfa) nos lagos; nos outros, o mapa de vivo.frag.
   String get map => switch (motion) { Motion.lake || Motion.mist => '${image}_mapa', _ => '${image}_vivo' };
@@ -75,14 +77,14 @@ const _duckLake = [
   Swimmer(Duck.white, -2.1, 9.4, 1.35, 0.55, turn: 58, start: 0.4),
   Swimmer(Duck.drake, -0.7, 11.4, 1.5, 0.7, turn: 66, start: 2.1),
   Swimmer(Duck.hen, -1.2, 14.4, 1.7, 0.8, turn: 74, start: 3.6, tail: 5),
-  Swimmer(Duck.white, 0.6, 22.0, 2.8, 1.5, turn: 90, start: 5.2),
-  Swimmer(Duck.drake, -3.2, 27.0, 3.4, 1.8, turn: 96, start: 1.2),
+  Swimmer(Duck.white, 0.4, 23.4, 2.3, 1.2, turn: 90, start: 5.2),
+  Swimmer(Duck.drake, 3.6, 28.0, 2.2, 1.6, turn: 96, start: 1.2),
 ];
 
 const _cherryPond = [
-  Swimmer(Duck.white, -2.9, 8.9, 0.95, 0.45, turn: 54, start: 1.3),
-  Swimmer(Duck.drake, -3.3, 10.9, 1.2, 0.5, turn: 62, start: 3.0),
-  Swimmer(Duck.hen, -4.2, 13.6, 1.4, 0.6, turn: 70, start: 0.2, tail: 4),
+  Swimmer(Duck.white, -2.7, 9.6, 0.95, 0.45, turn: 54, start: 1.3),
+  Swimmer(Duck.drake, -3.5, 11.6, 1.2, 0.45, turn: 62, start: 3.0),
+  Swimmer(Duck.hen, -4.4, 14.2, 1.4, 0.6, turn: 70, start: 0.2, tail: 4),
   Swimmer(Duck.white, 5.2, 13.6, 1.1, 0.6, turn: 66, start: 4.4),
 ];
 
@@ -316,7 +318,7 @@ class _RipplePainter extends CustomPainter {
       case Motion.lake || Motion.mist:
         paintRipples(g, f, image, map, sky, sec.value, horizon: horizon - f.top, mist: place.motion == Motion.mist);
       case Motion.falls || Motion.sea || Motion.field:
-        paintLife(g, f, image, map, sky, sec.value, horizon: horizon - f.top, kind: place.motion.index - Motion.falls.index + 1, foot: place.foot);
+        paintLife(g, f, image, map, sky, sec.value, horizon: horizon - f.top, kind: place.motion.index - Motion.falls.index + 1, foot: place.foot, breath: place.breath, rush: place.rush);
     }
     g.restore();
   }

@@ -220,7 +220,7 @@ QUALIDADE = dict(fundo=78, campo=70, regias=82)
 # O que se mexe em cada lugar novo: "queda" (água que cai, com névoa no pé), "mar" (vai e
 # vem na areia) ou "campo" (o vento nas flores). Os lagos usam o mapa de água de sempre.
 VIVO = dict(cachoeira="queda", cascata="queda", praia="mar", litoral="mar", lavanda="campo", girassois="campo")
-MAPA = (270, 525)
+MAPA = dict(queda=(540, 1050), mar=(270, 525), campo=(270, 525))
 VEL = 160.0  # unidades (1/360 da largura) por segundo que valem 1 no mapa
 
 
@@ -238,20 +238,25 @@ def ruido(alt, larg, seed, escala=(60, 30), oit=4):
     return np.clip((r - r.min()) / (r.max() - r.min()), 0, 1)
 
 
-def agua_viva(pasta, d):
+def agua_viva(pasta, d, tam):
     """Por onde a água corre: força, velocidade na imagem (unidades por segundo) e a
     névoa de cada pé de queda, tudo no tamanho do mapa."""
     from scipy.ndimage import gaussian_filter as borra, minimum_filter
 
-    L, A = MAPA
+    L, A = tam
+    e = L // 270
     H, W = d["alfa"].shape
     z = np.load(f"{pasta}/corre.npz")
     x, y = z["x"] / 1080 * L, z["y"] / 2100 * A
     px, py = (z["x"] / 1080 * W).astype(int), (z["y"] / 2100 * H).astype(int)
     k = (px >= 0) & (py >= 0) & (px < W) & (py < H) & (z["k"] > 0.02)
-    # Fica de fora o que está atrás de uma pedra, uma folha, um barco ou da ponte.
-    todos = np.zeros((A, L))
-    np.add.at(todos, (y[k].astype(int).clip(0, A - 1), x[k].astype(int).clip(0, L - 1)), 1)
+    # Quanto de cada quadradinho do mapa está tapado por uma pedra, uma folha, um barco ou
+    # pela ponte, na frente da água mais próxima dali.
+    perto = np.full((A, L), 1e9)
+    np.minimum.at(perto, (y[k].astype(int).clip(0, A - 1), x[k].astype(int).clip(0, L - 1)), z["d"][k])
+    perto = minimum_filter(perto, 4 * e + 1)
+    p2 = cv2.resize(perto.astype(np.float32), (W, H), interpolation=cv2.INTER_NEAREST)
+    aberto = 1 - cv2.resize(((p2 < 1e8) & (d["d"] < p2 * 0.985 - 0.45)).astype(np.float32), tam, interpolation=cv2.INTER_AREA)
     k[k] &= d["d"][py[k], px[k]] > z["d"][k] * 0.985 - 0.45
     x, y, f, vx, vy = x[k], y[k], z["k"][k], z["vx"][k] / 3, z["vy"][k] / 3
     i, j = np.floor(y).astype(int).clip(0, A - 1), np.floor(x).astype(int).clip(0, L - 1)
@@ -260,23 +265,31 @@ def agua_viva(pasta, d):
     # Os vãos entre os pontos se enchem com a média dos vizinhos, cada vez mais de longe.
     forca, vx, vy, falta = np.zeros((A, L)), np.zeros((A, L)), np.zeros((A, L)), np.ones((A, L), bool)
     tem = (n > 0).astype(float)
-    for s in (1.1, 2.4, 5.0):
+    for s in (1.1, 2.4, 5.0, 9.0)[: 3 + (e > 1)]:
         t = borra(tem, s)
         q = falta & (t > 0.10)
         forca[q] = (borra(F, s) / (borra(n, s) + 1e-9))[q]
         fb = borra(F, s) + 1e-9
         vx[q], vy[q] = (borra(X, s) / fb)[q], (borra(Y, s) / fb)[q]
         falta &= ~q
-    aberto = np.zeros((A, L))
-    falta = np.ones((A, L), bool)
-    for s in (0.8, 1.6, 3.2):
-        t = borra(todos, s)
-        q = falta & (borra((todos > 0).astype(float), s) > 0.12)
-        aberto[q] = (borra(n, s) / (t + 1e-9))[q]
-        falta &= ~q
     # Perto de uma folha ou de um barco a água sossega: nada deles é arrastado.
     forca = forca * borra(np.clip((minimum_filter(aberto, 5) - 0.45) / 0.35, 0, 1), 0.8)
-    return borra(np.clip(forca, 0, 1), 0.7), borra(vx, 0.9), borra(vy, 0.9), (z["bruma"] if "bruma" in z else np.zeros((0, 4)))
+    forca = borra(np.clip(forca, 0, 1), 0.7)
+    return forca, borra(vx, 3.0 * e), borra(vy, 3.0 * e), folga(forca, 360 / L), (z["bruma"] if "bruma" in z else np.zeros((0, 4)))
+
+
+def folga(forca, unidade):
+    """Quanto a água ainda corre para cima e para baixo de cada ponto (o menor dos dois),
+    em unidades: perto da borda e do pé da queda o app encurta o passo."""
+    tem = forca > 0.42
+    o = np.full(forca.shape, 1e9)
+    for q in (1, -1):
+        c, v = np.zeros(forca.shape[1]), np.zeros(forca.shape)
+        for i in range(len(forca))[::q]:
+            c = np.where(tem[i], c + unidade, 0)
+            v[i] = c
+        o = np.minimum(o, v)
+    return o
 
 
 def bruma(focos, alt, larg):
@@ -299,10 +312,10 @@ def exporta(origem, cena, saida, horas=HORAS):
     tot = 0
     vivo, corre = VIVO.get(cena), None
     if vivo in ("queda", "mar") and os.path.exists(f"{origem}/{cena}/corre.npz"):
-        corre = agua_viva(f"{origem}/{cena}", d)
+        corre = agua_viva(f"{origem}/{cena}", d, MAPA[vivo])
     if vivo == "queda":
         H, W = d["alfa"].shape
-        foco_ = bruma(corre[3], H, W)
+        foco_ = bruma(corre[4], H, W)
         nev = foco_ * (0.30 + 0.70 * ruido(H, W, 7, (W / 7, W / 11)))
         branca = cv2.resize(corre[0].astype(np.float32), (W, H)) > 0.7
     for h in horas:
@@ -312,7 +325,12 @@ def exporta(origem, cena, saida, horas=HORAS):
             # A névoa tem a cor da própria água branca naquela hora.
             q = img[branca]
             q = q[q.sum(1) > np.percentile(q.sum(1), 70)].mean(0)
-            t = (nev * 0.62)[..., None]
+            if h == "dia":
+                # O ponto mais branco da queda, longe das bordas: dele o app tira a cor da névoa.
+                c = cv2.GaussianBlur((img.sum(-1) / 3 * (corre[0].max() > 0) * branca).astype(np.float32), (0, 0), 0.016 * W)
+                i, j = np.unravel_index(c.argmax(), c.shape)
+                print(f"  água mais branca em ({j / W:.3f}, {i / H:.3f})")
+            t = (nev * 0.55)[..., None]
             img = img * (1 - t) + np.clip(q * 1.02, 0, 1) * t
             a = 1 - (1 - a) * (1 - t[..., 0])
         if cena.startswith(("trilha", "frente")):
@@ -346,8 +364,8 @@ def exporta(origem, cena, saida, horas=HORAS):
         x[..., 3] = (m * 255).clip(0, 255)
         Image.fromarray(x, "RGBA").save(f"{saida}/{cena}_mapa.webp", "WEBP", lossless=True, method=6, exact=True)
     if vivo:
-        L, A = MAPA
-        agua = cv2.resize(cv2.GaussianBlur((d["agua"] * d["alfa"]).astype(np.float32), (0, 0), 2.0), MAPA, interpolation=cv2.INTER_AREA) if vivo != "campo" else np.zeros((A, L))
+        L, A = MAPA[vivo]
+        agua = cv2.resize(cv2.GaussianBlur((d["agua"] * d["alfa"]).astype(np.float32), (0, 0), 2.0), (L, A), interpolation=cv2.INTER_AREA) if vivo != "campo" else np.zeros((A, L))
         x = np.zeros((A, L * 2, 3), np.float32)
         x[:, L:, :2] = 0.5
         x[:, :L, 0] = agua
@@ -355,10 +373,11 @@ def exporta(origem, cena, saida, horas=HORAS):
             x[:, :L, 1] = corre[0]
             for q in (0, 1):
                 x[:, L:, q] = 0.5 + np.clip(corre[1 + q] / VEL, -1, 1) / 2 * (corre[0] > 0.004)
+            x[:, L:, 2] = np.clip(corre[3] / 64, 0, 1)
         if vivo == "queda":
-            x[:, :L, 2] = bruma(corre[3], A, L)
+            x[:, :L, 2] = bruma(corre[4], A, L)
         if vivo == "campo":
-            x[:, :L, 2] = cv2.resize(cv2.GaussianBlur(d["campo"].astype(np.float32), (0, 0), 1.5), MAPA, interpolation=cv2.INTER_AREA)
+            x[:, :L, 2] = cv2.resize(cv2.GaussianBlur(d["campo"].astype(np.float32), (0, 0), 1.5), (L, A), interpolation=cv2.INTER_AREA)
         Image.fromarray((x * 255 + 0.5).clip(0, 255).astype(np.uint8), "RGB").save(f"{saida}/{cena}_vivo.webp", "WEBP", lossless=True, method=6)
     print(f"{cena}: {tot / 1024:.0f} KB")
 

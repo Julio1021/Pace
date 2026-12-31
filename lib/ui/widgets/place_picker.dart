@@ -3,7 +3,6 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/theme.dart';
-import '../../domain/models.dart';
 import '../../state/app_state.dart';
 import '../world/place_scene.dart';
 import '../world/sky.dart';

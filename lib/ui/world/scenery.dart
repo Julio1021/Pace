@@ -373,8 +373,10 @@ void paintRipples(Canvas g, Rect area, ui.Image scene, ui.Image mask, SkyInfo sk
 
 /// A água que cai ([kind] 1), o mar (2) ou o vento no campo (3), sobre a imagem [scene]
 /// do lugar. [map] diz onde e para que lado (ver vivo.frag); [foot], de que ponto da
-/// imagem a névoa tira a cor.
-void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, double sec, {required double horizon, required int kind, Offset foot = Offset.zero}) {
+/// imagem a névoa tira a cor; [breath], em quantos segundos cada fio da queda se renova
+/// (menos nas quedas baixas) e [rush], a pressa deles.
+void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, double sec,
+    {required double horizon, required int kind, Offset foot = Offset.zero, double breath = 0.7, double rush = 60}) {
   final program = Scenery.instance.life;
   if (program == null) return;
   final l = sky.look;
@@ -383,7 +385,7 @@ void paintLife(Canvas g, Rect area, ui.Image scene, ui.Image map, SkyInfo sky, d
     area.left, area.top, area.width, area.height, //
     sec, area.width / 360, kind.toDouble(), horizon,
     l.glint.r, l.glint.g, l.glint.b, l.glint.a * (1 - 0.8 * sky.overcast),
-    foot.dx, foot.dy, 0.022, 0.016, //
+    foot.dx, foot.dy, breath, rush, //
     sky.wind,
   ]);
   s

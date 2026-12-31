@@ -74,7 +74,7 @@ def queda(par, xc, z0, z1, l0, l1, seed, camadas=5, torto=0.30, salto=0.55, dens
         fio = np.stack([(U * larg.mean() / 2 + 20 + 40 * c), np.broadcast_to((v * alto)[:, None], X.shape), dens], -1).reshape(-1, 3)
         md = dict(v=V, c=np.ones((len(V), 3)), q=q, t=np.zeros((0, 3), np.int32), mt=np.zeros(0, np.int32), mq=np.zeros(len(q), np.int32))
         E.objeto(f"{nome}{c}", E.malha(f"{nome}{c}", md, ["queda"], suave=True, extra=dict(fio=("FLOAT_VECTOR", fio))))
-    E.corre(np.stack([X, Y - 0.1, Z], -1)[::2, ::2], (0, 0, -vel), np.clip(1.25 - np.abs(U) ** 4, 0, 1)[::2, ::2].ravel())
+    E.corre(np.stack([X, Y - 0.1, Z], -1)[::2, ::2], (0, 0, -vel), np.clip((1 - np.abs(U) ** 3) * 1.6, 0, 1)[::2, ::2].ravel())
     return meio[-1], float(Y[-1, nu // 2])
 
 
@@ -377,11 +377,15 @@ def cascata(det=1.0):
     pas = (ry[-1] - RY) + (rio["agua"].max() - rio["agua"])
     E.objeto("rio", E.malha("rio", dict(E.grade(rx, ry, rio["agua"], (1, 1, 1)), v=np.stack([RX, RY - 0.12 * rio["cai"], rio["agua"]], -1).reshape(-1, 3)), ["corredeira"], suave=True, extra=dict(
         fio=("FLOAT_VECTOR", np.stack([RX + 60, pas, rio["branca"]], -1)), cai=("FLOAT", rio["cai"]), agito=("FLOAT", np.full(RX.shape, 0.26)), fundo=("FLOAT_COLOR", np.broadcast_to(np.array([0.030, 0.052, 0.032]), (RX.size, 3))))))
-    q = (slice(None, None, 4), slice(None, None, 4))
     dz = -np.gradient(rio["agua"], 0.045, axis=0)
     v = np.stack([0 * dz, 0 * dz - 1.0, np.maximum(dz, -4)], -1)
     v = v / np.linalg.norm(v, axis=-1, keepdims=True) * (1.3 + 2.9 * rio["cai"])[..., None]
-    E.corre(np.stack([RX, RY, rio["agua"]], -1)[q], v[q].reshape(-1, 3), (np.maximum(rio["branca"], 0.30) * (rio["agua"] > rio["pedra"] - 0.10))[q].ravel())
+    # Nas quedas o rio é quase de pé: pontos também entre uma linha da grade e a outra.
+    pt, fo = np.stack([RX, RY - 0.12 * rio["cai"], rio["agua"]], -1), np.maximum(rio["branca"], 0.30) * (rio["agua"] > rio["pedra"] - 0.10)
+    i, j = np.where((rio["cai"][:-1] > 0.08) & (np.arange(RX.shape[1])[None] % 2 == 0))
+    for u in (0.0, 0.25, 0.5, 0.75):
+        E.corre(pt[i, j] * (1 - u) + pt[i + 1, j] * u, v[i, j], fo[i, j])
+    E.corre(pt[::4, ::4].reshape(-1, 3), v[::4, ::4].reshape(-1, 3), fo[::4, ::4].ravel())
 
     gx, gy = np.linspace(-30, 8, 460), np.linspace(5.0, 19.6, 260)
     GX, GY = np.meshgrid(gx, gy)
@@ -396,14 +400,14 @@ def cascata(det=1.0):
         b, k = float(pe(a)), float(np.clip(gota[i] / (gota.max() + 1e-9) * 1.4, 0.25, 1))
         espuma((a, b - 0.45), 1.25 + 0.4 * g.random(), 0.95 * k, 80 + i, estica=0.55)
         espuma((a + 0.4, b - 1.4), 1.9, 0.44 * k, 90 + i, estica=0.62)
-        E.BRUMA.append((a, b - 0.5, 0.25, 2.1 + 1.1 * k, 0.62 * k))
+        E.BRUMA.append((a, b - 0.6, 0.10, 1.5 + 0.9 * k, 0.50 * k))
     # Respingo onde cada queda do meio toca o patamar de baixo.
     for j in range(20, len(rx) - 10, 22):
         q = rio["cai"][:, j] > 0.5
         for i in np.where(q[1:] & ~q[:-1])[0]:
             k = float(rio["branca"][i + 2 : i + 10, j].max())
             if k > 0.45 and rio["nivel"][i, j] > 0.3:
-                E.BRUMA.append((rx[j], ry[i] - 0.25, rio["agua"][i, j] + 0.20, 0.95, 0.46 * k))
+                E.BRUMA.append((rx[j], ry[i] - 0.25, rio["agua"][i, j] + 0.12, 0.72, 0.34 * k))
 
     f, w, mt = _flora(det), _bosque(det), _mata(det)
     rc = _rochas()
