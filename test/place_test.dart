@@ -67,7 +67,7 @@ void main() {
         for (var i = 3; i < data.lengthInBytes; i += 4) {
           if (data.getUint8(i) > 200) drawn++;
         }
-        expect(drawn, greaterThan(500));
+        expect(drawn, greaterThan(150));
         im.dispose();
         pic.dispose();
       }

@@ -873,7 +873,7 @@ def praia(det=1.0):
     # Pegadas de quem já passou, pela areia firme.
     tr = R.curva([(0.15, -4), (0.05, 2), (0.15, 7), (0.75, 13), (2.2, 21), (5.0, 31), (9.4, 42), (16, 56), (27, 73), (42, 95)], 420)
     LL = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(tr, axis=0), axis=1))])
-    for i, s in enumerate(np.arange(4.2, 60, 0.92)):
+    for i, s in enumerate(np.arange(11.6, 60, 0.92)):
         p = np.array([np.interp(s, LL, tr[:, q]) for q in range(2)])
         t = P._une(np.array([np.interp(s + 0.1, LL, tr[:, q]) for q in range(2)]) - p)
         n = np.array([-t[1], t[0]]) * (0.13 if i % 2 else -0.13)
@@ -932,7 +932,8 @@ def praia(det=1.0):
     E.espalha("concha", [E.malha("concha", P.pedra(41, 0.030, 0.4, 2, cor=(0.62, 0.55, 0.47), limo=0.0), suave=True)], (lambda a, b: Chao.no(a, b, -0.004)[np.abs(mar(a, b) - 2.8) < 0.45])(*_nuvem(g, 1500, -3, 8, 1.6, 16)), 0.6 + 0.6 * g.random(1), 21)
     mm = P.Malha()
     canoa(mm, (2.75, 17.2, float(alt(2.75, 17.2)) + 0.12), giro=1.15, comp=4.4, cor=(0.030, 0.150, 0.300))
-    canoa(mm, (-6.4, 20.5, 0.0), giro=0.35, comp=4.2, cor=(0.500, 0.480, 0.420))
+    # A outra, ancorada depois da arrebentação, no caminho do brilho do sol.
+    canoa(mm, (-10.4, 40.5, 0.0), giro=0.30, comp=5.2, cor=(0.500, 0.480, 0.420))
     E.objeto("canoas", E.malha("canoas", mm.pronta(), suave=True))
     # A serra que fecha a baía: mata da areia até o alto.
     X2, Y2 = np.linspace(-60, 1500, 900), np.geomspace(100, 1700, 420)

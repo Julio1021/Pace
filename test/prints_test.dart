@@ -492,7 +492,7 @@ void main() {
       await _shot(tester, '05-paisagem-$name');
       await _shot(tester, '05-paisagem-$name-inteira', height: 1500);
       // Escolhida uma, as folhas se fecham e ela aparece.
-      final pick = sport == Sport.bike ? Place.sunflowers : Place.veil;
+      final today = Place.of(sport, at), pick = Place.forSport(sport).lastWhere((p) => p != today);
       await tester.ensureVisible(find.text(pick.title));
       await _settle(tester);
       await tester.tap(find.text(pick.title));

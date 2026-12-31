@@ -24,15 +24,15 @@ enum Place {
   lake('lago', 'Lago da serra', 880, Rect.fromLTRB(0, 0.36, 1, 0.56), Motion.lake),
   park('parque', 'Alameda dos ipês', 570, Rect.fromLTRB(0.45, 0.36, 1, 0.47), Motion.lake),
   hills('serra', 'Mar de nuvens', 2104, Rect.fromLTRB(0, 0.36, 1, 0.52), Motion.mist),
-  veil('cachoeira', 'Véu da mata', 1310, Rect.fromLTRB(0, 0.10, 1, 0.66), Motion.falls, foot: Offset(0.382, 0.411), drift: Drift.morpho),
-  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.44, 0.375), breath: 0.38, rush: 38),
-  ducks('patos', 'Lago dos patos', 1010, Rect.fromLTRB(0, 0.36, 1, 0.58), Motion.lake, eye: 2.665, swimmers: _duckLake),
-  cherry('cerejeiras', 'Cerejeiras', 850, Rect.fromLTRB(0, 0.36, 1, 0.60), Motion.lake, eye: 3.161, swimmers: _cherryPond, drift: Drift.petals),
-  lavender('lavanda', 'Lavandário', 2010, Rect.fromLTRB(0, 0.33, 1, 1), Motion.field, drift: Drift.butterflies),
-  beach('praia', 'Praia dos coqueiros', 1600, Rect.fromLTRB(0, 0.36, 1, 0.66), Motion.sea),
+  veil('cachoeira', 'Véu da mata', 1310, Rect.fromLTRB(0, 0.10, 1, 0.66), Motion.falls, foot: Offset(0.376, 0.290), drift: Drift.morpho),
+  steps('cascata', 'Cascata', 1125, Rect.fromLTRB(0, 0.24, 1, 0.68), Motion.falls, foot: Offset(0.433, 0.438), breath: 0.38, rush: 38),
+  ducks('patos', 'Lago dos patos', 421, Rect.fromLTRB(0, 0.36, 1, 0.58), Motion.lake, eye: 2.665, swimmers: _duckLake),
+  cherry('cerejeiras', 'Cerejeiras', 750, Rect.fromLTRB(0, 0.36, 1, 0.60), Motion.lake, eye: 3.161, swimmers: _cherryPond, drift: Drift.petals),
+  lavender('lavanda', 'Lavandário', 1894, Rect.fromLTRB(0, 0.33, 1, 1), Motion.field, drift: Drift.butterflies),
+  beach('praia', 'Praia dos coqueiros', 1556, Rect.fromLTRB(0, 0.36, 1, 0.66), Motion.sea),
   road('estrada', 'Estrada do lago', 1592, Rect.fromLTRB(0, 0.38, 0.55, 0.48), Motion.lake),
-  sunflowers('girassois', 'Estrada dos girassóis', 1400, Rect.fromLTRB(0, 0.33, 1, 0.72), Motion.field),
-  coast('litoral', 'Estrada do mar', 1640, Rect.fromLTRB(0, 0.36, 0.72, 0.62), Motion.sea);
+  sunflowers('girassois', 'Estrada dos girassóis', 606, Rect.fromLTRB(0, 0.33, 1, 0.72), Motion.field),
+  coast('litoral', 'Estrada do mar', 1696, Rect.fromLTRB(0, 0.36, 0.72, 0.62), Motion.sea);
 
   final String image, title;
   final double spot;
