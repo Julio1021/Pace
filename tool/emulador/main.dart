@@ -18,10 +18,14 @@ import 'package:pace/services/native_track.dart';
 import 'package:pace/services/phone.dart';
 import 'package:pace/services/recorder.dart';
 import 'package:pace/services/speech.dart';
+import 'package:pace/services/weather.dart';
 import 'package:pace/state/app_state.dart';
 import 'package:pace/ui/glass/glass.dart';
 import 'package:pace/ui/screens/live_run_screen.dart';
+import 'package:pace/ui/screens/run_setup_screen.dart';
+import 'package:pace/ui/world/place_scene.dart';
 import 'package:pace/ui/world/scenery.dart';
+import 'package:pace/ui/world/sky.dart';
 
 const _port = 8787;
 
@@ -104,6 +108,7 @@ Future<void> main() async {
           'vida': WidgetsBinding.instance.lifecycleState?.name,
           'mostraTreino': _shows<LiveRunScreen>(),
           'verde': state.accent.key,
+          'lugar': state.place,
           'falou': said,
           'tocou': played,
           'erros': errors,
@@ -155,7 +160,21 @@ Future<void> main() async {
         return {for (final c in p.checks) c.title: c.ok, 'duraspeed': p.duraSpeed};
       case '/paisagens':
         final s = Scenery.instance;
-        return {'mb': s.bytes / 1048576, 'descansando': s.resting, 'agua': s.water != null};
+        return {'mb': s.bytes / 1048576, 'descansando': s.resting, 'agua': s.water != null, 'vida': s.life != null, 'patos': s.ducks != null};
+      case '/lugar':
+        // Um lugar da tela Correr, com céu limpo, na luz pedida.
+        final now = DateTime.now(), sun = SunTimes.of(now, SkyInfo.defaultLat, SkyInfo.defaultLon);
+        final at = switch (q['luz']) {
+          'nascer' => sun.sunrise.add(const Duration(minutes: 15)),
+          'por' => sun.sunset.subtract(const Duration(minutes: 25)),
+          'noite' => sun.sunset.add(const Duration(hours: 2)),
+          _ => sun.sunrise.add(const Duration(hours: 4)),
+        };
+        RunSetupScreen.clock = () => at;
+        state.weather = WeatherNow(kind: WeatherKind.clear, tempC: 24, windKmh: 8, fetchedAt: now);
+        final place = Place.values.firstWhere((p) => p.image == q['qual']);
+        await state.setSport(Place.rides.contains(place) ? Sport.bike : Sport.run);
+        await state.setPlace(place.image);
       case '/quadros':
         final r = _paceOf(List.of(frames));
         frames.clear();

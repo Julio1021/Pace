@@ -954,6 +954,89 @@ class Cena:
         time.sleep(3)
         self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
 
+    def lugares(self):
+        """Os lugares da tela Correr numa tela como a do celular de verdade: fotos de dia e de noite, custo dos quadros e memória; depois a escolha tocada na tela, guardada, e uma corrida que começa ali."""
+        sh("wm size 720x1520")
+        sh("wm density 320")
+        sh("cmd overlay enable-exclusive --category com.android.internal.systemui.navbar.threebutton")
+        self.prepara()
+        for a in ("transition_animation_scale", "animator_duration_scale"):
+            sh(f"settings put global {a} 1")
+        sh(f"am force-stop {PKG}")
+        self.abre()
+        self.situ(tries=60, wait=1)
+        time.sleep(12)
+        self.toca_parte("Correr", ultimo=True)
+        time.sleep(5)
+        todos = ("lago", "parque", "serra", "cachoeira", "cascata", "patos", "praia", "lavanda", "cerejeiras", "estrada", "litoral", "girassois")
+        custo, mb = {n: [] for n in todos}, []
+        for luz in ("dia", "noite"):
+            for n in todos:
+                api("/lugar", tries=3, qual=n, luz=luz)
+                time.sleep(6)
+                self.foto(f"{n}-{luz}-1")
+                api("/quadros", tries=3)
+                time.sleep(6)
+                custo[n].append((api("/quadros", tries=3) or {}).get("desenhaMeio") or 1e9)
+                self.foto(f"{n}-{luz}-2")
+                p = api("/paisagens", tries=3) or {}
+                mb.append(round(p.get("mb", 0), 1))
+        velho = min(min(custo[n]) for n in ("lago", "parque", "estrada"))
+        self.mede("desenho_ms", {n: [round(x) for x in v] for n, v in custo.items()})
+        self.mede("custo_perto_dos_lagos", {n: round(min(v) / velho, 2) for n, v in custo.items()})
+        self.mede("paisagens_mb", mb)
+        self.mede("memoria_mb", self.memoria())
+        self.ok("os movimentos e os patos abriram", p.get("vida") and p.get("patos"), p)
+        self.ok("a memória não cresce de um lugar para o outro", max(mb) < 190, max(mb))
+        # A escolha, tocada na tela.
+        api("/lugar", tries=3, qual="lago", luz="por")
+        time.sleep(4)
+        self.toca_parte("Ajustes", ultimo=True)
+        time.sleep(2)
+        self.toca_parte("Ajustes da corrida")
+        time.sleep(2)
+        for _ in range(4):
+            if re.search(r'"[^"]*Paisagem[^"]*"', self.arvore()):
+                break
+            sh("input swipe 360 1000 360 620 400")
+            time.sleep(1)
+        self.foto("ajustes")
+        self.toca_parte("Paisagem", ultimo=True)
+        time.sleep(4)
+        self.foto("escolha-1")
+        sh("input swipe 360 1150 360 500 500")
+        time.sleep(3)
+        self.foto("escolha-2")
+        self.toca_parte("Lago dos patos")
+        time.sleep(5)
+        self.foto("escolhido")
+        self.ok("a escolha valeu", (self.situ() or {}).get("lugar") == "patos", (self.situ() or {}).get("lugar"))
+        sh(f"am force-stop {PKG}")
+        self.abre()
+        s = self.situ(tries=60, wait=1)
+        self.ok("a escolha ficou guardada", s and s["lugar"] == "patos", s and s["lugar"])
+        time.sleep(10)
+        self.toca_parte("Correr", ultimo=True)
+        time.sleep(6)
+        self.mede("gps_bom_s", self.ate(lambda: re.search("GPS (ótimo|bom)", self.arvore()), 90, 2))
+        self.foto("reaberto")
+        self.toca_parte("Iniciar corrida")
+        time.sleep(2)
+        self.foto("contagem")
+        m = self.ate(lambda: (self.situ() or {}).get("estado") == "running", 40)
+        self.ok("a corrida começou", m is not None, f"em {m} s")
+        self.t0 = time.time() - (m and 0.5 or 0)
+        self.espera(25)
+        p = api("/paisagens", tries=5) or {}
+        self.ok("paisagens fechadas durante o treino", p.get("descansando") and p.get("mb", 99) < 15, p)
+        self.termina(folga=20)
+        sh("input keyevent 4")
+        time.sleep(7)
+        self.foto("volta")
+        p = api("/paisagens", tries=5) or {}
+        self.ok("paisagem de volta depois do treino", not p.get("descansando") and p.get("mb", 0) > 15, p)
+        self.ok("sem erros", not (self.situ() or {}).get("erros"), (self.situ() or {}).get("erros"))
+
     def verde(self):
         """A chave do verde-limão tocada de verdade: a cor que se espalha, o custo dela, se a escolha fica guardada e se o widget da tela inicial acompanha."""
         sh("wm size 720x1520")
