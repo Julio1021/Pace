@@ -252,6 +252,8 @@ def cascata(x, y, passos, quebra, meio, meia, seed, blocos=0.62):
     agua = S + 0.055 + 0.06 * D * cai + 0.05 * solta * fbm(X / 0.5, Y / 0.5, seed + 12, 4)
     # Fora do leito, e no poço em que o rio chega, a superfície some para baixo.
     agua = agua - 1.6 * np.maximum(dentro - 0.98, 0) - 0.5 * suave(0.10, 0.0, S)
+    # O leito mergulha no barranco dos dois lados.
+    pedra = pedra - 5.0 * np.maximum(dentro - 1.10, 0)
     pedra = pedra - 1.5 * suave(0.10, 0.0, S) * suave(0.2, 1.4, gaussian_filter((S < 0.05).astype(float), 1.0) * 1.5)
     return dict(pedra=pedra, agua=agua, cai=cai, branca=branca, nivel=S, gotas=D, dentro=dentro)
 

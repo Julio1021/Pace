@@ -256,6 +256,7 @@ def cachoeira(det=1.0):
     par = Parede(np.arange(-21, 17, 0.055), np.arange(-1.6, 21.5, 0.055), onde, topo, 37)
     par.monta(lambda a, b: np.exp(-np.maximum(np.abs(a - fx) - 1.2 - 0.12 * (15.5 - b), 0) / 0.8) * 0.95 + 0.85 * np.exp(-np.maximum(b, 0) / 0.5) * 0.6)
     bx, by = queda(par, fx, 15.45, 0.0, 2.3, 5.9, 41)
+    E.BRUMA += [(bx, by - 0.6, 0.4, 5.6, 0.92), (bx - 2.6, by - 1.4, 0.2, 3.8, 0.50), (bx + 2.8, by - 1.2, 0.2, 3.8, 0.50), (bx, by - 0.4, 3.2, 3.4, 0.42)]
     # Um fio menor, à direita, que escorre pela pedra.
     queda(par, 2.7, 16.2, 0.1, 0.42, 1.15, 47, camadas=3, salto=0.10, denso=0.58, vel=4.0, nome="fio", torto=0.6)
     espuma((bx, by - 0.5), 3.3, 1.0, 3, estica=0.62)
@@ -395,6 +396,14 @@ def cascata(det=1.0):
         b, k = float(pe(a)), float(np.clip(gota[i] / (gota.max() + 1e-9) * 1.4, 0.25, 1))
         espuma((a, b - 0.45), 1.25 + 0.4 * g.random(), 0.95 * k, 80 + i, estica=0.55)
         espuma((a + 0.4, b - 1.4), 1.9, 0.44 * k, 90 + i, estica=0.62)
+        E.BRUMA.append((a, b - 0.5, 0.25, 2.1 + 1.1 * k, 0.62 * k))
+    # Respingo onde cada queda do meio toca o patamar de baixo.
+    for j in range(20, len(rx) - 10, 22):
+        q = rio["cai"][:, j] > 0.5
+        for i in np.where(q[1:] & ~q[:-1])[0]:
+            k = float(rio["branca"][i + 2 : i + 10, j].max())
+            if k > 0.45 and rio["nivel"][i, j] > 0.3:
+                E.BRUMA.append((rx[j], ry[i] - 0.25, rio["agua"][i, j] + 0.20, 0.95, 0.46 * k))
 
     f, w, mt = _flora(det), _bosque(det), _mata(det)
     rc = _rochas()
@@ -416,6 +425,10 @@ def cascata(det=1.0):
     a, b = _nuvem(g, 2400, -26, 26, 1.2, 50)
     k = (mar(a, b) > 0.3) & (c.dtr(a, b) > 1.5) & (g.random(len(a)) < 0.16 + 0.5 * np.exp(-np.maximum(mar(a, b), 0) / 1.6))
     E.espalha("samambaia", mt["samambaia"], c.no(a[k], b[k], -0.02), 0.66 + 0.6 * g.random(k.sum()), 15, tomba=0.10)
+    # O barranco junto do leito, bem vestido.
+    a, b = (g.random(5200) * 2 - 1) * 13, 17 + 40 * g.random(5200)
+    k = (mar(a, b) > 0.05) & (mar(a, b) < 1.7) & (c.dtr(a, b) > 1.35) & (g.random(len(a)) < 0.62)
+    E.espalha("barranco", mt["samambaia"] + mt["moita"][:2] + f["relva"], c.no(a[k], b[k], -0.06), 0.72 + 0.55 * g.random(k.sum()), 27, tomba=0.12)
     a, b = _nuvem(g, 900, -9, 12, 1.6, 30)
     k = (mar(a, b) > 0.35) & (c.dtr(a, b) > 1.3) & (c.dtr(a, b) < 4.5) & (R.fbm(a / 1.6, b / 1.6, 57, 3) > 0.06)
     E.espalha("maria", mt["maria"], c.no(a[k], b[k], -0.05), 0.72 + 0.4 * g.random(k.sum()), 16)
@@ -555,7 +568,7 @@ def patos(det=1.0):
     alt, mar = c.alt, c.mar
     _agua_plano(mar, cor=(0.0060, 0.024, 0.022))
     f, w, mt = _flora(det), _bosque(det), _mata(det)
-    descanso = ((-2.05, 5.20, 0.30, 1.0, "branco", "olha"), (-2.75, 5.70, 2.70, 1.0, "macho", "nada"), (-1.30, 5.62, 2.2, 0.96, "femea", "nada"), (-0.55, 6.10, -0.25, 1.0, "branco", "dorme"))
+    descanso = ((-2.05, 5.20, 0.30, 1.0, "branco", "olha"), (0.02, 6.95, 2.45, 1.0, "macho", "nada"), (-1.30, 5.62, 2.2, 0.96, "femea", "nada"), (-0.55, 6.10, -0.25, 1.0, "branco", "dorme"))
     c.clareiras = [(a, b - 0.20, 0.55) for a, b, *_ in descanso] + [(-1.65, 4.85, 0.45), (-1.0, 5.15, 0.45)]
     c.gramado(g, f, det, alto=0.55, livre=3.4, flores=(("branca", 0.32), ("amarela", 0.38), ("lilas", 0.34)))
     c.caminho(g, f, petala=None, chance=0.10)
@@ -740,6 +753,7 @@ def lavanda(det=1.0):
         A.append(a[k]), B.append(b[k])
     a, b = np.concatenate(A), np.concatenate(B)
     a, b = a + g.normal(size=len(a)) * 0.045, b + g.normal(size=len(a)) * 0.06
+    E.CAMPO.append("lavanda")
     E.espalha("lavanda", la, c.no(a, b, -0.03), 1.02 + 0.10 * R.fbm(a / 4, b / 4, 51, 3), 9, tomba=0.05)
     vi = Vista(c)
     vi.um(w["grande"][0], 19.0, 57.0, 1.25, 0.5)
@@ -963,8 +977,9 @@ def girassois(det=1.0):
     c.gramado(g, f, det * 0.62, perto=(0.7, 16), longe=(10, 60), x=30, alto=0, livre=0, flores=(("branca", 0.34), ("lilas", 0.40)))
     n = int(5200 * max(det, 0.6))
     b = 0.7 + 62 * g.random(n) ** 1.7
-    a = np.interp(b, tr[:, 1], tr[:, 0]) + g.normal(size=n) * 0.16
-    k = R.fbm(a / 1.4, b / 2.2, 48, 3) > -0.24
+    larga = 0.105 + 0.075 * R.fbm(b / 1.7, b * 0 + 1.0, 47, 3)
+    a = np.interp(b, tr[:, 1], tr[:, 0]) + 0.10 * R.fbm(b / 2.6, b * 0 + 4.0, 49, 3) + g.normal(size=n) * np.maximum(larga, 0.045)
+    k = g.random(n) < np.clip(0.62 + 1.5 * R.fbm(b / 1.9, b * 0 + 7.0, 48, 4), 0.10, 1) * np.clip(b / 4.0, 0.30, 1)
     E.espalha("meio", f["capim"], c.no(a[k], b[k], -0.012), 0.86 + b[k] / 55, 8, tomba=0.15)
     c.caminho(g, f, chance=0.05, seixos=7000, ate=30)
     gi = [E.malha(f"girassol{i}", P.girassol(i, alto=(1.50, 1.62, 1.42, 1.56, 1.36)[i], flor=(0.150, 0.140, 0.160, 0.145, 0.155)[i]), suave=True) for i in range(5)]
@@ -979,6 +994,7 @@ def girassois(det=1.0):
         k = (d > 2.05 + 0.50 * np.exp(-b / 4) + 0.20 * R.fbm(a / 3, b / 3, 41, 3)) & (R.fbm(a / 26, b / 26, 43, 3) > -0.42 - 0.5 * (b < 60))
         A.append(a[k]), B.append(b[k]), T.append(np.full(k.sum(), t))
     a, b, t = np.concatenate(A), np.concatenate(B), np.concatenate(T)
+    E.CAMPO.append("girassol")
     E.espalha("girassol", gi, c.no(a, b, -0.03), t * (0.94 + 0.12 * R.fbm(a / 5, b / 5, 45, 3)), 7, giro=_de_frente(g, len(a), 0.30))
     vi = Vista(c, olho=1.75)
     for a, b, cor, v, e in ((-13.5, 27.0, "grande", 0, 0.95), (15.5, 34.0, "amarelo", 0, 1.0), (-24, 52, "rosa", 0, 1.05), (27, 60, "grande", 2, 1.05), (-31, 80, "grande", 1, 1.1), (33, 92, "amarelo", 1, 1.1), (-20, 108, "roxo", 0, 1.1), (24, 116, "grande", 0, 1.1), (-34, 112, "palma", 0, 0.95), (-37, 117, "palma", 1, 0.95)):
@@ -1020,7 +1036,7 @@ def litoral(det=1.0):
     C, nor = _pista(tr, L, ht, x, y)
     costa = R.Campo(x, y, R.margem(H > 0.0, cel))
     _mar(lambda A, B: np.where((A > x[0]) & (A < x[-1]) & (B < y[-1]) & (B > 0), costa(A.ravel(), B.ravel()).reshape(A.shape), -60 - 0.2 * np.hypot(A, B)),
-         cor_raso=(0.050, 0.220, 0.205), cor_meio=(0.0095, 0.098, 0.128), cor_fundo=(0.0045, 0.034, 0.070), perto=120.0)
+         cor_raso=(0.060, 0.290, 0.265), cor_meio=(0.0130, 0.165, 0.205), cor_fundo=(0.0065, 0.066, 0.128), perto=120.0)
     # Espuma nas pedras da costa.
     i, j = np.where(np.abs(costa.z + 0.9) < 0.5)
     q = g.integers(0, len(i), 240)

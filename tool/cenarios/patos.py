@@ -17,6 +17,9 @@ def _campo(h, lim):
     return (gx, gy, gz), np.meshgrid(gx, gy, gz, indexing="ij")
 
 
+ULTIMA = []
+
+
 class _Argila:
     """Campo de distância em que se somam elipses e cápsulas."""
 
@@ -60,7 +63,21 @@ class _Argila:
 
         v, t, n, _ = marching_cubes(self.f, 0.0, spacing=(self.h,) * 3)
         v = v + np.array([e[0] for e in self.eixos])
+        ULTIMA[:] = [self]
         return v, t[:, ::-1]
+
+    def em(self, p):
+        """O campo num ponto qualquer."""
+        from scipy.ndimage import map_coordinates
+
+        q = [(p[:, i] - self.eixos[i][0]) / self.h for i in range(3)]
+        return map_coordinates(self.f, q, order=1, mode="nearest")
+
+    def fora(self, p):
+        """Para que lado a pele olha, em cada ponto."""
+        e = self.h * 1.2
+        g = np.stack([self.em(p + d) - self.em(p - d) for d in np.eye(3) * e], 1)
+        return P._une(g)
 
 
 def _curva(pts, n=26):
@@ -213,7 +230,124 @@ def poe(m, feito, pos, giro=0.0, tam=1.0, baixo=0.0):
     m.junta(v, c, tri=t, mat=P.PENA)
 
 
+# ---------------------------------------------------------------------------
+# Para o app: malhas leves, com a sombra das dobras e o quanto cada ponto segue a cabeça
+# ---------------------------------------------------------------------------
+
+
+def _leve(v, t, c, faces):
+    """Reduz a malha guardando a forma, e traz de volta cor, normal e sombra."""
+    import bpy
+    from scipy.spatial import cKDTree
+
+    q = ULTIMA[0]
+    me = bpy.data.meshes.new("pato")
+    me.from_pydata(v.tolist(), [], t.tolist())
+    o = bpy.data.objects.new("pato", me)
+    bpy.context.scene.collection.objects.link(o)
+    md = o.modifiers.new("menos", "DECIMATE")
+    md.ratio = faces / len(t)
+    r = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh()
+    r.calc_loop_triangles()
+    v2 = np.empty(len(r.vertices) * 3)
+    r.vertices.foreach_get("co", v2)
+    v2 = v2.reshape(-1, 3)
+    t2 = np.empty(len(r.loop_triangles) * 3, np.int32)
+    r.loop_triangles.foreach_get("vertices", t2)
+    t2 = t2.reshape(-1, 3)
+    bpy.data.objects.remove(o)
+    n = q.fora(v2)
+    # Cor: a média do que está perto, sem perder os olhos.
+    _, k = cKDTree(v).query(v2, k=5)
+    c2 = c[k].mean(1)
+    # Sombra das dobras: quanto o corpo cerca cada ponto.
+    ao = np.zeros(len(v2))
+    for i, d in enumerate((0.012, 0.026, 0.050, 0.085)):
+        ao += np.clip(d - q.em(v2 + n * d), 0, None) / d * 0.5**i
+    ao = np.clip(1 - 0.62 * ao, 0.25, 1)
+    return v2, t2, n, c2, ao
+
+
+def _olhos(cab, fr, raio, abre, frente, sobe):
+    """Olhos: dois discos, que a malha leve não guardaria."""
+    lat = np.array([-fr[1], fr[0], 0])
+    out = []
+    for s in (-1, 1):
+        n = P._une(lat * s + fr * 0.25 + np.array([0, 0, 0.12]))
+        c = cab + fr * frente + lat * s * abre + np.array([0, 0, sobe])
+        e1 = P._une(np.cross(n, [0, 0, 1.0]))
+        e2 = np.cross(n, e1)
+        a = np.arange(6) / 6 * 2 * np.pi
+        out.append((c + raio * (np.cos(a)[:, None] * e1 + np.sin(a)[:, None] * e2), np.repeat(n[None], 6, 0)))
+    return out
+
+
+def para_app(caminho):
+    """Grava as malhas: número de modelos e, de cada um, vértices, triângulos, medidas
+    (0,1 mm), normais, cor (sRGB), sombra, peso da cabeça e os triângulos."""
+    import struct
+
+    out = [struct.pack("<H", 4)]
+    for nome, feito, faces in (("branco", lambda: pato("branco", "nada", h=0.0075), 760), ("macho", lambda: pato("macho", "nada", h=0.0075), 860), ("femea", lambda: pato("femea", "nada", h=0.0075), 760), ("filhote", patinho, 380)):
+        v, t, c = feito()
+        v2, t2, n, c2, ao = _leve(v, t, c, faces)
+        filhote = nome == "filhote"
+        if filhote:
+            cab, base = np.array([0.060, 0, 0.120]), np.array([0.040, 0, 0.076])
+            olhos = _olhos(cab, np.array([1.0, 0, 0]), 0.0056, 0.0272, 0.010, 0.004)
+            peso = np.clip((v2[:, 2] - 0.070) / 0.030, 0, 1) * np.clip((v2[:, 0] - 0.005) / 0.03, 0, 1)
+            agua = 0.014
+        else:
+            cab, base = np.array(POSES["nada"][-1]) + np.array([0.022, 0, 0.018]), np.array(POSES["nada"][0])
+            olhos = _olhos(cab, np.array([1.0, 0, 0]), 0.0092, 0.0385, 0.022, 0.012)
+            peso = np.clip((v2[:, 2] - 0.185) / 0.090, 0, 1) * np.clip((v2[:, 0] - 0.10) / 0.05, 0, 1)
+            agua = 0.052
+        for p, nn in olhos:
+            k = len(v2)
+            v2, n = np.concatenate([v2, p]), np.concatenate([n, nn])
+            c2, ao, peso = np.concatenate([c2, np.repeat([OLHO], 6, 0)]), np.concatenate([ao, np.ones(6)]), np.concatenate([peso, np.ones(6)])
+            t2 = np.concatenate([t2, k + np.array([(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5)])])
+        # A linha d'água vira z = 0.
+        v2 = v2 - np.array([0, 0, agua])
+        base = base - np.array([0, 0, agua])
+        srgb = np.where(c2 <= 0.0031308, c2 * 12.92, 1.055 * np.clip(c2, 0, 1) ** (1 / 2.4) - 0.055)
+        out.append(struct.pack("<HH3h", len(v2), len(t2), *(int(round(q * 1e4)) for q in base)))
+        out.append(np.round(v2 * 1e4).astype("<i2").tobytes())
+        out.append(np.round(n * 127).astype("i1").tobytes())
+        out.append(np.round(np.clip(srgb, 0, 1) * 255).astype("u1").tobytes())
+        out.append(np.round(ao * 255).astype("u1").tobytes())
+        out.append(np.round(np.clip(peso, 0, 1) * 255).astype("u1").tobytes())
+        out.append(t2.astype("<u2").tobytes())
+        print(f"{nome:8s} {len(v2)} vértices, {len(t2)} triângulos")
+    with open(caminho, "wb") as f:
+        f.write(b"".join(out))
+
+
+def luz_do_ceu():
+    """Quanto cada luz do estúdio clareia uma face, pela direção dela: constante, x, y,
+    z e z² (para o app iluminar os patos como a paisagem)."""
+    g = np.random.default_rng(1)
+    w = P._une(g.normal(size=(400000, 3)))
+    z = np.maximum(w[:, 2], 0)
+    acima = w[:, 2] > 0
+    a = lambda az: np.exp(-7.0 * (1 - (w[:, 0] * math.sin(math.radians(az)) + w[:, 1] * math.cos(math.radians(az))))) * np.exp(-4.5 * z) * 2.0
+    luz = dict(domo=1 - 0.75 * np.exp(-5 * z), faixa=np.exp(-5 * z), brilhoD=a(15), brilhoE=a(-13.5))
+    n = P._une(g.normal(size=(600, 3)))
+    A = np.concatenate([np.ones((600, 1)), n, n[:, 2:] ** 2], 1)
+    for k, l in luz.items():
+        l = l * acima
+        e = np.array([(l * np.maximum(w @ q, 0)).mean() * 4 for q in n])  # 4π / π
+        c, *_ = np.linalg.lstsq(A, e, rcond=None)
+        print(k, c.round(4), "erro", np.abs(A @ c - e).max().round(3), "máx", e.max().round(3))
+
+
 if __name__ == "__main__":
-    for n, f in (("branco", lambda: pato()), ("macho", lambda: pato("macho")), ("femea em pé", lambda: pato("femea", "olha", True)), ("filhote", patinho)):
-        v, t, c = f()
-        print(f"{n:12s} {len(v)} vértices, {len(t)} triângulos, {v.min(0).round(3)} a {v.max(0).round(3)}")
+    import sys
+
+    if len(sys.argv) > 1:
+        para_app(sys.argv[1])
+        luz_do_ceu()
+    else:
+        for n, f in (("branco", lambda: pato()), ("macho", lambda: pato("macho")), ("femea em pé", lambda: pato("femea", "olha", True)), ("filhote", patinho)):
+            v, t, c = f()
+            print(f"{n:12s} {len(v)} vértices, {len(t)} triângulos, {v.min(0).round(3)} a {v.max(0).round(3)}")

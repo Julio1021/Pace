@@ -6,7 +6,7 @@ metros, com o pé em (0, 0, 0) e o alto em +z. Nada aqui depende do Blender.
 import numpy as np
 from numba import njit
 
-CASCA, FOLHA, FLOR, PEDRA, MADEIRA, PENA = 0, 1, 2, 3, 4, 5
+CASCA, FOLHA, FLOR, PEDRA, MADEIRA, PENA, FOLHAO = 0, 1, 2, 3, 4, 5, 6
 
 
 class Malha:
@@ -222,7 +222,7 @@ def folhas(m, base, eixo, normal, comp, larg, cor, mat=FOLHA, dobra=0.22, curva=
     m.junta(V, np.repeat(np.broadcast_to(cor, (n, 3)), 6, 0), quad=q, mat=mat)
 
 
-def folha_larga(m, base, eixo, normal, comp, larg, cor, cai=0.45, mat=FOLHA):
+def folha_larga(m, base, eixo, normal, comp, larg, cor, cai=0.45, mat=FOLHAO):
     """Uma folha grande em coração, curva e com a nervura funda."""
     k, l = 9, 7
     eixo = _une(np.asarray(eixo, float))
@@ -749,7 +749,7 @@ def bananeira(seed, alto=2.5, n=10):
             jj = np.arange(k - 1)[np.diff(faixa) == 0]
             Q = np.concatenate([np.stack([jj * 3 + a, jj * 3 + a + 1, jj * 3 + a + 4, jj * 3 + a + 3], 1) for a in (0, 1)])
             cor = tom * (0.85 + 0.3 * (np.arange(k) % 2))[:, None]
-            m.junta(V, np.repeat(cor, 3, 0) * np.tile([[1.25], [1.0], [0.88]], (k, 1)), quad=Q, mat=FOLHA)
+            m.junta(V, np.repeat(cor, 3, 0) * np.tile([[1.25], [1.0], [0.88]], (k, 1)), quad=Q, mat=FOLHAO)
     return m.pronta()
 
 

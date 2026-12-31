@@ -11,7 +11,7 @@ import time
 import bpy
 import numpy as np
 
-from plantas import CASCA, FLOR, FOLHA, MADEIRA, PEDRA, PENA
+from plantas import CASCA, FLOR, FOLHA, FOLHAO, MADEIRA, PEDRA, PENA
 
 LUZES = ("domo", "faixa", "brilhoD", "brilhoE", "solD", "solA", "solE", "lua", "nevoa")
 
@@ -38,6 +38,8 @@ def limpa():
     c.filter_width = 1.4
     MAT.clear()
     CORRE.clear()
+    BRUMA.clear()
+    CAMPO.clear()
     return s
 
 
@@ -235,16 +237,21 @@ def _varia(k, cor, valor=0.28, matiz=0.022):
     return h.outputs[0]
 
 
-def _folha(k):
+def _folha(k, rug=0.42, esp=0.35):
     c = _varia(k, k.cor())
     luz = k.mistura(1.0, c, (1.9, 1.75, 0.75), "MULTIPLY")
     t = k.no("ShaderNodeBsdfTranslucent")
     k.liga(luz, t.inputs[0])
     m = k.no("ShaderNodeMixShader")
     m.inputs[0].default_value = 0.42
-    k.liga(_principled(k, c, 0.42, 0.35), m.inputs[1])
+    k.liga(_principled(k, c, rug, esp), m.inputs[1])
     k.liga(t.outputs[0], m.inputs[2])
     return m.outputs[0]
+
+
+def _folhao(k):
+    """Folha grande (girassol, bananeira): sem o brilho de espelho."""
+    return _folha(k, 0.66, 0.16)
 
 
 def _flor(k):
@@ -449,7 +456,7 @@ def _espuma(k):
 
 
 def material(nome):
-    f = dict(folha=_folha, flor=_flor, casca=_casca, pedra=_pedra, madeira=_madeira, pena=_pena, chao=_chao, asfalto=_asfalto, serra=_serra, agua=_agua, rocha=_rocha, queda=_branca, espuma=_espuma, corredeira=_corredeira, areia=_areia)[nome]
+    f = dict(folha=_folha, folhao=_folhao, flor=_flor, casca=_casca, pedra=_pedra, madeira=_madeira, pena=_pena, chao=_chao, asfalto=_asfalto, serra=_serra, agua=_agua, rocha=_rocha, queda=_branca, espuma=_espuma, corredeira=_corredeira, areia=_areia)[nome]
     return _material(nome, f)
 
 
@@ -471,7 +478,7 @@ def vazado():
     return MAT["vazado"]
 
 
-DE_PLANTA = {CASCA: "casca", FOLHA: "folha", FLOR: "flor", PEDRA: "pedra", MADEIRA: "madeira", PENA: "pena"}
+DE_PLANTA = {CASCA: "casca", FOLHA: "folha", FLOR: "flor", PEDRA: "pedra", MADEIRA: "madeira", PENA: "pena", FOLHAO: "folhao"}
 
 
 # --------------------------------------------------------------------------- geometria
@@ -568,6 +575,8 @@ def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0, fixo=Fals
             continue
         chave = f"fonte {me.name}"
         fonte = bpy.data.objects.get(chave) or objeto(chave, me, pos=(0, 0, -5000), render=False)
+        if nome in CAMPO:
+            fonte.pass_index = 9
         p = bpy.data.meshes.new(f"{nome} {i}")
         p.vertices.add(len(k))
         p.vertices.foreach_set("co", pos[k].ravel())
@@ -583,6 +592,8 @@ def espalha(nome, plantas, pos, tam=1.0, seed=0, giro=None, tomba=0.0, fixo=Fals
         a = p.attributes.new("tam", "FLOAT", "POINT")
         a.data.foreach_set("value", tam[k].astype(np.float32))
         o = objeto(f"{nome} {i}", p)
+        if nome in CAMPO:
+            o.pass_index = 9
         md = o.modifiers.new("espalha", "NODES")
         md.node_group = _nos_espalha(fonte)
 
@@ -602,6 +613,8 @@ def grade(x, y, z, cor):
 
 CAMERA = {}
 CORRE = []  # água que corre: pontos no espaço, a velocidade ali (m/s) e quanto de água
+BRUMA = []  # névoa no pé das quedas: x, y, z, raio (m) e força
+CAMPO = []  # nomes das plantas que o vento balança
 
 
 def corre(pontos, vel, forca):
@@ -624,7 +637,10 @@ def _guarda_corre(saida):
     p, v, k = (np.concatenate([q[i] for q in CORRE]) for i in range(3))
     x, y, d = projeta(p)
     x2, y2, _ = projeta(p + v * 0.02)
-    np.savez_compressed(os.path.join(saida, "corre.npz"), x=x.astype(np.float32), y=y.astype(np.float32), d=d.astype(np.float32),
+    b = np.array(BRUMA, float).reshape(-1, 5)
+    bx, by, bd = projeta(b[:, :3])
+    f = CAMERA["larg"] / 2 / math.tan(math.radians(CAMERA["hfov"]) / 2)
+    np.savez_compressed(os.path.join(saida, "corre.npz"), bruma=np.stack([bx, by, f * b[:, 3] / bd, b[:, 4]], 1).astype(np.float32), x=x.astype(np.float32), y=y.astype(np.float32), d=d.astype(np.float32),
                         vx=((x2 - x) / 0.02).astype(np.float32), vy=((y2 - y) / 0.02).astype(np.float32), k=k.astype(np.float32))
 
 
@@ -744,6 +760,7 @@ def render(L, saida, escala=1.0, amostras=64, quais=LUZES, passes=True, janela=N
         vl.use_pass_position = com
         vl.use_pass_z = com
         vl.use_pass_material_index = com
+        vl.use_pass_object_index = com and bool(CAMPO)
         try:
             f.media_type = "MULTI_LAYER_IMAGE"
         except (AttributeError, TypeError):
@@ -774,5 +791,7 @@ def compacta(caminho, com):
     OpenEXR.File(cab, can).write(caminho)
     if com:
         geo = dict(z=c["Position.Z"], d=np.minimum(c["Depth.Z"], 6e4), agua=(np.abs(c["Material Index.X"] - 7) < 0.5))
+        if "Object Index.X" in c:
+            geo["campo"] = np.abs(c["Object Index.X"] - 9) < 0.5
         geo = {k: np.ascontiguousarray(v).astype(np.float16) for k, v in geo.items()}
         OpenEXR.File(dict(compression=OpenEXR.ZIP_COMPRESSION, type=OpenEXR.scanlineimage), geo).write(os.path.join(os.path.dirname(caminho), "geo.exr"))
