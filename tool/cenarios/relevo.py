@@ -169,6 +169,93 @@ def serra(dist, larg, fundo, alto, seed, nx=1400, ny=420, perfil=None, rocha=0.5
     return x, y + dist, H, cor
 
 
+def paredao(x, z, seed, camada=2.6, recuo=0.62, musgo=0.5):
+    """Parede de pedra vista de frente, em camadas que recuam para o alto. Devolve
+    quanto cada ponto recua (m), a cor e onde há beiral (0 a 1)."""
+    X, Z = np.meshgrid(x, z)
+    w = 1.7 * fbm(X / 8.5, Z / 6.5, seed, 4) + 0.55 * fbm(X / 2.4, Z / 2.4, seed + 3, 4)
+    c = (Z + w) / camada
+    i, f = np.floor(c), c - np.floor(c)
+    Y = (i + suave(0.66, 1.0, f)) * recuo
+    Y = Y - 1.35 * fbm(X / 3.6, Z / 3.0, seed + 7, 6, 0.52)
+    Y = Y + 0.62 * (crista(X / 2.6, Z / 5.2, seed + 11, 5) - 0.5) ** 2 * 2.2
+    Y = Y + 0.10 * fbm(X / 0.55, Z / 0.45, seed + 13, 4)
+    dz = np.gradient(Y, z[1] - z[0], axis=0)
+    beiral = suave(0.75, 1.9, gaussian_filter(dz, 1.2))
+    n, n2 = fbm(X / 2.6, Z / 2.6, seed + 17, 5), fbm(X / 0.42, Z / 5.5, seed + 19, 4)
+    cor = np.array([0.150, 0.134, 0.116]) * (1 + 0.55 * n[..., None])
+    oc = np.clip(fbm(X / 4.4, Z / 3.6, seed + 23, 4) * 1.8, 0, 1)[..., None] * 0.55
+    cor = cor * (1 - oc) + np.array([0.215, 0.150, 0.088]) * oc
+    cor = cor * (1 - 0.50 * np.clip(n2 * 1.9 + 0.05, 0, 1))[..., None]  # lágrimas de água
+    k = np.clip(beiral * 1.3 + 1.5 * fbm(X / 1.7, Z / 1.5, seed + 29, 5) - 0.42 + musgo * 0.45, 0, 1)[..., None] * 0.86
+    cor = cor * (1 - k) + np.array([0.052, 0.088, 0.020]) * (1 + 0.5 * n[..., None]) * k
+    return Y, cor, beiral
+
+
+@njit(cache=True)
+def _verte(cobre, cai):
+    """Quanto de água chega a cada queda: a que passa pela borda do patamar de cima."""
+    ny, nx = cobre.shape
+    W = np.zeros((ny, nx))
+    for j in range(nx):
+        w = cobre[ny - 1, j]
+        for i in range(ny - 1, -1, -1):
+            if cai[i, j] < 0.25:
+                w = 0.80 * w + 0.20 * cobre[i, j]
+            W[i, j] = w
+    return W
+
+
+@njit(cache=True)
+def _espuma_abaixo(F, k):
+    """A espuma de cada queda segue rio abaixo e some aos poucos."""
+    ny, nx = F.shape
+    E = F.copy()
+    for i in range(ny - 2, -1, -1):
+        for j in range(1, nx - 1):
+            v = (0.2 * E[i + 1, j - 1] + 0.6 * E[i + 1, j] + 0.2 * E[i + 1, j + 1]) * k
+            if v > E[i, j]:
+                E[i, j] = v
+    return E
+
+
+def cascata(x, y, passos, quebra, meio, meia, seed, blocos=0.62):
+    """Rio que desce uma escada irregular de pedra, de trás (y grande) para a frente.
+    Devolve a pedra, a superfície da água, quanto ela cai (0 a 1), quanto há de água
+    branca e o nível de cada ponto."""
+    X, Y = np.meshgrid(x, y)
+    cel = y[1] - y[0]
+    q = Y + 2.7 * fbm(X / 6.0, Y / 9.0, seed, 3) + 1.35 * fbm(X / 2.1, Y / 3.0, seed + 1, 4) + 0.35 * fbm(X / 0.8, Y / 0.9, seed + 2, 3)
+    larg = 0.26 + 1.15 * np.clip(fbm(X / 3.1, Y / 4.0, seed + 3, 3) + 0.18, 0, 1)
+    S = np.zeros_like(X)
+    for k, (h, b) in enumerate(zip(passos, quebra)):
+        # Cada degrau tem altura própria ao longo dele: onde um baixa, o outro sobe.
+        jeito = 0.62 * fbm(X / 4.2, X * 0 + 9.1 * k, seed + 5, 3)
+        tilt = (0.10, -0.13, 0.07, -0.09, 0.12, 0.02)[k % 6]
+        S = S + h * (1 + jeito) * suave(-larg, larg * 0.6, q - b - tilt * (X - meio(b)))
+    S = S + 0.016 * np.maximum(Y - quebra[0], 0)
+    c, tom = copas(X, Y, 2.3, seed + 7)
+    c2, tom2 = copas(X + 11, Y - 5, 1.15, seed + 8)
+    dentro = np.abs(X - meio(Y)) / meia(Y)
+    bloco = np.where(tom < 0.30, c * 1.15, 0) + np.where(tom2 < 0.26, c2 * 0.62, 0)
+    pedra = S + blocos * bloco * (0.55 + 0.75 * np.clip(dentro, 0, 1.2)) + 0.17 * fbm(X / 0.85, Y / 0.85, seed + 9, 5) + 0.85 * np.maximum(dentro - 0.80, 0) ** 1.2 * 3.0 - 0.10
+    gy = np.gradient(gaussian_filter(S, 1.0), cel, axis=0)
+    cai = suave(0.40, 1.25, gy)
+    # A água passa onde a pedra da borda é baixa; o resto do degrau fica seco.
+    alto = pedra - S
+    cobre = np.clip((0.13 - alto) / 0.22, 0, 1) * (1 - suave(0.74, 1.02, dentro + 0.16 * fbm(X / 1.6, Y / 1.6, seed + 13, 3)))
+    D = np.clip(gaussian_filter(_verte(cobre, cai), (1.0, 1.8)) * 1.25 - 0.10, 0, 1)
+    dens = np.clip(0.86 * D**0.65, 0, 0.90)
+    branca = dens * cai
+    solta = _espuma_abaixo(branca, float(np.exp(-cel / 0.95)))
+    branca = np.maximum(branca, solta * 0.86 * (1 - cai * 0.3))
+    agua = S + 0.055 + 0.06 * D * cai + 0.05 * solta * fbm(X / 0.5, Y / 0.5, seed + 12, 4)
+    # Fora do leito, e no poço em que o rio chega, a superfície some para baixo.
+    agua = agua - 1.6 * np.maximum(dentro - 0.98, 0) - 0.5 * suave(0.10, 0.0, S)
+    pedra = pedra - 1.5 * suave(0.10, 0.0, S) * suave(0.2, 1.4, gaussian_filter((S < 0.05).astype(float), 1.0) * 1.5)
+    return dict(pedra=pedra, agua=agua, cai=cai, branca=branca, nivel=S, gotas=D, dentro=dentro)
+
+
 def morros(x0, x1, y0, y1, alto, seed, nx=1500, ny=420, copa=7.0, ipes=0.0):
     """Morros cobertos de mata, com o topo de cada árvore."""
     x = np.linspace(x0, x1, nx)
