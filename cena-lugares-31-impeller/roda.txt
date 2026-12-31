@@ -1,0 +1,29 @@
+04:40:03 cenário lugares
+04:40:07 Android 12 API 31
+04:40:12 Performing Streamed Install
+Success
+04:40:21 OK   app abriu | idle
+04:40:29 celular: {'Localização precisa': True, 'Bateria sem restrição': True, 'Economia de bateria': True, 'Notificação do treino': True, 'Localização o tempo todo': True, 'duraspeed': False}
+04:47:26 medida desenho_ms = {'lago': [237, 180], 'parque': [195, 161], 'serra': [150, 151], 'cachoeira': [216, 217], 'cascata': [242, 212], 'patos': [189, 194], 'praia': [186, 166], 'lavanda': [253, 259], 'cerejeiras': [225, 205], 'estrada': [152, 158], 'litoral': [159, 152], 'girassois': [201, 196]}
+04:47:26 medida custo_perto_dos_lagos = {'lago': 1.18, 'parque': 1.06, 'serra': 0.99, 'cachoeira': 1.42, 'cascata': 1.39, 'patos': 1.24, 'praia': 1.09, 'lavanda': 1.66, 'cerejeiras': 1.35, 'estrada': 1.0, 'litoral': 1.0, 'girassois': 1.29}
+04:47:26 medida paisagens_mb = [68.2, 77.4, 86.6, 95.2, 108.2, 117.4, 127.1, 136.9, 146.1, 155.3, 165.0, 174.7, 174.7, 174.7, 175.9, 174.8, 175.0, 170.2, 170.2, 170.2, 170.2, 170.2, 170.2, 170.2]
+04:47:26 medida memoria_mb = 120
+04:47:26 OK   os movimentos e os patos abriram | {'mb': 170.24794006347656, 'descansando': False, 'agua': True, 'vida': True, 'patos': True}
+04:47:26 OK   a memória não cresce de um lugar para o outro | 175.9
+04:48:12 OK   a escolha valeu | patos
+04:48:16 OK   a escolha ficou guardada | patos
+04:48:50 medida gps_bom_s = 6.6
+04:48:58 OK   a corrida começou | em 0.6 s
+04:49:23 OK   paisagens fechadas durante o treino | {'mb': 6.94647216796875, 'descansando': True, 'agua': True, 'vida': False, 'patos': True}
+04:49:23 medida distancia_corrida_m = 75.0
+04:49:23 medida distancia_gravada_m = 68.5
+04:49:23 medida tempo_corrido_s = 25.5
+04:49:23 medida tempo_gravado_s = 25
+04:49:23 OK   distância certa | 69 de 75 m
+04:49:23 OK   tempo certo | 25 de 26 s
+04:49:23 medida cobertura = 0.996
+04:49:23 medida maior_falha_s = 1.0
+04:49:23 OK   sem erros no app | []
+04:49:23 OK   GPS desligado no fim | em 0.1 s
+04:49:32 OK   paisagem de volta depois do treino | {'mb': 16.138938903808594, 'descansando': False, 'agua': True, 'vida': False, 'patos': True}
+04:49:32 OK   sem erros | []

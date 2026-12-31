@@ -1,0 +1,85 @@
+br.com.julio.pace
+        com.android.bluetooth
+        com.android.providers.contacts
+    
+    Restricted packages:
+    Stats:
+      UID_FG_STATE_CHANGED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+      UID_ACTIVE_STATE_CHANGED: count=108, total=216.2ms, avg=2.002ms, max calls/s=17 max dur/s=73.3ms max time=48.4ms
+      RUN_ANY_CHANGED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+      ALL_UNEXEMPTED: count=0, total=0.0ms, avg=0.000ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+      ALL_EXEMPTION_LIST_CHANGED: count=1, total=0.1ms, avg=0.125ms, max calls/s=0 max dur/s=0.0ms max time=0.1ms
+      TEMP_EXEMPTION_LIST_CHANGED: count=82, total=80.1ms, avg=0.976ms, max calls/s=9 max dur/s=49.2ms max time=49.0ms
+      EXEMPTED_BUCKET_CHANGED: count=3, total=0.1ms, avg=0.034ms, max calls/s=0 max dur/s=0.0ms max time=0.0ms
+--
+    RTC_WAKEUP #51: Alarm{95ec561 type 0 origWhen 1798912800000 whenElapsed 220855581 br.com.julio.pace}
+      tag=*walarm*:br.com.julio.pace.REMINDER_100
+      type=RTC_WAKEUP origWhen=2027-01-02 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x8
+      policyWhenElapsed: requester=+2d13h10m27s484ms app_standby=-9s564ms device_idle=-- battery_saver=-9s564ms
+      whenElapsed=+2d13h10m27s484ms maxWhenElapsed=+2d14h10m27s484ms
+      operation=PendingIntent{783c886: PendingIntentRecord{7d96547 br.com.julio.pace broadcastIntent}}
+    RTC_WAKEUP #52: Alarm{55f174 type 0 origWhen 1799006400000 whenElapsed 314455580 br.com.julio.pace}
+      tag=*walarm*:br.com.julio.pace.REMINDER_300
+      type=RTC_WAKEUP origWhen=2027-01-03 20:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x8
+      policyWhenElapsed: requester=+3d15h10m27s483ms app_standby=-9s557ms device_idle=-- battery_saver=-9s558ms
+      whenElapsed=+3d15h10m27s483ms maxWhenElapsed=+3d16h10m27s483ms
+      operation=PendingIntent{7e1569d: PendingIntentRecord{dc3e712 br.com.julio.pace broadcastIntent}}
+    RTC_WAKEUP #53: Alarm{6bd0ee3 type 0 origWhen 1799172000000 whenElapsed 480055581 br.com.julio.pace}
+      tag=*walarm*:br.com.julio.pace.REMINDER_101
+      type=RTC_WAKEUP origWhen=2027-01-05 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x8
+      policyWhenElapsed: requester=+5d13h10m27s484ms app_standby=-9s551ms device_idle=-- battery_saver=-9s551ms
+      whenElapsed=+5d13h10m27s484ms maxWhenElapsed=+5d14h10m27s484ms
+      operation=PendingIntent{f9ab0e0: PendingIntentRecord{401bf99 br.com.julio.pace broadcastIntent}}
+    RTC_WAKEUP #54: Alarm{675625e type 0 origWhen 1799344800000 whenElapsed 652855580 br.com.julio.pace}
+      tag=*walarm*:br.com.julio.pace.REMINDER_102
+      type=RTC_WAKEUP origWhen=2027-01-07 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x8
+      policyWhenElapsed: requester=+7d13h10m27s483ms app_standby=-9s545ms device_idle=-- battery_saver=-9s545ms
+      whenElapsed=+7d13h10m27s483ms maxWhenElapsed=+7d14h10m27s483ms
+      operation=PendingIntent{6a7b63f: PendingIntentRecord{2a9fb0c br.com.julio.pace broadcastIntent}}
+    RTC_WAKEUP #55: Alarm{425bc55 type 0 origWhen 1799517600000 whenElapsed 825655581 br.com.julio.pace}
+      tag=*walarm*:br.com.julio.pace.REMINDER_103
+      type=RTC_WAKEUP origWhen=2027-01-09 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x8
+      policyWhenElapsed: requester=+9d13h10m27s484ms app_standby=-9s544ms device_idle=-- battery_saver=-9s544ms
+      whenElapsed=+9d13h10m27s484ms maxWhenElapsed=+9d14h10m27s484ms
+      operation=PendingIntent{231466a: PendingIntentRecord{26b775b br.com.julio.pace broadcastIntent}}
+    RTC_WAKEUP #56: Alarm{181bbf8 type 0 origWhen 1799776800000 whenElapsed 1084855580 br.com.julio.pace}
+      tag=*walarm*:br.com.julio.pace.REMINDER_104
+      type=RTC_WAKEUP origWhen=2027-01-12 18:00:00.000 window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x8
+      policyWhenElapsed: requester=+12d13h10m27s483ms app_standby=-9s544ms device_idle=-- battery_saver=-9s544ms
+      whenElapsed=+12d13h10m27s483ms maxWhenElapsed=+12d14h10m27s483ms
+      operation=PendingIntent{552c8d1: PendingIntentRecord{155f36 br.com.julio.pace broadcastIntent}}
+    ELAPSED_WAKEUP #57: Alarm{5e02e37 type 2 origWhen 315360066188 whenElapsed 315360066188 com.google.android.gms}
+      tag=*walarm*:com.google.android.gms/.auth.proximity.firstparty.SystemMemoryCacheService
+      type=ELAPSED_WAKEUP origWhen=+3649d23h50m38s91ms window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+3649d23h50m38s91ms app_standby=-4s373ms device_idle=-- battery_saver=-9m20s790ms
+      whenElapsed=+3649d23h50m38s91ms maxWhenElapsed=+3650d0h50m38s91ms
+      operation=PendingIntent{4129fa4: PendingIntentRecord{56a210d com.google.android.gms/com.google.android.gms.auth_proximity startService}}
+    ELAPSED_WAKEUP #58: Alarm{15038c2 type 2 origWhen 315360131911 whenElapsed 315360131911 com.google.android.gms}
+      tag=*walarm*:com.google.android.gms/com.google.android.location.internal.server.GoogleLocationService
+      type=ELAPSED_WAKEUP origWhen=+3649d23h51m43s814ms window=+1h0m0s0ms repeatInterval=0 count=0 flags=0x0
+      policyWhenElapsed: requester=+3649d23h51m43s814ms app_standby=-4s373ms device_idle=-- battery_saver=-8m16s185ms
+      whenElapsed=+3649d23h51m43s814ms maxWhenElapsed=+3650d0h51m43s814ms
+      operation=PendingIntent{87f76d3: PendingIntentRecord{eac1210 com.google.android.gms/com.google.android.gms.location_base startService}}
+--
+      [tag=*walarm*:br.com.julio.pace.REMINDER_104 reason=alarm_cancelled elapsed=-9m11s782ms rtc=2026-12-31 04:40:20.734]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_105 reason=alarm_cancelled elapsed=-9m11s781ms rtc=2026-12-31 04:40:20.735]
+      [tag=*walarm*:br.com.julio.pace.track.ALARM reason=alarm_cancelled elapsed=-9s914ms rtc=2026-12-31 04:49:22.602]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_100 reason=alarm_cancelled elapsed=-9s593ms rtc=2026-12-31 04:49:22.923]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_101 reason=alarm_cancelled elapsed=-9s588ms rtc=2026-12-31 04:49:22.928]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_300 reason=alarm_cancelled elapsed=-9s583ms rtc=2026-12-31 04:49:22.933]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_102 reason=alarm_cancelled elapsed=-9s582ms rtc=2026-12-31 04:49:22.935]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_103 reason=alarm_cancelled elapsed=-9s577ms rtc=2026-12-31 04:49:22.940]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_104 reason=alarm_cancelled elapsed=-9s575ms rtc=2026-12-31 04:49:22.941]
+      [tag=*walarm*:br.com.julio.pace.REMINDER_105 reason=alarm_cancelled elapsed=-9s570ms rtc=2026-12-31 04:49:22.946]
+  
+  Top Alarms:
+    +53s662ms running, 3 wakeups, 3 alarms: u0a100:com.google.android.gms
+      *walarm*:com.google.android.intent.action.GCM_RECONNECT
+    +30s951ms running, 1 wakeups, 1 alarms: u0a58:com.android.providers.calendar
+      *walarm*:com.android.providers.calendar.intent.CalendarProvider2
+    +27s926ms running, 87 wakeups, 87 alarms: u0a100:com.google.android.gms
+      *walarm*:com.google.android.location.ALARM_WAKEUP_LOCATOR
+    +26s163ms running, 0 wakeups, 9 alarms: u0a100:com.google.android.gms
+      *alarm*:com.google.android.gms.vision.DEPENDENCY
+    +8s144ms running, 0 wakeups, 1 alarms: 1000:android
+      *alarm*:com.android.server.action.NETWORK_STATS_POLL

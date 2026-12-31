@@ -1,0 +1,216 @@
+{
+ "cenario": "lugares",
+ "conferencias": [
+  {
+   "nome": "app abriu",
+   "ok": true,
+   "detalhe": "idle"
+  },
+  {
+   "nome": "os movimentos e os patos abriram",
+   "ok": true,
+   "detalhe": "{'mb': 170.24794006347656, 'descansando': False, 'agua': True, 'vida': True, 'patos': True}"
+  },
+  {
+   "nome": "a memória não cresce de um lugar para o outro",
+   "ok": true,
+   "detalhe": "175.9"
+  },
+  {
+   "nome": "a escolha valeu",
+   "ok": true,
+   "detalhe": "patos"
+  },
+  {
+   "nome": "a escolha ficou guardada",
+   "ok": true,
+   "detalhe": "patos"
+  },
+  {
+   "nome": "a corrida começou",
+   "ok": true,
+   "detalhe": "em 0.6 s"
+  },
+  {
+   "nome": "paisagens fechadas durante o treino",
+   "ok": true,
+   "detalhe": "{'mb': 6.94647216796875, 'descansando': True, 'agua': True, 'vida': False, 'patos': True}"
+  },
+  {
+   "nome": "distância certa",
+   "ok": true,
+   "detalhe": "69 de 81 m"
+  },
+  {
+   "nome": "tempo certo",
+   "ok": true,
+   "detalhe": "25 de 26 s"
+  },
+  {
+   "nome": "sem erros no app",
+   "ok": true,
+   "detalhe": "[]"
+  },
+  {
+   "nome": "GPS desligado no fim",
+   "ok": true,
+   "detalhe": "em 0.1 s"
+  },
+  {
+   "nome": "paisagem de volta depois do treino",
+   "ok": true,
+   "detalhe": "{'mb': 16.138938903808594, 'descansando': False, 'agua': True, 'vida': False, 'patos': True}"
+  },
+  {
+   "nome": "sem erros",
+   "ok": true,
+   "detalhe": "[]"
+  }
+ ],
+ "medidas": {
+  "desenho_ms": {
+   "lago": [
+    236,
+    187
+   ],
+   "parque": [
+    188,
+    143
+   ],
+   "serra": [
+    180,
+    143
+   ],
+   "cachoeira": [
+    254,
+    210
+   ],
+   "cascata": [
+    213,
+    217
+   ],
+   "patos": [
+    212,
+    180
+   ],
+   "praia": [
+    185,
+    186
+   ],
+   "lavanda": [
+    215,
+    196
+   ],
+   "cerejeiras": [
+    189,
+    185
+   ],
+   "estrada": [
+    144,
+    143
+   ],
+   "litoral": [
+    166,
+    194
+   ],
+   "girassois": [
+    161,
+    163
+   ]
+  },
+  "custo_perto_dos_lagos": {
+   "lago": 1.31,
+   "parque": 1.0,
+   "serra": 1.0,
+   "cachoeira": 1.47,
+   "cascata": 1.5,
+   "patos": 1.26,
+   "praia": 1.3,
+   "lavanda": 1.37,
+   "cerejeiras": 1.3,
+   "estrada": 1.0,
+   "litoral": 1.17,
+   "girassois": 1.13
+  },
+  "paisagens_mb": [
+   68.2,
+   77.4,
+   86.6,
+   95.2,
+   108.2,
+   117.4,
+   127.1,
+   136.9,
+   146.1,
+   155.3,
+   165.0,
+   174.7,
+   174.7,
+   174.7,
+   175.9,
+   175.3,
+   172.6,
+   170.2,
+   170.2,
+   170.2,
+   170.2,
+   170.2,
+   170.2,
+   170.2
+  ],
+  "memoria_mb": 139,
+  "gps_bom_s": 6.7,
+  "distancia_corrida_m": 81.0,
+  "distancia_gravada_m": 68.5,
+  "tempo_corrido_s": 25.6,
+  "tempo_gravado_s": 25,
+  "cobertura": 0.957,
+  "maior_falha_s": 1.0
+ },
+ "celular": {
+  "Localização precisa": true,
+  "Bateria sem restrição": true,
+  "Economia de bateria": true,
+  "Notificação do treino": true,
+  "Localização o tempo todo": true,
+  "duraspeed": false
+ },
+ "final": {
+  "id": 1,
+  "status": "concluida",
+  "distancia": 68.54968015733517,
+  "movimento": 25,
+  "voltas": 0,
+  "parciais": [
+   24.639000000000003
+  ],
+  "diagnostico": "Diagnóstico da gravação (PACE)\nInício: 2026-12-31 04:49:02 · Corrida\nGoogle sdk_gphone64_x86_64, Android 12 · localização precisa, o tempo todo · bateria sem restrição\nDistância: 0.07 km · Tempo: 0.4 min\nPosições recebidas: 26 · aproveitadas: 16\nDescartadas: imprecisas 0 · saltos 0 · perto demais 10 · antigas 0 · simuladas 0\nMelhor precisão: 5 m · 1ª posição 04:49:02 · 1º ponto válido 04:49:02\nDo satélite: 25 · Wi-Fi e torres: 0 · uma a cada 1,0 s\nForça total do GPS: sim · insistência: 0\nApp reaberto no meio: 0× · gravador religado: 0×\nErros do GPS: 0 · reconexões: 0 · modo resgate: não · app em 2º plano: 0×\n\nGravação normal: 26 posições recebidas, 16 aproveitadas.\n\nEventos:\n04:49:02  Início (Corrida)\n04:49:02  Gravador ligado, num processo separado do app\n04:49:02  Gravador ligado\n04:49:02  Primeiro ponto válido após 0 s\n04:49:27  Fim: 0.07 km, 16 pontos"
+ },
+ "falas": [
+  {
+   "at": 1798692542441,
+   "texto": "Corrida iniciada. Correr antes do sol nascer é para poucos!"
+  },
+  {
+   "at": 1798692568146,
+   "texto": "Corrida encerrada. 0 vírgula 07 quilômetros. Você começou. Você continuou. E terminou!"
+  }
+ ],
+ "tocadas": [
+  {
+   "at": 1798692547581,
+   "texto": "Corrida iniciada. Correr antes do sol nascer é para poucos!",
+   "ok": true
+  },
+  {
+   "at": 1798692576806,
+   "texto": "Corrida encerrada. 0 vírgula 07 quilômetros. Você começou. Você continuou. E terminou!",
+   "ok": true
+  }
+ ],
+ "eventos": [
+  "E,1798692542529,inicio,Gravador ligado",
+  "E,1798692567962,fim,Gravador desligado"
+ ],
+ "passou": true
+}
