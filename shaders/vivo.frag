@@ -84,8 +84,9 @@ void main() {
 
   if (uKind > 2.5) {
     // Rajadas largas que cruzam o campo; as hastes de perto vergam mais.
-    float deep = max(q.y - uHorizon / uUnit, 3.0), near = clamp(deep / 180.0, 0.0, 1.0);
-    vec2 g = vec2((q.x - 180.0) / deep, 60.0 / deep) * 2.6;
+    // Ao longe elas ficam baixas e largas, sem virar riscos de pé junto do horizonte.
+    float deep = max(q.y - uHorizon / uUnit, 0.0), near = clamp(deep / 180.0, 0.0, 1.0);
+    vec2 g = vec2(q.x - 180.0, 60.0) * 2.6 / (deep + 14.0);
     float gust = cloud(vec2(g.x * 0.9 - t * 0.55, g.y * 0.8 + t * 0.10)), sway = sin(t * 2.3 + g.x * 5.0 + g.y * 7.0 + noise(q * 0.21) * 5.0);
     float bend = (0.35 + 1.5 * smoothstep(0.40, 0.78, gust)) * uWind;
     vec2 off = vec2(sway * 0.55 + (gust - 0.45) * 2.2, abs(sway) * 0.16) * bend * mix(0.35, 1.9, near);
